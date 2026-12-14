@@ -52,7 +52,7 @@ const names = () =>
   screen
     .getAllByRole('button')
     .map((b) => String(b.props.accessibilityLabel))
-    .filter((n) => !/^(Filter|Sort):/.test(n));
+    .filter((n) => !/^(Filter|Sort):|^(Movies|Shows|Playlists|Stations)$/.test(n));
 
 const seeded = () => fixture.v1(undefined, true);
 

@@ -1,8 +1,9 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {MusicCatalog, NotFound} from '../../../app/music';
 import {setFavorite} from '../../../app/watch';
 import type {Group} from '../../../sync/replica';
 import {useModel} from '../../model-context';
+import {useReplicaChanges} from '../lists/use-live';
 
 /** The catalog of the active profile, over the replica. */
 export function useCatalog(): MusicCatalog | undefined {
@@ -19,23 +20,12 @@ export function useCatalog(): MusicCatalog | undefined {
 /** Runs load again, a burst of changes at a time, when the replica changes in one of groups. */
 export function useReload(load: () => Promise<unknown>, groups: Group[]) {
   const model = useModel();
-  const replica = model.session?.replica;
-  const latest = useRef(load);
-  latest.current = load;
-  const watched = groups.join();
-  useEffect(() => {
-    if (!replica) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const off = replica.subscribe((g) => {
-      if (!watched.split(',').includes(g)) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => latest.current().catch((e) => model.fail('music.reload', e)), 500);
-    });
-    return () => {
-      off();
-      clearTimeout(timer);
-    };
-  }, [replica, model, watched]);
+  useReplicaChanges(
+    model.session?.replica,
+    groups,
+    () => load().catch((e) => model.fail('music.reload', e)),
+    500,
+  );
 }
 
 export interface Favorites {

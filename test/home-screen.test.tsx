@@ -75,3 +75,43 @@ test('Home shows the replica’s items in the server’s rows and opens one on p
   ]);
   // A cold transform cache spends most of this on React Native's first render.
 }, 30000);
+
+test('an On now station opens its tuning screen', async () => {
+  const replica = await fixture.v1(async (db) => {
+    await account(db, 1, 'Avery');
+  });
+  const server = new FakeServer();
+  const station = {
+    id: uid(51),
+    name: 'Movie night',
+    kind: 'movies',
+    onAir: {status: 'off_schedule', upNext: []},
+  };
+  server.queue(`GET /profiles/${uid(1)}/home`, {
+    body: {rows: [{kind: 'on_now', entries: [{station}]}]},
+  });
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    session: {replica},
+    auth: {},
+    url: (p: string) => BASE + p,
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <HomeScreen />
+        <Pushed />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  fireEvent.press(await screen.findByLabelText('Watch Movies: Movie night', {}, {timeout: 10000}));
+  expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([
+    {name: 'station', params: {id: uid(51)}},
+  ]);
+}, 30000);

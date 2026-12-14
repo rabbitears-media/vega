@@ -222,7 +222,7 @@ test('playlist tiles list the kind’s playlists, or say there are none', async 
 test('an occasion lists its titles and opens one', async () => {
   show(<Occasion params={{id: uid(81)}} />);
   expect(await screen.findByText('Halloween', {}, {timeout: 10000})).toBeTruthy();
-  fireEvent.press(screen.getByLabelText('Comet'));
+  fireEvent.press(screen.getByRole('button', {name: 'Comet'}));
   expect(pushed()).toEqual([{name: 'detail', params: {id: uid(23)}}]);
-  expect(screen.getByLabelText('Antenna')).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Antenna'})).toBeTruthy();
 }, 30000);

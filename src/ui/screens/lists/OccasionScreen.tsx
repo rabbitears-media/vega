@@ -2,13 +2,13 @@
 // over its colors.
 import React, {useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
-import {readOccasion, readOccasionTitles, type OccasionTitle} from '../../../app/lists';
-import {Focusable} from '../../focus';
+import {readOccasion, readOccasionTitles} from '../../../app/lists';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
-import {Art, px} from './art';
+import {Tile} from '../library/Tile';
+import {px} from './art';
 import {useLive} from './use-live';
 
 const PAGE = 200;
@@ -56,47 +56,19 @@ export function OccasionScreen({params}: {params: Params}) {
         }
         ListEmptyComponent={<Text style={styles.empty}>Nothing in this occasion yet.</Text>}
         renderItem={({item, index}) => (
-          <Tile
-            title={item}
-            preferred={index === 0}
-            onPress={() => nav.push({name: 'detail', params: {id: item.id}})}
-          />
+          <View style={styles.cell}>
+            <Tile
+              title={item.title}
+              art={item.posterUrl}
+              status={item.status}
+              progress={item.progress}
+              preferred={index === 0}
+              onPress={() => nav.push({name: 'detail', params: {id: item.id}})}
+            />
+          </View>
         )}
       />
     </View>
-  );
-}
-
-function Tile(p: {title: OccasionTitle; preferred: boolean; onPress: () => void}) {
-  const model = useModel();
-  const {title} = p;
-  return (
-    <Focusable
-      preferred={p.preferred}
-      label={title.title}
-      hint="Opens it"
-      style={styles.tile}
-      focusedStyle={styles.tileFocused}
-      onPress={p.onPress}>
-      {(focused) => (
-        <>
-          <Art
-            model={model}
-            url={title.posterUrl}
-            style={[styles.poster, focused && styles.posterFocused]}>
-            {title.status === 'unwatched' ? <View style={styles.unwatched} /> : null}
-            {title.progress ? (
-              <View style={styles.bar}>
-                <View style={[styles.barFill, {width: `${title.progress * 100}%`}]} />
-              </View>
-            ) : null}
-          </Art>
-          <Text numberOfLines={1} style={[styles.caption, focused && styles.captionFocused]}>
-            {title.title}
-          </Text>
-        </>
-      )}
-    </Focusable>
   );
 }
 
@@ -124,28 +96,5 @@ const styles = sheet({
   content: {paddingLeft: gutter, paddingTop: 100, paddingBottom: 80},
   name: {color: colors.text, fontSize: 80, fontWeight: '700', marginBottom: 40},
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
-  tile: {width: 220, marginRight: 28, marginBottom: 36},
-  tileFocused: {},
-  poster: {width: 220, height: 330, borderWidth: 4, borderColor: 'transparent'},
-  posterFocused: {borderColor: colors.focus},
-  caption: {color: colors.secondary, fontSize: type.small, marginTop: 10},
-  captionFocused: {color: colors.text},
-  unwatched: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.accent,
-  },
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 8,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-  },
-  barFill: {height: 8, backgroundColor: colors.accent},
+  cell: {marginBottom: 36},
 });

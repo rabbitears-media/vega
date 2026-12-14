@@ -45,13 +45,13 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {TogetherActions, useTogetherDetails} from '../account/together';
+import {WatchDot} from '../library/Tile';
 import {AddToPlaylist, type AddTarget} from './AddToPlaylist';
 import {
   Art,
   Bar,
   Choices,
   Circle,
-  Dot,
   FavoriteButton,
   KeyValue,
   Message,
@@ -703,7 +703,7 @@ function EpisodeRow(p: {d: DetailModel; item: Item; preferred: boolean; onPress:
         <>
           <View>
             <Art path={item.backdropUrl ?? item.posterUrl} style={L.rowStill} />
-            <Dot status={watchStatus(state)} />
+            <WatchDot status={watchStatus(state)} />
             <Bar value={playFraction(item, d.states)} />
           </View>
           <View style={L.episodeText}>

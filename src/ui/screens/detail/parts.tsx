@@ -8,6 +8,7 @@ import {BackHandler, FlatList, Image, ScrollView, Text, View, type ViewStyle} fr
 import type {Item} from '../../../app/detail';
 import {toggled} from '../../../app/watch';
 import {Button, Focusable} from '../../focus';
+import {Tile as LibraryTile} from '../library/Tile';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
 
@@ -29,16 +30,6 @@ export function Art(p: {path?: string; label?: string; style: ViewStyle}) {
 }
 
 /** A tile's or row's corner mark: a full dot while unwatched, a ring while partly watched, none once watched. */
-export function Dot({status}: {status: WatchStatus}) {
-  if (status === 'watched') return null;
-  return (
-    <View
-      aria-label={status === 'partial' ? 'Partly watched' : 'Unwatched'}
-      style={[styles.dot, status === 'partial' && styles.dotRing]}
-    />
-  );
-}
-
 export function Bar({value}: {value?: number}) {
   return value ? <View style={[styles.bar, {width: `${Math.min(1, value) * 100}%`}]} /> : null;
 }
@@ -54,33 +45,17 @@ export function Tile(p: {
   preferred?: boolean;
   onPress: () => void;
 }) {
-  const label = p.caption ?? p.item.metadata?.title ?? p.item.parsedTitle;
   return (
-    <Focusable
+    <LibraryTile
+      title={p.caption ?? p.item.metadata?.title ?? p.item.parsedTitle}
+      line={p.line}
+      art={artKey(p.item, p.wide)}
+      shape={p.wide ? 'wide' : 'poster'}
+      status={p.status}
+      progress={p.progress}
       preferred={p.preferred}
-      label={label}
-      hint="Opens it"
-      focusedStyle={styles.none}
-      style={[styles.tile, p.wide && styles.tileWide]}
-      onPress={p.onPress}>
-      {(focused) => (
-        <>
-          <View style={[styles.poster, p.wide && styles.posterWide, focused && styles.focused]}>
-            <Art path={artKey(p.item, p.wide)} style={styles.fillBox} />
-            {p.status ? <Dot status={p.status} /> : null}
-            <Bar value={p.progress} />
-          </View>
-          <Text numberOfLines={1} style={[styles.caption, focused && styles.captionOn]}>
-            {label}
-          </Text>
-          {p.line ? (
-            <Text numberOfLines={1} style={styles.line}>
-              {p.line}
-            </Text>
-          ) : null}
-        </>
-      )}
-    </Focusable>
+      onPress={p.onPress}
+    />
   );
 }
 
@@ -299,31 +274,7 @@ const styles = sheet({
   art: {backgroundColor: colors.raised, overflow: 'hidden'},
   fill: {width: '100%', height: '100%'},
   fillBox: {position: 'absolute', left: 0, top: 0, right: 0, bottom: 0},
-  dot: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.accent,
-    borderWidth: 3,
-    borderColor: 'rgba(0,0,0,0.35)',
-  },
-  dotRing: {backgroundColor: 'transparent', borderColor: colors.accent},
   bar: {position: 'absolute', left: 0, bottom: 0, height: 8, backgroundColor: colors.accent},
-  tile: {width: 220, marginRight: 28},
-  tileWide: {width: 400},
-  poster: {
-    width: 220,
-    height: 330,
-    borderRadius: 10,
-    backgroundColor: colors.raised,
-    overflow: 'hidden',
-    borderWidth: 4,
-    borderColor: 'transparent',
-  },
-  posterWide: {width: 400, height: 225},
   focused: {borderColor: colors.focus},
   caption: {color: colors.secondary, fontSize: type.small, marginTop: 10},
   captionOn: {color: colors.text},

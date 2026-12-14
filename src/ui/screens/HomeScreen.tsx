@@ -4,13 +4,14 @@ import {artKey} from '@rabbit-ears/core/artwork';
 import type {Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
 import React, {useEffect, useMemo, useReducer} from 'react';
-import {FlatList, Image, ScrollView, Text, View} from 'react-native';
+import {FlatList, ScrollView, Text, View} from 'react-native';
 import {HomeModel, rowName, type HomeRow} from '../../app/home';
 import type {AppModel} from '../../app/model';
-import {Focusable} from '../focus';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
 import {colors, gutter, type, sheet} from '../theme';
+import {Tile as LibraryTile} from './library/Tile';
+import {StationTile} from './lists/tiles';
 
 /** A HomeModel for the active profile, loading again as the replica changes. */
 export function useHome(model: AppModel): HomeModel | undefined {
@@ -81,7 +82,13 @@ function Row({row, first}: {row: HomeRow; first: boolean}) {
         keyExtractor={(e, i) =>
           e.item?.id ?? e.video?.id ?? e.playlist?.id ?? e.station?.id ?? String(i)
         }
-        renderItem={({item, index}) => <Tile entry={item} preferred={first && index === 0} />}
+        renderItem={({item, index}) =>
+          item.station ? (
+            <StationTile station={item.station} onNow preferred={first && index === 0} />
+          ) : (
+            <Tile entry={item} preferred={first && index === 0} />
+          )
+        }
         showsHorizontalScrollIndicator={false}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
@@ -94,41 +101,24 @@ function Row({row, first}: {row: HomeRow; first: boolean}) {
 }
 
 function Tile({entry, preferred}: {entry: Schemas['HomeEntry']; preferred: boolean}) {
-  const model = useModel();
   const nav = useNav();
-  const art = entry.item ? artKey(entry.item) : entry.video?.posterUrl;
   const id = entry.item?.id ?? entry.video?.id;
   const state = entry.watchState;
   const duration = (entry.item?.metadata?.runtimeMinutes ?? 0) * 60000 || entry.video?.durationMs;
   const position = state?.positionMs ?? entry.video?.positionMs ?? 0;
-  const progress = duration && position && !state?.watched ? Math.min(1, position / duration) : 0;
   return (
-    <Focusable
+    <LibraryTile
+      title={title(entry)}
+      art={entry.item ? artKey(entry.item) : entry.video?.posterUrl}
+      shape={entry.video ? 'wide' : 'poster'}
+      progress={duration && position && !state?.watched ? Math.min(1, position / duration) : 0}
       preferred={preferred}
-      label={title(entry)}
-      hint="Opens it"
-      focusedStyle={styles.tileFocused}
-      style={styles.tile}
-      onPress={() => id && nav.push({name: entry.video ? 'video' : 'detail', params: {id}})}>
-      {(focused) => (
-        <>
-          <View style={[styles.poster, focused && styles.posterFocused]}>
-            {art ? (
-              <Image
-                source={{uri: model.url(art), headers: model.auth}}
-                style={styles.image}
-                aria-label={title(entry)}
-                resizeMode="cover"
-              />
-            ) : null}
-            {progress ? <View style={[styles.progress, {width: `${progress * 100}%`}]} /> : null}
-          </View>
-          <Text numberOfLines={1} style={[styles.caption, focused && styles.captionFocused]}>
-            {title(entry)}
-          </Text>
-        </>
-      )}
-    </Focusable>
+      onPress={() =>
+        id
+          ? nav.push({name: entry.video ? 'video' : 'detail', params: {id}})
+          : entry.playlist && nav.push({name: 'playlist', params: {id: entry.playlist.id}})
+      }
+    />
   );
 }
 
@@ -138,21 +128,4 @@ const styles = sheet({
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
   row: {marginTop: 36, paddingLeft: gutter},
   rowTitle: {color: colors.text, fontSize: type.heading, fontWeight: '600', marginBottom: 16},
-  tile: {width: 220, marginRight: 28},
-  // The poster's border shows focus; a lift would clip at the row's edge.
-  tileFocused: {},
-  poster: {
-    width: 220,
-    height: 330,
-    borderRadius: 10,
-    backgroundColor: colors.raised,
-    overflow: 'hidden',
-    borderWidth: 4,
-    borderColor: 'transparent',
-  },
-  posterFocused: {borderColor: colors.focus},
-  image: {width: '100%', height: '100%'},
-  progress: {position: 'absolute', left: 0, bottom: 0, height: 8, backgroundColor: colors.accent},
-  caption: {color: colors.secondary, fontSize: type.small, marginTop: 10},
-  captionFocused: {color: colors.text},
 });

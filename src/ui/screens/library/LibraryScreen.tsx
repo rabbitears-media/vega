@@ -1,7 +1,7 @@
 // A Movies or TV tab: the profile's titles as a grid of posters under the
 // count, Filter and Sort, read from the replica and refreshed as it changes.
 import React, {useEffect, useMemo, useReducer, useState} from 'react';
-import {FlatList, Text, View} from 'react-native';
+import {FlatList, ScrollView, Text, View} from 'react-native';
 import {
   AUDIENCES,
   FILTERS,
@@ -14,6 +14,13 @@ import type {AppModel} from '../../../app/model';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
+import {
+  LIST_VIEW_TITLE,
+  ListViewTiles,
+  ViewTabs,
+  useListViews,
+  type ListView,
+} from '../lists/tiles';
 import {Chip, Heading, Option, Panel} from './Menu';
 import {Tile, posterRow} from './Tile';
 
@@ -61,6 +68,8 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
   const nav = useNav();
   const [menu, setMenu] = useState<Menu>();
   const [back, setBack] = useState<Menu>();
+  const [view, setView] = useState<'titles' | ListView>('titles');
+  const lists = useListViews(params.kind === 'tv' ? 'tv' : 'movies');
   // Read once: the title opened before this tab was taken down.
   const [focus] = useState(() => library?.takeFocus());
   if (!library) return null;
@@ -75,8 +84,28 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
   };
   const shown = library.shown;
   const start = focus ? shown.findIndex((t) => t.id === focus) : -1;
+  const tabs = (
+    <ViewTabs
+      options={[
+        {key: 'titles' as const, title: kind === 'movie' ? 'Movies' : 'Shows'},
+        ...lists.map((key) => ({key, title: LIST_VIEW_TITLE[key]})),
+      ]}
+      selected={view}
+      onSelect={setView}
+    />
+  );
+  if (view !== 'titles')
+    return (
+      <View style={styles.page}>
+        {tabs}
+        <ScrollView>
+          <ListViewTiles view={view} kind={params.kind === 'tv' ? 'tv' : 'movies'} />
+        </ScrollView>
+      </View>
+    );
   return (
     <View style={styles.page}>
+      {tabs}
       <View style={styles.bar}>
         <Text style={styles.caption} testID="library-caption">
           {library.loaded && !library.waiting ? library.caption : ''}

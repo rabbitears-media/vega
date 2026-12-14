@@ -235,4 +235,67 @@ const styles = sheet({
     backgroundColor: 'rgba(255,255,255,0.3)',
   },
   barFill: {height: 8, borderRadius: 4, backgroundColor: colors.accent},
+  views: {flexDirection: 'row', paddingHorizontal: gutter, paddingTop: 24},
+  view: {paddingHorizontal: 24, paddingVertical: 10, borderRadius: 28, marginRight: 8},
+  viewOn: {backgroundColor: colors.raised},
+  viewFocused: {backgroundColor: colors.focus},
+  viewText: {color: colors.secondary, fontSize: type.body, fontWeight: '600'},
+  viewTextOn: {color: colors.text},
+  viewTextFocused: {color: colors.ground},
 });
+
+export type ListView = 'playlists' | 'stations';
+export const LIST_VIEW_TITLE: Record<ListView, string> = {
+  playlists: 'Playlists',
+  stations: 'Stations',
+};
+
+/** The list views a tab of kind offers after its own: Playlists to an adult, or a kid once one is shared with them. */
+export function useListViews(kind: PlaylistKind): ListView[] {
+  const model = useModel();
+  const adult = model.profile?.kind === 'adult';
+  const {value} = useLive(
+    model,
+    (replica, profileId) => (adult ? Promise.resolve([]) : readPlaylists(replica, profileId, kind)),
+    ['playlists', 'library'],
+    `offers-${kind}-${adult}`,
+  );
+  return adult || value?.length ? ['playlists', 'stations'] : ['stations'];
+}
+
+/** A tab's Playlists or Stations view. */
+export function ListViewTiles(p: {view: ListView; kind: PlaylistKind}) {
+  return p.view === 'playlists' ? <PlaylistTiles kind={p.kind} /> : <StationTiles kind={p.kind} />;
+}
+
+/** The views along the top of a library tab, the one showing marked. */
+export function ViewTabs<T extends string>(p: {
+  options: {key: T; title: string}[];
+  selected: T;
+  onSelect: (key: T) => void;
+}) {
+  return (
+    <View style={styles.views}>
+      {p.options.map((o) => (
+        <Focusable
+          key={o.key}
+          label={o.title}
+          hint={`Shows ${o.title}`}
+          onPress={() => p.onSelect(o.key)}
+          style={[styles.view, o.key === p.selected && styles.viewOn]}
+          focusedStyle={styles.viewFocused}>
+          {(focused) => (
+            <Text
+              style={[
+                styles.viewText,
+                o.key === p.selected && styles.viewTextOn,
+                focused && styles.viewTextFocused,
+              ]}>
+              {o.title}
+            </Text>
+          )}
+        </Focusable>
+      ))}
+    </View>
+  );
+}

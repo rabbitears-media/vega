@@ -1,11 +1,12 @@
-// What the YouTube screens share: the model for the active profile, loads
-// that follow the replica, and the tiles and controls they draw.
+// What the YouTube screens share: the model for the active profile
+// and the tiles and controls they draw.
 import {videoSub} from '@rabbit-ears/core/format';
-import React, {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import React, {useMemo, type ReactNode} from 'react';
 import {Image, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
 import {YouTubeModel, type Channel, type Video} from '../../../app/youtube';
 import {Focusable} from '../../focus';
+import {WatchDot} from '../library/Tile';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -27,54 +28,6 @@ export function useYouTube(model: AppModel): YouTubeModel | undefined {
         : undefined,
     [model, session, profileId],
   );
-}
-
-/**
- * What load answers, drawn again when the replica changes what it reads. A
- * burst of commits loads once. `loaded` stays false until the first answer;
- * a load that fails is reported and leaves what was drawn.
- */
-export function useLive<T>(
-  model: AppModel,
-  load: () => Promise<T>,
-  deps: unknown[],
-): {data: T | undefined; loaded: boolean; reload: () => void} {
-  const [state, setState] = useState<{data: T | undefined; loaded: boolean}>({
-    data: undefined,
-    loaded: false,
-  });
-  const latest = useRef(load);
-  latest.current = load;
-  const run = useCallback(() => {
-    let current = true;
-    latest
-      .current()
-      .then((data) => current && setState({data, loaded: true}))
-      .catch((e) => {
-        model.fail('youtube.load', e);
-        if (current) setState((s) => ({...s, loaded: true}));
-      });
-    return () => {
-      current = false;
-    };
-  }, [model]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => run(), [run, ...deps]);
-  const replica = model.session?.replica;
-  useEffect(() => {
-    if (!replica) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const off = replica.subscribe((group) => {
-      if (group !== 'library' && group !== 'watched' && group !== 'favorites') return;
-      clearTimeout(timer);
-      timer = setTimeout(run, 300);
-    });
-    return () => {
-      off();
-      clearTimeout(timer);
-    };
-  }, [replica, run]);
-  return {...state, reload: run};
 }
 
 export function Message(p: {children: ReactNode}) {
@@ -133,8 +86,6 @@ function Art(p: {
   );
 }
 
-const Dot = () => <View style={styles.dot} />;
-
 export function Progress({video, style}: {video: Video; style?: object}) {
   const done =
     video.positionMs > 0 && video.durationMs && !video.watched
@@ -146,7 +97,9 @@ export function Progress({video, style}: {video: Video; style?: object}) {
 export function VideoArt(p: {video: Video; style: object}) {
   return (
     <Art uri={p.video.posterUrl} label={p.video.title} style={p.style}>
-      {p.video.watched ? null : <Dot />}
+      <WatchDot
+        status={p.video.watched ? 'watched' : p.video.positionMs > 0 ? 'partial' : 'unwatched'}
+      />
       <Progress video={p.video} />
     </Art>
   );
@@ -197,7 +150,7 @@ export function ChannelTile(p: {channel: Channel; preferred?: boolean}) {
         <>
           <View style={[styles.avatarFrame, focused && styles.frameFocused]}>
             <Art uri={channel.posterUrl} label={channel.title} round style={styles.avatar}>
-              {channel.unwatchedCount > 0 ? <Dot /> : null}
+              {channel.unwatchedCount > 0 ? <WatchDot status="unwatched" /> : null}
             </Art>
           </View>
           <Text numberOfLines={1} style={[styles.title, focused && styles.titleFocused]}>
@@ -240,15 +193,6 @@ const styles = sheet({
   art: {backgroundColor: colors.raised, overflow: 'hidden'},
   round: {borderRadius: 1000},
   image: {width: '100%', height: '100%'},
-  dot: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
-  },
   progress: {position: 'absolute', left: 0, bottom: 0, height: 8, backgroundColor: colors.accent},
   tile: {width: TILE, marginRight: GAP, marginBottom: 40},
   channelTile: {alignItems: 'center'},

@@ -1,11 +1,13 @@
 // The YouTube tab: every video the profile may browse, or its channels.
 import React, {useState} from 'react';
-import {FlatList, View} from 'react-native';
+import {FlatList, ScrollView, View} from 'react-native';
 import {VIDEO_SORTS, type ChannelSort} from '../../../app/youtube';
 import {Button} from '../../focus';
 import {useModel} from '../../model-context';
 import {gutter, sheet} from '../../theme';
-import {ChannelTile, Chip, COLUMNS, Message, useLive, useYouTube, VideoTile} from './parts';
+import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
+import {useLive} from '../lists/use-live';
+import {ChannelTile, Chip, COLUMNS, Message, useYouTube, VideoTile} from './parts';
 
 const PAGE = 100;
 const CHANNEL_SORTS: {sort: ChannelSort; title: string}[] = [
@@ -17,12 +19,14 @@ export function YouTubeScreen() {
   const app = useModel();
   const youtube = useYouTube(app);
   const [view, setView] = useState<'videos' | 'channels'>('videos');
+  const [listView, setListView] = useState<ListView>();
+  const lists = useListViews('youtube');
   const [sortAt, setSortAt] = useState({videos: 0, channels: 0});
   const [unwatched, setUnwatched] = useState(false);
   const [want, setWant] = useState(PAGE);
   const sorts = view === 'videos' ? VIDEO_SORTS : CHANNEL_SORTS;
   const sort = sorts[sortAt[view]];
-  const {data, loaded} = useLive(
+  const {value: data, loaded} = useLive(
     app,
     async () => {
       if (!youtube) return undefined;
@@ -36,7 +40,8 @@ export function YouTubeScreen() {
           }
         : {channels: await youtube.channels(sort.sort as ChannelSort)};
     },
-    [youtube, view, sort.sort, unwatched, want],
+    ['library', 'watched', 'favorites'],
+    `${!!youtube}/${view}/${sort.sort}/${unwatched}/${want}`,
   );
   const videos = data?.videos;
   const channels = data?.channels?.filter((c) => !unwatched || c.unwatchedCount > 0);
@@ -48,24 +53,50 @@ export function YouTubeScreen() {
       <View style={styles.bar}>
         <Chip
           title="Videos"
-          active={view === 'videos'}
+          active={!listView && view === 'videos'}
           preferred
-          onPress={() => setView('videos')}
+          onPress={() => {
+            setListView(undefined);
+            setView('videos');
+          }}
         />
-        <Chip title="Channels" active={view === 'channels'} onPress={() => setView('channels')} />
+        <Chip
+          title="Channels"
+          active={!listView && view === 'channels'}
+          onPress={() => {
+            setListView(undefined);
+            setView('channels');
+          }}
+        />
+        {lists.map((v) => (
+          <Chip
+            key={v}
+            title={LIST_VIEW_TITLE[v]}
+            active={v === listView}
+            onPress={() => setListView(v)}
+          />
+        ))}
         <View style={styles.spacer} />
-        <Button
-          title={`Sort: ${sort.title}`}
-          hint="Changes the order"
-          onPress={() => setSortAt((s) => ({...s, [view]: (s[view] + 1) % sorts.length}))}
-        />
-        <Button
-          title={unwatched ? 'Unwatched only' : 'All'}
-          hint="Shows only what is unwatched, or everything"
-          onPress={() => setUnwatched((u) => !u)}
-        />
+        {listView ? null : (
+          <>
+            <Button
+              title={`Sort: ${sort.title}`}
+              hint="Changes the order"
+              onPress={() => setSortAt((s) => ({...s, [view]: (s[view] + 1) % sorts.length}))}
+            />
+            <Button
+              title={unwatched ? 'Unwatched only' : 'All'}
+              hint="Shows only what is unwatched, or everything"
+              onPress={() => setUnwatched((u) => !u)}
+            />
+          </>
+        )}
       </View>
-      {!loaded ? (
+      {listView ? (
+        <ScrollView>
+          <ListViewTiles view={listView} kind="youtube" />
+        </ScrollView>
+      ) : !loaded ? (
         <Message>Loading…</Message>
       ) : empty ? (
         <Message>{empty}</Message>

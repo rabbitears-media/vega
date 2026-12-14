@@ -8,21 +8,27 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {sheet} from '../../theme';
+import {useLive} from '../lists/use-live';
 import {TogetherActions, useTogetherDetails} from '../account/together';
-import {headerStyles as h, Message, useLive, useYouTube, VideoArt, VideoTile} from './parts';
+import {headerStyles as h, Message, useYouTube, VideoArt, VideoTile} from './parts';
 
 export function VideoScreen({params}: {params: Params}) {
   const app = useModel();
   const nav = useNav();
   const youtube = useYouTube(app);
   const together = useTogetherDetails(params.id);
-  const {data, loaded, reload} = useLive(
+  const {
+    value: data,
+    loaded,
+    reload,
+  } = useLive(
     app,
     async () => {
       const detail = await youtube?.video(params.id);
       return detail && {...detail, favorite: await youtube!.isFavorite(params.id)};
     },
-    [youtube, params.id],
+    ['library', 'watched', 'favorites'],
+    `${!!youtube}/${params.id}`,
   );
   if (!loaded)
     return (

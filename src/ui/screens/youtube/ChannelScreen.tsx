@@ -8,7 +8,8 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {colors, sheet} from '../../theme';
-import {COLUMNS, headerStyles as h, Message, useLive, useYouTube, VideoTile} from './parts';
+import {useLive} from '../lists/use-live';
+import {COLUMNS, headerStyles as h, Message, useYouTube, VideoTile} from './parts';
 
 const AUDIENCES: Audience[] = ['adults', 'everyone', 'kids'];
 const AUDIENCE_NAME: Record<Audience, string> = {
@@ -21,13 +22,14 @@ export function ChannelScreen({params}: {params: Params}) {
   const app = useModel();
   const nav = useNav();
   const youtube = useYouTube(app);
-  const {data, loaded} = useLive(
+  const {value: data, loaded} = useLive(
     app,
     async () => {
       const detail = await youtube?.channel(params.id);
       return detail && {...detail, favorite: await youtube!.isFavorite(params.id)};
     },
-    [youtube, params.id],
+    ['library', 'watched', 'favorites'],
+    `${!!youtube}/${params.id}`,
   );
   if (!loaded)
     return (

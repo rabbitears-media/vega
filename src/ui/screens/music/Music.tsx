@@ -2,11 +2,12 @@
 // profile narrows it by, read from the replica and kept current as it changes.
 import {plural} from '@rabbit-ears/core/format';
 import React, {useEffect, useRef, useState} from 'react';
-import {FlatList, Text, View} from 'react-native';
+import {FlatList, ScrollView, Text, View} from 'react-native';
 import {Pager, type Album, type Artist, type Genre, type Song} from '../../../app/music';
 import {Focusable} from '../../focus';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
+import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
 import {useMusicPlayer} from './context';
 import {useCatalog, useFavorites, useReload} from './hooks';
 import {AlbumTile, ArtistTile, NowPlayingChip, TrackRow} from './parts';
@@ -49,6 +50,8 @@ export function Music() {
   const player = useMusicPlayer();
   const favorites = useFavorites(catalog);
   const [tab, setTab] = useState<Tab>('albums');
+  const [listView, setListView] = useState<ListView>();
+  const lists = useListViews('music');
   const [sortAt, setSortAt] = useState<Record<Tab, number>>({albums: 0, artists: 0, songs: 0});
   const [backwards, setBackwards] = useState(false);
   const [genres, setGenres] = useState<Genre[]>([]);
@@ -125,100 +128,122 @@ export function Music() {
             <Chip
               key={t.key}
               label={t.title}
-              on={t.key === tab}
+              on={!listView && t.key === tab}
               hint={`Shows ${t.title}`}
-              onPress={() => setTab(t.key)}
+              onPress={() => {
+                setListView(undefined);
+                setTab(t.key);
+              }}
+            />
+          ))}
+          {lists.map((v) => (
+            <Chip
+              key={v}
+              label={LIST_VIEW_TITLE[v]}
+              on={v === listView}
+              hint={`Shows ${LIST_VIEW_TITLE[v]}`}
+              onPress={() => setListView(v)}
             />
           ))}
         </View>
         <NowPlayingChip />
       </View>
-      <View style={styles.controls}>
-        {SORTS[tab].length ? (
-          <>
+      {listView ? (
+        <ScrollView>
+          <ListViewTiles view={listView} kind="music" />
+        </ScrollView>
+      ) : (
+        <>
+          <View style={styles.controls}>
+            {SORTS[tab].length ? (
+              <>
+                <Chip
+                  label={`Sort: ${sort.title}`}
+                  hint="Changes the sort"
+                  onPress={() =>
+                    setSortAt({...sortAt, [tab]: (sortAt[tab] + 1) % SORTS[tab].length})
+                  }
+                />
+                <Chip
+                  label={backwards ? 'Order: Reversed' : 'Order: Normal'}
+                  hint="Reverses the sort"
+                  onPress={() => setBackwards(!backwards)}
+                />
+              </>
+            ) : null}
+            {genres.length ? (
+              <Chip
+                label={`Genre: ${genre?.name ?? 'All'}`}
+                hint="Changes the genre"
+                onPress={() => setGenreAt(genreAt + 1 >= genres.length ? -1 : genreAt + 1)}
+              />
+            ) : null}
             <Chip
-              label={`Sort: ${sort.title}`}
-              hint="Changes the sort"
-              onPress={() => setSortAt({...sortAt, [tab]: (sortAt[tab] + 1) % SORTS[tab].length})}
+              label={starred ? 'Starred only' : 'All'}
+              hint="Shows only what is starred"
+              on={starred}
+              onPress={() => setStarred(!starred)}
             />
-            <Chip
-              label={backwards ? 'Order: Reversed' : 'Order: Normal'}
-              hint="Reverses the sort"
-              onPress={() => setBackwards(!backwards)}
+            <Text style={styles.count}>{caption}</Text>
+          </View>
+          {!loaded ? (
+            <Text style={styles.empty}>Loading…</Text>
+          ) : !list.items.length ? (
+            <Text style={styles.empty}>
+              {filtered ? 'Nothing matches.' : 'Nothing here yet. Add some music on your server.'}
+            </Text>
+          ) : tab === 'songs' ? (
+            <FlatList
+              key="songs"
+              data={songs}
+              keyExtractor={(s) => s.id}
+              renderItem={({item, index}) => (
+                <TrackRow
+                  song={item}
+                  favorites={favorites}
+                  detail={`${item.artistName} · ${item.albumTitle}`}
+                  preferred={index === 0}
+                  onPlay={() => play(index)}
+                />
+              )}
+              onEndReached={() => {
+                const p = pager.current;
+                if (p && !p.done)
+                  p.loadMore().then(
+                    () => show(p, list.of),
+                    (e) => model.fail('music.more', e),
+                  );
+              }}
+              onEndReachedThreshold={MORE_NEAR / 20}
+              initialNumToRender={10}
+              maxToRenderPerBatch={10}
+              updateCellsBatchingPeriod={50}
+              removeClippedSubviews
+              windowSize={5}
+              contentContainerStyle={styles.songs}
             />
-          </>
-        ) : null}
-        {genres.length ? (
-          <Chip
-            label={`Genre: ${genre?.name ?? 'All'}`}
-            hint="Changes the genre"
-            onPress={() => setGenreAt(genreAt + 1 >= genres.length ? -1 : genreAt + 1)}
-          />
-        ) : null}
-        <Chip
-          label={starred ? 'Starred only' : 'All'}
-          hint="Shows only what is starred"
-          on={starred}
-          onPress={() => setStarred(!starred)}
-        />
-        <Text style={styles.count}>{caption}</Text>
-      </View>
-      {!loaded ? (
-        <Text style={styles.empty}>Loading…</Text>
-      ) : !list.items.length ? (
-        <Text style={styles.empty}>
-          {filtered ? 'Nothing matches.' : 'Nothing here yet. Add some music on your server.'}
-        </Text>
-      ) : tab === 'songs' ? (
-        <FlatList
-          key="songs"
-          data={songs}
-          keyExtractor={(s) => s.id}
-          renderItem={({item, index}) => (
-            <TrackRow
-              song={item}
-              favorites={favorites}
-              detail={`${item.artistName} · ${item.albumTitle}`}
-              preferred={index === 0}
-              onPlay={() => play(index)}
+          ) : (
+            <FlatList
+              key={tab}
+              numColumns={COLUMNS}
+              data={list.items as (Album | Artist)[]}
+              keyExtractor={(r) => r.id}
+              renderItem={({item, index}) =>
+                tab === 'albums' ? (
+                  <AlbumTile album={item as Album} preferred={index === 0} />
+                ) : (
+                  <ArtistTile artist={item as Artist} preferred={index === 0} />
+                )
+              }
+              initialNumToRender={12}
+              maxToRenderPerBatch={12}
+              updateCellsBatchingPeriod={50}
+              removeClippedSubviews
+              windowSize={5}
+              contentContainerStyle={styles.grid}
             />
           )}
-          onEndReached={() => {
-            const p = pager.current;
-            if (p && !p.done)
-              p.loadMore().then(
-                () => show(p, list.of),
-                (e) => model.fail('music.more', e),
-              );
-          }}
-          onEndReachedThreshold={MORE_NEAR / 20}
-          initialNumToRender={10}
-          maxToRenderPerBatch={10}
-          updateCellsBatchingPeriod={50}
-          removeClippedSubviews
-          windowSize={5}
-          contentContainerStyle={styles.songs}
-        />
-      ) : (
-        <FlatList
-          key={tab}
-          numColumns={COLUMNS}
-          data={list.items as (Album | Artist)[]}
-          keyExtractor={(r) => r.id}
-          renderItem={({item, index}) =>
-            tab === 'albums' ? (
-              <AlbumTile album={item as Album} preferred={index === 0} />
-            ) : (
-              <ArtistTile artist={item as Artist} preferred={index === 0} />
-            )
-          }
-          initialNumToRender={12}
-          maxToRenderPerBatch={12}
-          updateCellsBatchingPeriod={50}
-          removeClippedSubviews
-          windowSize={5}
-          contentContainerStyle={styles.grid}
-        />
+        </>
       )}
     </View>
   );
