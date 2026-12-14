@@ -1,6 +1,7 @@
 // Tuning in: a station's identity, what is on and what follows, as the
 // schedule says it, and a button that hands the tuning to the player.
 // The screen stays current as programs begin and end.
+import {NEXT_UP} from '@rabbit-ears/core/copy';
 import {
   caption,
   clockAt,
@@ -126,7 +127,7 @@ function Upcoming({station}: {station: Station}) {
   const rows = station.onAir.upNext;
   return (
     <View style={styles.upNext}>
-      <Text style={styles.heading}>Next up</Text>
+      <Text style={styles.heading}>{NEXT_UP}</Text>
       <Text style={styles.sub}>{`On ${station.name}. The station sets the order.`}</Text>
       {rows.length ? (
         rows.map((p, i) => (

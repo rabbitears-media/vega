@@ -1,6 +1,7 @@
 // The account's own screens: the active profile's preferences, this device's
 // own settings, the household as the kept Me names it, Troubleshooting, the
 // changelog and moving the device between households.
+import {CONTINUE_WATCHING, NEXT_UP} from '@rabbit-ears/core/copy';
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {day, type Entry} from '@rabbit-ears/core/changelog';
 import {ID, id} from '../sync/db';
@@ -21,8 +22,8 @@ export const SKIPS: SkipSeconds[] = [10, 20, 30, 60];
 
 export const rowLabel = (kind: Kind): string =>
   ({
-    continue_watching: 'Continue watching',
-    next_up: 'Next up',
+    continue_watching: CONTINUE_WATCHING,
+    next_up: NEXT_UP,
     on_now: 'On now',
     occasion: 'Occasions',
     recently_added: 'Recently added',

@@ -1,5 +1,6 @@
 // A movie collection: its art, name and overview, then its movies in release
 // order; Play plays on through it from the profile's place.
+import {NEXT_UP} from '@rabbit-ears/core/copy';
 import {itemLine, join} from '@rabbit-ears/core/format';
 import {clearProgress, continues, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
 import {shuffled} from '@rabbit-ears/core/shuffle';
@@ -195,7 +196,7 @@ export function Collection({params}: {params: Params}) {
           <Tile
             item={item}
             preferred={i === index}
-            line={join(itemLine(item), resumes && i === index && 'Next up')}
+            line={join(itemLine(item), resumes && i === index && NEXT_UP)}
             status={watchStatus(states.get(item.id))}
             onPress={() => play(i, 0)}
           />

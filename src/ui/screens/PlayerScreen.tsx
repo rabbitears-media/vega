@@ -4,6 +4,7 @@
 // Back closes what is open, then the player.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
+import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import React, {useCallback, useEffect, useReducer, useRef, useState} from 'react';
 import {BackHandler, Text, View} from 'react-native';
 import {savePreferences} from '../../app/account';
@@ -371,7 +372,7 @@ export function PlayerScreen({params}: {params: Params}) {
           title={c.asking!}
           buttons={[
             {title: 'Move here', onPress: () => c.answer('move')},
-            {title: 'Watch Together', onPress: () => c.answer('together')},
+            {title: WATCH_TOGETHER, onPress: () => c.answer('together')},
             {title: 'Cancel', onPress: () => c.answer(undefined)},
           ]}
         />

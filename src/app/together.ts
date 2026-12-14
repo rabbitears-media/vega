@@ -2,6 +2,7 @@
 // banner that offers one this device is not in. The server holds the shared
 // state; `Sync` from the core package keeps a player in step with it, and this
 // model keeps the lobby: who is here, joining and leaving, and the start.
+import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {ApiError, ok, type Api} from '@rabbit-ears/core';
 import {
   join,
@@ -85,12 +86,12 @@ export class TogetherModel {
   /** "In sync with Helga and Jason", or "Watch Together" alone in it. */
   get syncLabel(): string | undefined {
     if (!this.current) return undefined;
-    return this.others.length ? `In sync with ${listed(this.others)}` : 'Watch Together';
+    return this.others.length ? `In sync with ${listed(this.others)}` : WATCH_TOGETHER;
   }
 
   /** "Watch Together · 3 here", over the lobby. */
   get lobbyHeading(): string | undefined {
-    return this.current && `Watch Together · ${this.current.members.length} here`;
+    return this.current && `${WATCH_TOGETHER} · ${this.current.members.length} here`;
   }
 
   /** Each member, earliest first, this device's as "You". */
@@ -250,7 +251,7 @@ export class TogetherModel {
         this.o.api.GET('/watch-together/{watchTogetherId}', {
           params: {
             path: {watchTogetherId: wt.id},
-            query: {...(held && {after: wt.version}), waits: true},
+            query: {...(held && {afterVersion: wt.version}), waits: true},
           },
         }),
       );
@@ -299,7 +300,7 @@ export class TogetherModel {
     if (next.status === 'ended') {
       this.end();
       const who = next.endedById === this.o.profileId ? undefined : next.endedByName;
-      this.ending = {notice: who ? `${who} ended Watch Together` : undefined};
+      this.ending = {notice: who ? `${who} ended ${WATCH_TOGETHER}` : undefined};
       return this.changed();
     }
     if (before?.id === next.id) this.heardLeaving(before, next);
@@ -378,7 +379,7 @@ export class TogetherBannerModel {
     const wt = this.shown;
     if (!wt) return undefined;
     const names = people(wt, this.o.profileId).map((m) => m.name);
-    return `${listed(names)} ${names.length === 1 ? 'is' : 'are'} in a Watch Together for ${
+    return `${listed(names)} ${names.length === 1 ? 'is' : 'are'} in a ${WATCH_TOGETHER} for ${
       wt.title
     }.`;
   }

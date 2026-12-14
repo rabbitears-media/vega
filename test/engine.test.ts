@@ -38,8 +38,8 @@ test('a first pass adopts a snapshot, then pages through diffs to the watermark'
   const replica = await fixture.open();
   const pages = [
     () => ({body: {mode: 'snapshot', ranges: RANGES}}),
-    (since: number) =>
-      diff(since, {
+    (afterVersion: number) =>
+      diff(afterVersion, {
         cursor: 'c1',
         tables: [
           {name: 'library', columns: ['id', 'name', 'kind'], rows: [[uid(900), 'Zines', 'movies']]},
@@ -47,15 +47,21 @@ test('a first pass adopts a snapshot, then pages through diffs to the watermark'
       }),
     () => diff(9000),
   ];
-  server.on('GET /sync/changes', (url) => pages.shift()!(Number(url.searchParams.get('since'))));
+  server.on('GET /sync/changes', (url) =>
+    pages.shift()!(Number(url.searchParams.get('afterVersion'))),
+  );
   await engine(replica).catchUp();
   expect(await replica.read((db) => db.all('SELECT version, cursor FROM sync_state'))).toEqual([
     {version: 9000, cursor: null},
   ]);
   const changes = server.sent.filter((s) => s.path === '/sync/changes');
-  expect(changes.map((s) => s.query.get('cursor'))).toEqual([null, null, 'c1']);
-  // A page with a cursor reports `since` as its version, so the pass's next page asks from it too.
-  expect(changes[2].query.get('since')).toBe(changes[1].query.get('since'));
+  expect(changes.map((s) => s.query.get('after'))).toEqual([null, null, 'c1']);
+  // A page with a cursor reports `afterVersion` as its version, so the pass's next page asks from it too.
+  expect(changes[2].query.get('afterVersion')).toBe(changes[1].query.get('afterVersion'));
+  // The deprecated names with the new ones are a bad_request.
+  expect(changes.flatMap((s) => [s.query.get('since'), s.query.get('cursor')])).toEqual(
+    Array(6).fill(null),
+  );
   // The id arrived as its string and is stored as its bytes, so it matches a bound id.
   expect(
     await replica.read((db) => db.all(`SELECT name FROM library WHERE id = ${ID}`, [uid(900)])),
@@ -154,7 +160,9 @@ test('follow catches up on each ring and signs out when the device is unknown', 
       '/sync/changes',
     ].slice(0, server.sent.length),
   );
-  expect(server.sent.find((s) => s.path === '/sync/version')?.query.get('after')).toBe('600');
+  expect(server.sent.find((s) => s.path === '/sync/version')?.query.get('afterVersion')).toBe(
+    '600',
+  );
 });
 
 test('the queue’s writes reach the replica at once and the server as a replayed batch', async () => {

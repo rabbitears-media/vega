@@ -184,6 +184,8 @@ test('End for All says everyone, and another’s ending closes it with who did i
     }),
   }));
   expect(await (b as unknown as {read(h: boolean): Promise<boolean>}).read(true)).toBe(true);
+  const held = server.sent.at(-1)!;
+  expect([held.query.get('afterVersion'), held.query.get('after')]).toEqual(['1', null]);
   expect(b.current).toBeUndefined();
   expect(b.ending).toEqual({notice: 'Helga ended Watch Together'});
 });

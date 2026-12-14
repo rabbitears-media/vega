@@ -125,8 +125,8 @@ export class SyncEngine {
           params: {
             query: {
               schema: held.schema,
-              ...(held.version !== undefined && {since: held.version}),
-              ...(held.cursor !== undefined && {cursor: held.cursor}),
+              ...(held.version !== undefined && {afterVersion: held.version}),
+              ...(held.cursor !== undefined && {after: held.cursor}),
             },
           },
           signal: this.abort.signal,
@@ -168,7 +168,7 @@ export class SyncEngine {
     if (version === undefined) return true;
     const bell = await ok(
       this.o.api.GET('/sync/version', {
-        params: {query: {after: version}},
+        params: {query: {afterVersion: version}},
         signal: this.abort.signal,
       }),
     );

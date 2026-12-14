@@ -2,6 +2,7 @@
 // page; a section's page holds its settings. What's new and Troubleshooting
 // are screens of their own. The profile's settings save at once, in the
 // replica and to the server; the device's own stay on the device.
+import {CONTINUE_WATCHING} from '@rabbit-ears/core/copy';
 import {language} from '@rabbit-ears/core/format';
 import React, {useCallback, useEffect, useMemo, useReducer, useState} from 'react';
 import {Text, View} from 'react-native';
@@ -249,7 +250,7 @@ function HomeRows(p: {
           />
         </View>
       ))}
-      <Text style={parts.rowDetail}>Continue watching is always first.</Text>
+      <Text style={parts.rowDetail}>{CONTINUE_WATCHING} is always first.</Text>
     </View>
   );
 }

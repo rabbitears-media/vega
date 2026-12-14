@@ -1,5 +1,6 @@
 // The More menu of a title, season, show or collection, as the other TV
 // clients draw it: sections of entries, each section non-empty.
+import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import type {Audience} from './watch';
 
 export type Subject = 'movie' | 'episode' | 'show' | 'season' | 'collection';
@@ -35,7 +36,7 @@ export function title(e: Entry): string {
   return {
     startOver: 'Start over',
     dismiss: 'Dismiss',
-    watchTogether: 'Watch Together',
+    watchTogether: WATCH_TOGETHER,
     goToShow: 'Go to show',
     goToSeason: 'Go to season',
     addToPlaylist: 'Add to playlist',
