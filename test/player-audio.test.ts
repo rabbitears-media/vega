@@ -1,5 +1,6 @@
 // The music player's output over a platform Output: its states become the
 // music player's, carrying the position, told every half second while playing.
+import {serverUrl} from '@rabbit-ears/core';
 import type {AudioState} from '../src/app/music-player';
 import {TICK_MS, audioOutput} from '../src/player/audio';
 import {FakeOutput} from './player-support';
@@ -14,8 +15,8 @@ function setup() {
 
 test('loads a song as a file stream that plays at once, or as the stream kind given', async () => {
   const {out, audio} = setup();
-  await audio.load('http://s/song.flac', 1200);
-  await audio.load('http://s/live.m3u8', 0, {kind: 'hls', live: true});
+  await audio.load(serverUrl('http://s', '/song.flac')!, 1200);
+  await audio.load(serverUrl('http://s', '/live.m3u8')!, 0, {kind: 'hls', live: true});
   expect(out.loads).toEqual([
     {
       source: {url: 'http://s/song.flac', startMs: 1200, kind: 'file', live: undefined},

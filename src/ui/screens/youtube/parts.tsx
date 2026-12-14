@@ -71,16 +71,11 @@ function Art(p: {
   style: object;
   children?: ReactNode;
 }) {
-  const model = useModel();
+  const source = useModel().image(p.uri);
   return (
     <View style={[styles.art, p.round && styles.round, p.style]}>
-      {p.uri ? (
-        <Image
-          source={{uri: model.url(p.uri), headers: model.auth}}
-          style={styles.image}
-          aria-label={p.label}
-          resizeMode="cover"
-        />
+      {source ? (
+        <Image source={source} style={styles.image} aria-label={p.label} resizeMode="cover" />
       ) : null}
       {p.children}
     </View>

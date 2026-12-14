@@ -1,8 +1,10 @@
 // The seam playback lands in: a platform Output plays one stream at a time;
 // the session and controller decide what it plays and tell the server.
+import type {ServerUrl} from '@rabbit-ears/core';
+
 export interface Source {
-  /** Absolute; the server's stream URLs carry their own authorization. */
-  url: string;
+  /** The server's stream URLs carry their own authorization. */
+  url: ServerUrl;
   kind: 'file' | 'hls';
   /** Where to start; ignored for live, which starts at its edge. */
   startMs: number;

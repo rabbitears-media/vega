@@ -175,6 +175,49 @@ test('a stream the player refuses is reported, and the next entry the server ans
   c.close();
 });
 
+const OFF_SERVER = [
+  'https://evil.com/stream/x.m3u8',
+  '//evil.com/x',
+  '@evil.com/x',
+  '/\\evil.com/x',
+];
+
+test.each(OFF_SERVER)(
+  'a stream at %s is never loaded; it is reported and the next entry plays',
+  async (streamUrl) => {
+    const {server, output, c} = setup({});
+    server.on('POST /playback/sessions', () => ({status: 201, body: stream(201, {streamUrl})}));
+    server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+    server.queue(
+      `POST /playback/sessions/${uid(201)}/events`,
+      {body: {action: 'restart', stream: stream(201, {streamUrl: '/stream/201b/master.m3u8'})}},
+      {status: 409, body: {code: 'conflict', message: 'No entry left'}},
+    );
+    await c.open();
+    await settle();
+    expect(body(server, 'POST', `/playback/sessions/${uid(201)}/events`)[0]).toMatchObject({
+      kind: 'client_failure',
+      reason: 'The stream is not on this server.',
+    });
+    expect(output.loads.map((l) => l.source.url)).toEqual([`${BASE}/stream/201b/master.m3u8`]);
+    c.close();
+  },
+);
+
+test.each(OFF_SERVER)('subtitles at %s are never fetched', async (url) => {
+  const report = jest.fn();
+  const sidecars = [{trackId: uid(602), format: 'webvtt', forced: true, url}];
+  const {server, c, fetched} = setup({}, {}, {report});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201, {sidecars})}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  await c.open();
+  await settle();
+  expect(fetched).toEqual([]);
+  expect(c.cue(2000)).toBeUndefined();
+  expect(report).toHaveBeenCalledWith('player.subtitles', expect.any(Error));
+  c.close();
+});
+
 test('a quality pick sends the network group with that rung’s cap, and a paused restart stays paused', async () => {
   const {server, output, c} = setup({});
   server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));

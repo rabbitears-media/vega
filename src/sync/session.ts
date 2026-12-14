@@ -1,6 +1,6 @@
 // The replica of the signed-in server, the queue of this device's actions on
 // it and the engine that keeps it in step, from sign-in to sign-out.
-import {API_BASE, ApiError, type Api} from '@rabbit-ears/core';
+import {API_BASE, ApiError, serverUrl, type Api} from '@rabbit-ears/core';
 import type {Folder} from './db';
 import {SyncEngine} from './engine';
 import {ActionQueue} from './queue';
@@ -77,11 +77,9 @@ export class SyncSession {
       },
       signOut: o.signOut,
       snapshot: async (schema, name) => {
-        const status = await o.folder.download(
-          `${o.base}${API_BASE}/sync/snapshot?schema=${schema}`,
-          name,
-          {Authorization: `Bearer ${o.token}`},
-        );
+        const url = serverUrl(o.base, `${API_BASE}/sync/snapshot?schema=${schema}`);
+        if (!url) throw new Error(`The server address ${o.base} is not one to sign in at.`);
+        const status = await o.folder.download(url, name, {Authorization: `Bearer ${o.token}`});
         if (status !== 200) {
           await o.folder.remove(name).catch(() => {});
           throw new ApiError(

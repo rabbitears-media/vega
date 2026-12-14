@@ -3,6 +3,8 @@
 // device's driver returns BLOBs garbled and cannot bind them: an id column is
 // read through uuid() and bound through ID.
 
+import type {ServerUrl} from '@rabbit-ears/core';
+
 export type Value = string | number | null;
 export type Row = Record<string, Value>;
 
@@ -25,8 +27,8 @@ export interface Folder {
   write(name: string, text: string): Promise<void>;
   move(from: string, to: string): Promise<void>;
   remove(name: string): Promise<void>;
-  /** Downloads url into name; the HTTP status. */
-  download(url: string, name: string, headers: Record<string, string>): Promise<number>;
+  /** Downloads url into name, sending headers only there; the HTTP status. */
+  download(url: ServerUrl, name: string, headers: Record<string, string>): Promise<number>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

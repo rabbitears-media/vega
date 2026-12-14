@@ -11,6 +11,8 @@ import {BASE, FakeServer} from './support/fake-server';
 import {askedFocus, trappingRow} from './support/focus';
 import {Fixture, account, sqlId, uid} from './support/fixture';
 import {takeMarkers} from './support/ready';
+import {imageSource} from '../src/app/model';
+import {serverUrl} from '@rabbit-ears/core';
 
 // The shell's playback is not what these draw.
 jest.mock('../src/player/w3c', () => ({W3cOutput: class {}, vegaEnv: () => ({})}));
@@ -76,8 +78,8 @@ test('Dismiss with focus on it sends focus to the shown tab, then into its scree
     base: BASE,
     profile: {id: uid(1), name: 'Avery', kind: 'adult'},
     session: {replica},
-    auth: {},
-    url: (p: string) => BASE + p,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: () => {},
   } as unknown as AppModel;

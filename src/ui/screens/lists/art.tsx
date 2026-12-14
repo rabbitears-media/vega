@@ -13,15 +13,11 @@ export function Art(p: {
   style: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }) {
+  const source = p.model.image(p.url);
   return (
     <View style={[styles.ground, p.style]}>
-      {p.url ? (
-        <Image
-          source={{uri: p.model.url(p.url), headers: p.model.auth}}
-          style={styles.image}
-          aria-hidden
-          resizeMode="cover"
-        />
+      {source ? (
+        <Image source={source} style={styles.image} aria-hidden resizeMode="cover" />
       ) : null}
       {p.children}
     </View>

@@ -13,6 +13,8 @@ import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {FakeAudio, ids, musicReplica} from './music-support';
 import {takeMarkers} from './support/ready';
+import {imageSource} from '../src/app/model';
+import {serverUrl} from '@rabbit-ears/core';
 
 jest.setTimeout(60000);
 // A cold transform cache spends most of the first render on React Native.
@@ -44,7 +46,7 @@ beforeEach(() => {
     profileId: ids.me,
     output: audio,
     snapshot: async () => ({} as never),
-    resolve: (p) => BASE + p,
+    base: BASE,
     random: () => 0,
   });
 });
@@ -87,8 +89,8 @@ async function show(open?: {name: string; params?: Record<string, string>}) {
     base: BASE,
     profile: {id: ids.me, kind: 'adult'},
     session: {replica, queue},
-    auth: {},
-    url: (p: string) => BASE + p,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: (_: string, e: unknown) => {
       throw e;

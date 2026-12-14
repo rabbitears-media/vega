@@ -39,7 +39,7 @@ function player(o: Partial<ConstructorParameters<typeof MusicPlayer>[0]> = {}) {
     profileId: ME,
     output: audio,
     snapshot: async () => ({} as never),
-    resolve: (p) => `http://server.test${p}`,
+    base: 'http://server.test',
     random: () => 0,
     ...o,
   });
@@ -277,6 +277,25 @@ test('a stream the output refuses is reported and the server’s new stream play
   });
   expect(audio.loaded.at(-1)).toEqual({url: 'http://server.test/stream/again', startMs: 5000});
 });
+
+test.each(['https://evil.com/stream/x', '//evil.com/x', '@evil.com/x', '/\\evil.com/x'])(
+  'a stream at %s is not loaded; it is reported and the server’s new stream plays',
+  async (streamUrl) => {
+    server.on('POST /playback/sessions', () => ({
+      status: 201,
+      body: {sessionId: uid(901), streamUrl, positionMs: 0},
+    }));
+    const p = player();
+    await p.play(SONGS, {from: 'Zed'});
+    await flush();
+    expect(sent('POST', /events$/)[0].body).toEqual({
+      kind: 'client_failure',
+      positionMs: 0,
+      reason: 'The stream is not on this server.',
+    });
+    expect(audio.loaded).toEqual([{url: 'http://server.test/stream/again', startMs: 5000}]);
+  },
+);
 
 test('a failure the server has no answer to ends the session and tells the person', async () => {
   const p = player();

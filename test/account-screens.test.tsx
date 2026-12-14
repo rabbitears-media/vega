@@ -14,6 +14,8 @@ import * as account from '../src/ui/screens/account';
 import entries from '../changelog-vega.json';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, account as insertAccount, uid} from './support/fixture';
+import {imageSource} from '../src/app/model';
+import {serverUrl} from '@rabbit-ears/core';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -52,8 +54,8 @@ async function appModel(active: Profile = avery, extra: object = {}) {
       profiles,
     } as unknown as Schemas['Me'],
     session: {replica, queue, engine: {}} as unknown as SyncSession,
-    auth: {},
-    url: (p: string) => BASE + p,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: (_: string, e: unknown) => {
       throw e;

@@ -1,7 +1,16 @@
 // The app from launch to sign-out: which server, the device's sign-in, the
 // household's profiles, the active profile and the sync session behind them.
 // Screens read its state and call its methods; it knows no screen.
-import {API_BASE, ApiError, createApi, ok, type Api, type Schemas} from '@rabbit-ears/core';
+import {
+  API_BASE,
+  ApiError,
+  createApi,
+  ok,
+  serverUrl,
+  type Api,
+  type Schemas,
+  type ServerUrl,
+} from '@rabbit-ears/core';
 import type {Reporter} from '@rabbit-ears/core/report';
 import {ProfileMemory, moveDevice} from './account';
 import {PLATFORM} from './link';
@@ -28,6 +37,16 @@ export type Phase =
   | {kind: 'browsing'};
 
 export type Profile = Schemas['Account'];
+
+/** The <Image> source of an image path on base's server, sent with token; none for a path off it. */
+export function imageSource(
+  base: string | undefined,
+  token: string,
+  path: string | undefined,
+): {uri: ServerUrl; headers: Record<string, string>} | undefined {
+  const uri = serverUrl(base, path);
+  return uri && {uri, headers: {Authorization: `Bearer ${token}`}};
+}
 
 export interface ModelOptions {
   storage: Storage;
@@ -87,14 +106,17 @@ export class AppModel {
     return this.o.reporter;
   }
 
-  /** An image or stream URL path the server gives, made absolute. */
-  url(path: string): string {
-    return this.base + path;
+  /** A stream or preview path the server gives, on the server's origin; none for one off it. */
+  url(path: string | undefined): ServerUrl | undefined {
+    return serverUrl(this.base, path);
   }
 
-  /** The header artwork and streams need. */
-  get auth(): Record<string, string> {
-    return this.token ? {Authorization: `Bearer ${this.token}`} : {};
+  /**
+   * The <Image> source of an image path the server gives, sent with the device's token; none
+   * signed out or for a path off the server, so the token never leaves the server's origin.
+   */
+  image(path: string | undefined) {
+    return this.token ? imageSource(this.base, this.token, path) : undefined;
   }
 
   /** Picks up the kept sign-in: Who's watching when there is one, else the server. */

@@ -51,15 +51,12 @@ export function ChannelScreen({params}: {params: Params}) {
     p
       .then(() => app.session?.catchUp())
       .catch((e) => app.fail('youtube.channel', e, 'That did not save.'));
+  const avatar = app.image(channel.posterUrl);
   const header = (
     <View style={h.head}>
       <View style={styles.avatar}>
-        {channel.posterUrl ? (
-          <Image
-            source={{uri: app.url(channel.posterUrl), headers: app.auth}}
-            style={styles.avatarImage}
-            aria-label={channel.title}
-          />
+        {avatar ? (
+          <Image source={avatar} style={styles.avatarImage} aria-label={channel.title} />
         ) : null}
       </View>
       <View style={h.headText}>

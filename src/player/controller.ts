@@ -3,7 +3,7 @@
 // station's schedule or a Watch together's shared state, and at the end
 // offers what plays next. It knows no screen.
 import './intl';
-import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
+import {ApiError, ok, serverUrl, type Api, type Schemas, type ServerUrl} from '@rabbit-ears/core';
 import {title as itemTitle, epTitle} from '@rabbit-ears/core/data';
 import {clock, join} from '@rabbit-ears/core/format';
 import {follow as followLive, type LiveEvent} from '@rabbit-ears/core/live';
@@ -75,7 +75,7 @@ interface ControllerOptions {
   output: Output;
   env: Env;
   params: Params;
-  fetchText?: (url: string) => Promise<string>;
+  fetchText?: (url: ServerUrl) => Promise<string>;
   report?: (context: string, e: unknown) => void;
   /** What this device is called in copy. */
   device?: string;
@@ -142,7 +142,7 @@ export class PlayerController {
   private stopped = false;
   private listeners = new Set<() => void>();
   private off: () => void;
-  private fetchText: (url: string) => Promise<string>;
+  private fetchText: (url: ServerUrl) => Promise<string>;
 
   constructor(private o: ControllerOptions) {
     this.start = startOf(o.params, o.profile.id, this.snap);
@@ -299,15 +299,17 @@ export class PlayerController {
     this.bg(this.loadTracks(stream));
   }
 
-  private async load(stream: Stream, paused = false) {
+  private async load(stream: Stream, paused = false): Promise<void> {
     this.stream = stream;
     this.played = false;
     this.phase = 'playing';
     this.error = undefined;
     this.changed();
+    const url = serverUrl(this.o.base, stream.streamUrl);
+    if (!url) return this.failed('The stream is not on this server.');
     await this.o.output.load(
       {
-        url: this.o.base + stream.streamUrl,
+        url,
         kind: stream.streamKind,
         startMs: stream.positionMs,
         live: stream.live,
@@ -342,8 +344,10 @@ export class PlayerController {
         ? stream.sidecars.find((c) => c.forced)
         : stream.sidecars.find((c) => c.trackId === this.subtitle);
     if (!sidecar) return this.changed();
+    const url = serverUrl(this.o.base, sidecar.url);
     try {
-      const text = await this.fetchText(this.o.base + sidecar.url);
+      if (!url) throw new Error('The subtitles are not on this server.');
+      const text = await this.fetchText(url);
       if (mine === this.cueLoads) this.cues = parseCues(text);
     } catch (e) {
       this.o.report?.('player.subtitles', e);
@@ -409,7 +413,7 @@ export class PlayerController {
   }
 
   /** The player refused the stream: the entry is marked bad and the next one plays. */
-  private async failed(reason: string) {
+  private async failed(reason: string): Promise<void> {
     const s = this.session;
     if (!s) return;
     const at = this.o.output.positionMs();

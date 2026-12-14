@@ -37,7 +37,7 @@ export function WatchDot({status}: {status?: WatchStatus}) {
 }
 
 export function Tile(p: TileProps) {
-  const model = useModel();
+  const source = useModel().image(p.art);
   const shape = p.shape ?? 'poster';
   const progress = p.progress && p.status !== 'watched' ? p.progress : 0;
   return (
@@ -51,13 +51,8 @@ export function Tile(p: TileProps) {
       {(focused) => (
         <>
           <View style={[styles.art, styles[shape], focused && styles.focused]}>
-            {p.art ? (
-              <Image
-                source={{uri: model.url(p.art), headers: model.auth}}
-                style={styles.image}
-                aria-label={p.title}
-                resizeMode="cover"
-              />
+            {source ? (
+              <Image source={source} style={styles.image} aria-label={p.title} resizeMode="cover" />
             ) : null}
             <WatchDot status={p.status} />
             {progress ? <View style={[styles.progress, {width: `${progress * 100}%`}]} /> : null}

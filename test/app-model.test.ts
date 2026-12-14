@@ -136,3 +136,31 @@ test('the server’s time zone is kept from sign-in, follows each launch, and go
   await unnamed.signOut();
   expect(kept.has('zone')).toBe(false);
 });
+
+const OFF_SERVER = [
+  'https://evil.com/api/v2/artwork/w500/a.jpg',
+  '//evil.com/a.jpg',
+  '@evil.com/a.jpg',
+  '/\\evil.com/a.jpg',
+  '/%2F%2Fevil.com/a.jpg',
+  'api/v2/artwork/w500/a.jpg',
+];
+
+test('an image the server serves loads from its origin with the device’s token', async () => {
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  expect(m.image('/api/v2/artwork/w500/a.jpg')).toEqual({
+    uri: `${BASE}/api/v2/artwork/w500/a.jpg`,
+    headers: {Authorization: 'Bearer t'},
+  });
+  expect(m.image(undefined)).toBeUndefined();
+  await m.signOut();
+  expect(m.image('/api/v2/artwork/w500/a.jpg')).toBeUndefined();
+});
+
+test.each(OFF_SERVER)('nothing loads from %s, with or without the token', async (path) => {
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  expect(m.image(path)).toBeUndefined();
+  expect(m.url(path)).toBeUndefined();
+});

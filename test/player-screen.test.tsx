@@ -3,6 +3,7 @@
 import {act, fireEvent, render, screen, within} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
+import {serverUrl} from '@rabbit-ears/core';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
@@ -191,7 +192,7 @@ test('scrubbing shows the frame and chapter there; a held key scans; Down opens 
     api: server.api(),
     base: BASE,
     profile: {id: uid(1), skipBackSeconds: 10, skipForwardSeconds: 10},
-    url: (p: string) => BASE + p,
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: (_: string, e: unknown) => {
       throw e;

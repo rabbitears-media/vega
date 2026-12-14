@@ -3,7 +3,7 @@
 // the song starts, reported every ten seconds, ended when it stops. What makes
 // the sound is an AudioOutput the app supplies; this knows no screen and no
 // platform.
-import {ApiError, type Schemas} from '@rabbit-ears/core';
+import {ApiError, serverUrl, type Schemas, type ServerUrl} from '@rabbit-ears/core';
 import type {Api} from '@rabbit-ears/core';
 import {Queue} from '@rabbit-ears/core/queue';
 import {tuneIn, untilMs, type OnAir, type Tuned} from '@rabbit-ears/core/stations';
@@ -19,8 +19,8 @@ export type AudioState =
 
 /** The device's audio, which plays one stream at a time. Its state callbacks carry the position. */
 export interface AudioOutput {
-  /** Loads url, absolute and carrying its own authorization, to start at startMs; play follows. */
-  load(url: string, startMs: number, o?: {kind?: 'file' | 'hls'; live?: boolean}): Promise<void>;
+  /** Loads url, which carries its own authorization, to start at startMs; play follows. */
+  load(url: ServerUrl, startMs: number, o?: {kind?: 'file' | 'hls'; live?: boolean}): Promise<void>;
   play(): void;
   pause(): void;
   seek(ms: number): void;
@@ -60,8 +60,8 @@ export interface PlayerOptions {
   output: AudioOutput;
   /** The device's capabilities a session is negotiated against. */
   snapshot: () => Promise<Schemas['CapabilitySnapshot']>;
-  /** A server-relative stream path made absolute. */
-  resolve: (streamUrl: string) => string;
+  /** The server's origin, which stream paths are relative to. */
+  base: string;
   reportEveryMs?: number;
   random?: () => number;
 }
@@ -415,11 +415,11 @@ export class MusicPlayer {
     this.loading = true;
     this.position = stream.positionMs;
     this.duration = undefined;
-    this.o.output
-      .load(this.o.resolve(stream.streamUrl), stream.positionMs, {
-        kind: stream.streamKind,
-        live: stream.live,
-      })
+    const url = serverUrl(this.o.base, stream.streamUrl);
+    (url
+      ? this.o.output.load(url, stream.positionMs, {kind: stream.streamKind, live: stream.live})
+      : Promise.reject(new Error('The stream is not on this server.'))
+    )
       .then(() => {
         if (this.stream === stream) this.o.output.play();
       })

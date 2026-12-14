@@ -10,6 +10,8 @@ import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, account, sqlId, uid} from './support/fixture';
 import {takeMarkers} from './support/ready';
+import {imageSource} from '../src/app/model';
+import {serverUrl} from '@rabbit-ears/core';
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -52,8 +54,8 @@ test('Home shows the replica’s items in the server’s rows and opens one on p
     base: BASE,
     profile: {id: uid(1)},
     session: {replica},
-    auth: {},
-    url: (p: string) => BASE + p,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: (_: string, e: unknown) => {
       throw e;
@@ -97,8 +99,8 @@ test('an On now station opens its tuning screen', async () => {
     base: BASE,
     profile: {id: uid(1)},
     session: {replica},
-    auth: {},
-    url: (p: string) => BASE + p,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: (_: string, e: unknown) => {
       throw e;

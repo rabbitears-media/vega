@@ -64,7 +64,7 @@ function Playback({children}: {children: ReactNode}) {
       profileId,
       output: audioOutput(new W3cOutput('audio')),
       snapshot: snap,
-      resolve: (path) => model.url(path),
+      base,
     });
     stationSeam.begin = async (api, station) => {
       const s = new PlaybackSession(api, {stationId: station.id, snapshot: snap});

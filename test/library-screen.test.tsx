@@ -12,6 +12,8 @@ import {Library} from '../src/ui/screens/library';
 import {BASE} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {trappingRow} from './support/focus';
+import {imageSource} from '../src/app/model';
+import {serverUrl} from '@rabbit-ears/core';
 
 jest.setTimeout(60000);
 
@@ -32,8 +34,8 @@ const draw = (replica: Replica, kind = 'movies', profileKind = 'adult') => {
     base: BASE,
     profile: {id: uid(0x65), kind: profileKind},
     session: {replica},
-    auth: {},
-    url: (p: string) => BASE + p,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: (_: string, e: unknown) => {
       throw e;

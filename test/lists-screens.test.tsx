@@ -16,6 +16,8 @@ import {household} from './lists-support';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, sqlId, uid} from './support/fixture';
 import {takeMarkers} from './support/ready';
+import {imageSource} from '../src/app/model';
+import {serverUrl} from '@rabbit-ears/core';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -40,8 +42,8 @@ function show(ui: React.ReactElement) {
     base: BASE,
     profile: {id: uid(1)},
     session: {replica, queue},
-    auth: {},
-    url: (p: string) => BASE + p,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: (_: string, e: unknown) => failures.push(e),
   } as unknown as AppModel;

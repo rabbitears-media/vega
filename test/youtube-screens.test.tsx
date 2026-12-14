@@ -13,6 +13,8 @@ import {YouTubeScreen} from '../src/ui/screens/youtube/YouTubeScreen';
 import {BASE} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {build} from './support/youtube-fixture';
+import {imageSource} from '../src/app/model';
+import {serverUrl} from '@rabbit-ears/core';
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -31,8 +33,8 @@ async function draw(ui: React.ReactElement) {
     base: BASE,
     profile: {id: uid(1), kind: 'adult'},
     session: {replica, queue, catchUp: () => {}},
-    auth: {},
-    url: (p: string) => BASE + p,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: (_: string, e: unknown) => {
       throw e;

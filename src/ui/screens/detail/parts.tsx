@@ -14,16 +14,11 @@ import {colors, gutter, type, sheet} from '../../theme';
 
 /** An image the server serves, drawn once it is named. */
 export function Art(p: {path?: string; label?: string; style: ViewStyle}) {
-  const model = useModel();
+  const source = useModel().image(p.path);
   return (
     <View style={[styles.art, p.style]}>
-      {p.path ? (
-        <Image
-          source={{uri: model.url(p.path), headers: model.auth}}
-          style={styles.fill}
-          aria-label={p.label}
-          resizeMode="cover"
-        />
+      {source ? (
+        <Image source={source} style={styles.fill} aria-label={p.label} resizeMode="cover" />
       ) : null}
     </View>
   );

@@ -57,10 +57,10 @@ export function useTogetherDetails(itemId: string): TogetherModel | undefined {
 
 /** A member's picture where the server names one, else the profile's initial on its color. */
 function MemberFace({member, size}: {member: Member; size: number}) {
-  const model = useModel();
-  return member.avatarUrl ? (
+  const source = useModel().image(member.avatarUrl);
+  return source ? (
     <Image
-      source={{uri: model.url(member.avatarUrl), headers: model.auth}}
+      source={source}
       aria-label={member.name}
       style={{width: size, height: size, borderRadius: size / 2}}
     />

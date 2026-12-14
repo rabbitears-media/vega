@@ -22,7 +22,7 @@ export function Art(p: {
   label?: string;
   glyph?: string;
 }) {
-  const model = useModel();
+  const source = useModel().image(p.path);
   return (
     <View
       style={[
@@ -30,13 +30,8 @@ export function Art(p: {
         {width: px(p.size), height: px(p.size), borderRadius: p.round ? px(p.size / 2) : px(12)},
       ]}>
       <Text style={styles.glyph}>{p.glyph ?? '♪'}</Text>
-      {p.path ? (
-        <Image
-          source={{uri: model.url(p.path), headers: model.auth}}
-          style={styles.fill}
-          aria-label={p.label}
-          resizeMode="cover"
-        />
+      {source ? (
+        <Image source={source} style={styles.fill} aria-label={p.label} resizeMode="cover" />
       ) : null}
     </View>
   );
