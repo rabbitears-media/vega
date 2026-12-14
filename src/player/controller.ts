@@ -330,7 +330,7 @@ export class PlayerController {
         params: {path: {mediaFileId: stream.mediaFileId}},
       }),
     ).catch(() => undefined);
-    this.subtitleTracks = (file?.tracks ?? []).filter((t) => t.kind === 'subtitle' && !t.isForced);
+    this.subtitleTracks = (file?.tracks ?? []).filter((t) => t.kind === 'subtitle' && !t.forced);
     this.chapters = chapterList(file?.chapters ?? []);
     this.changed();
   }

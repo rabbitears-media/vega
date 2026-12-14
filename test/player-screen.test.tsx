@@ -64,7 +64,7 @@ test('plays, skips back by the profile’s amount to a pending position, and pla
   server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
   server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
   server.on(`GET /media-files/${uid(500)}`, () => ({
-    body: {tracks: [{id: uid(601), kind: 'subtitle', language: 'eng', isForced: false}]},
+    body: {tracks: [{id: uid(601), kind: 'subtitle', language: 'eng', forced: false}]},
   }));
   const model = {
     api: server.api(),

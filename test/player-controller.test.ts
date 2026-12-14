@@ -20,9 +20,9 @@ function setup(
   server.on(`GET /media-files/${uid(500)}`, () => ({
     body: {
       tracks: [
-        {id: uid(601), kind: 'subtitle', language: 'eng', isForced: false},
-        {id: uid(602), kind: 'subtitle', language: 'fre', isForced: true},
-        {id: uid(603), kind: 'audio', language: 'eng', isForced: false},
+        {id: uid(601), kind: 'subtitle', language: 'eng', forced: false},
+        {id: uid(602), kind: 'subtitle', language: 'fre', forced: true},
+        {id: uid(603), kind: 'audio', language: 'eng', forced: false},
       ],
     },
   }));

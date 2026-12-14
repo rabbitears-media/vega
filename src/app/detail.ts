@@ -292,7 +292,7 @@ async function readTracks(db: Db, mediaFileId: string): Promise<Track[]> {
         kind: r.kind,
         codec: String(r.codec ?? ''),
         isDefault: Number(r.is_default) === 1,
-        isForced: Number(r.is_forced) === 1,
+        forced: Number(r.is_forced) === 1,
         ...(text(r.profile) && {profile: String(r.profile)}),
         ...(text(r.language) && {language: String(r.language)}),
         ...(text(r.title) && {title: String(r.title)}),
