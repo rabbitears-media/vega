@@ -117,6 +117,8 @@ test('Albums lists the albums, a sort reorders them and an album opens', async (
   const order = () =>
     screen.getAllByLabelText(/, (Beta Band|The Alpha)$/).map((n) => n.props.accessibilityLabel);
   expect(order()).toEqual(['Abe, Beta Band', 'Moon, The Alpha', 'Zed, Beta Band']);
+  // A tab's list never takes focus from the tab bar as the tab shows.
+  expect(screen.getByLabelText('Abe, Beta Band').props.hasTVPreferredFocus).toBe(false);
   press('Sort: Title');
   await waitFor(() =>
     expect(order()).toEqual(['Moon, The Alpha', 'Abe, Beta Band', 'Zed, Beta Band']),

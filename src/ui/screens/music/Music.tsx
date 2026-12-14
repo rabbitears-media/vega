@@ -202,7 +202,6 @@ export function Music() {
                   song={item}
                   favorites={favorites}
                   detail={`${item.artistName} · ${item.albumTitle}`}
-                  preferred={index === 0}
                   onPlay={() => play(index)}
                 />
               )}
@@ -228,11 +227,11 @@ export function Music() {
               numColumns={COLUMNS}
               data={list.items as (Album | Artist)[]}
               keyExtractor={(r) => r.id}
-              renderItem={({item, index}) =>
+              renderItem={({item}) =>
                 tab === 'albums' ? (
-                  <AlbumTile album={item as Album} preferred={index === 0} />
+                  <AlbumTile album={item as Album} />
                 ) : (
-                  <ArtistTile artist={item as Artist} preferred={index === 0} />
+                  <ArtistTile artist={item as Artist} />
                 )
               }
               initialNumToRender={12}
