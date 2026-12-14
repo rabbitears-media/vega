@@ -1,6 +1,6 @@
 import React, {type ReactNode} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
-import {colors, gutter, type} from '../theme';
+import {Text, View} from 'react-native';
+import {colors, gutter, type, sheet} from '../theme';
 
 /** A full-screen page with a title, as the sign-in steps are. */
 export function Page(p: {title: string; children?: ReactNode; error?: string}) {
@@ -13,7 +13,7 @@ export function Page(p: {title: string; children?: ReactNode; error?: string}) {
   );
 }
 
-export const pageStyles = StyleSheet.create({
+export const pageStyles = sheet({
   body: {color: colors.secondary, fontSize: type.body, marginTop: 24},
   row: {flexDirection: 'row', marginTop: 48},
   input: {
@@ -23,12 +23,14 @@ export const pageStyles = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.raised,
     borderRadius: 12,
+    borderWidth: 4,
+    borderColor: 'transparent',
     paddingHorizontal: 24,
     paddingVertical: 16,
   },
 });
 
-const styles = StyleSheet.create({
+const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter + 24, paddingTop: 120},
   title: {color: colors.text, fontSize: type.title, fontWeight: '700'},
   error: {color: colors.error, fontSize: type.body, marginTop: 32},

@@ -1,12 +1,12 @@
 // Browsing: the top bar of tabs over the tab's screen, and screens pushed
 // over both. The D-pad's up from a tab's first row reaches the bar.
 import React, {useEffect, useState} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
 import {Focusable} from './focus';
 import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
-import {colors, gutter, type} from './theme';
+import {colors, gutter, type, sheet} from './theme';
 
 /** The library kinds the household has, as the replica holds them. */
 function useLibraryKinds(): Set<string> | undefined {
@@ -101,7 +101,7 @@ function Bar(p: {tabs: typeof TABS; tab: string; onTab: (key: string) => void}) 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
   bar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: gutter, paddingTop: 40},
   tab: {paddingHorizontal: 24, paddingVertical: 10, borderRadius: 28, marginRight: 8},

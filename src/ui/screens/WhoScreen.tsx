@@ -2,11 +2,11 @@
 import {ApiError} from '@rabbit-ears/core';
 import {tint} from '@rabbit-ears/core/uid';
 import React, {useState} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
 import type {Profile} from '../../app/model';
 import {Button, Focusable} from '../focus';
 import {useModel} from '../model-context';
-import {colors, gutter, profileColors, type} from '../theme';
+import {colors, gutter, profileColors, type, sheet} from '../theme';
 
 export function WhoScreen() {
   const model = useModel();
@@ -106,7 +106,7 @@ function PinPad({onDone}: {onDone: (pin: string) => void}) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground, alignItems: 'center', paddingTop: 140},
   title: {color: colors.text, fontSize: type.title, fontWeight: '700'},
   faces: {flexDirection: 'row', marginTop: 80, paddingHorizontal: gutter},

@@ -1,8 +1,15 @@
 // What the D-pad lands on. Focus is the platform's: each of these is a
 // Pressable the remote moves between, drawn lifted while it holds focus.
 import React, {useState, type ReactNode} from 'react';
-import {Pressable, StyleSheet, Text, type StyleProp, type ViewStyle} from 'react-native';
-import {colors, type} from './theme';
+import {
+  Pressable,
+  Text,
+  TextInput,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
+import {colors, type, sheet} from './theme';
 
 export interface FocusableProps {
   onPress?: () => void;
@@ -66,7 +73,28 @@ export function Button(p: {
   );
 }
 
-const styles = StyleSheet.create({
+/** A text field that shows when it holds focus, as the remote moves onto it. */
+export function Field(p: TextInputProps) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <TextInput
+      placeholderTextColor={colors.secondary}
+      {...p}
+      onFocus={(e) => {
+        setFocused(true);
+        p.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        p.onBlur?.(e);
+      }}
+      style={[p.style, focused && styles.fieldFocused]}
+    />
+  );
+}
+
+const styles = sheet({
+  fieldFocused: {borderColor: colors.focus},
   lift: {transform: [{scale: 1.08}]},
   button: {
     paddingHorizontal: 36,

@@ -1,4 +1,5 @@
 // The TV's look, at 1920×1080: dark ground, light text, a lift on focus.
+import {Dimensions, StyleSheet} from 'react-native';
 export const colors = {
   ground: '#0b0b0f',
   raised: '#1c1c24',
@@ -30,3 +31,33 @@ export const type = {
 
 /** The screen's side gutter, where TV overscan may cut. */
 export const gutter = 96;
+
+const UNSCALED = new Set([
+  'flex',
+  'flexGrow',
+  'flexShrink',
+  'opacity',
+  'zIndex',
+  'aspectRatio',
+  'elevation',
+]);
+
+/**
+ * StyleSheet.create with sizes given at 1920×1080, scaled to the window,
+ * which is smaller on Vega (960 wide on the Virtual Device).
+ */
+export function sheet<T extends StyleSheet.NamedStyles<T>>(styles: T): T {
+  const k = Dimensions.get('window').width / 1920;
+  const scaled = Object.fromEntries(
+    Object.entries(styles).map(([name, style]) => [
+      name,
+      Object.fromEntries(
+        Object.entries(style as object).map(([key, v]) => [
+          key,
+          typeof v === 'number' && !UNSCALED.has(key) ? v * k : v,
+        ]),
+      ),
+    ]),
+  );
+  return StyleSheet.create(scaled as T);
+}

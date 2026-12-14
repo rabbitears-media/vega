@@ -1,6 +1,6 @@
 import React from 'react';
-import {StyleSheet, Text, View} from 'react-native';
-import {colors, type} from '../theme';
+import {Text, View} from 'react-native';
+import {colors, type, sheet} from '../theme';
 
 /** A screen still to come, holding its place in the shell. */
 export const NotPorted = (name: string) =>
@@ -12,7 +12,7 @@ export const NotPorted = (name: string) =>
     );
   };
 
-const styles = StyleSheet.create({
+const styles = sheet({
   page: {flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ground},
   text: {color: colors.secondary, fontSize: type.heading},
 });

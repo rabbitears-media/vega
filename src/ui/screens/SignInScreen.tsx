@@ -1,12 +1,12 @@
 // Linking with a code an adult approves elsewhere, as every TV client signs
 // in; a password is the way out where no other device is at hand.
 import React, {useEffect, useState} from 'react';
-import {Image, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Image, Text, View} from 'react-native';
 import {linkAddress, runLink, type LinkState} from '../../app/link';
 import type {Found} from '../../app/server';
-import {Button} from '../focus';
+import {Button, Field} from '../focus';
 import {useModel} from '../model-context';
-import {colors} from '../theme';
+import {colors, sheet} from '../theme';
 import {Page, pageStyles} from './Page';
 
 export function SignInScreen({found}: {found: Found}) {
@@ -51,7 +51,7 @@ function LinkView({found, password}: {found: Found; password: () => void}) {
       <View style={styles.columns}>
         <View>
           <Text style={pageStyles.body}>
-            {`1  Scan the code, or open ${linkAddress(found.base, found.health.publicUrl)}`}
+            {`1 Scan the code, or open ${linkAddress(found.base, found.health.publicUrl)}`}
           </Text>
           <Text style={pageStyles.body}>2 Sign in as an adult in your household</Text>
           <Text style={pageStyles.body}>3 Enter this code</Text>
@@ -91,19 +91,18 @@ function PasswordView({found, back}: {found: Found; back: () => void}) {
   };
   return (
     <Page title="Sign in" error={error}>
-      <TextInput
+      <Field
         style={pageStyles.input}
         value={email}
         aria-label="Email"
         accessibilityHint="Your email address"
         onChangeText={setEmail}
         placeholder="Email"
-        placeholderTextColor="#666"
         autoCapitalize="none"
         keyboardType="email-address"
         hasTVPreferredFocus
       />
-      <TextInput
+      <Field
         style={pageStyles.input}
         value={secret}
         aria-label="Password"
@@ -111,7 +110,6 @@ function PasswordView({found, back}: {found: Found; back: () => void}) {
         onChangeText={setSecret}
         onSubmitEditing={signIn}
         placeholder="Password"
-        placeholderTextColor="#666"
         secureTextEntry
       />
       <View style={pageStyles.row}>
@@ -122,7 +120,7 @@ function PasswordView({found, back}: {found: Found; back: () => void}) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet({
   columns: {flexDirection: 'row', justifyContent: 'space-between', marginTop: 24},
   code: {color: colors.text, fontSize: 96, fontWeight: '700', letterSpacing: 8, marginTop: 24},
   qr: {width: 360, height: 360, backgroundColor: '#fff', marginRight: 40},

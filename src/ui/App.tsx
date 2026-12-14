@@ -1,14 +1,14 @@
 // The app's root: the phase the model is in picks the screen, and anything
 // nothing caught goes to the server's Logs.
 import React, {useEffect, useMemo} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
 import type {AppModel} from '../app/model';
 import {ModelContext, useModel} from './model-context';
 import {ServerScreen, UnencryptedScreen} from './screens/ServerScreen';
 import {SignInScreen} from './screens/SignInScreen';
 import {WhoScreen} from './screens/WhoScreen';
 import {Shell} from './Shell';
-import {colors, gutter, type} from './theme';
+import {colors, gutter, type, sheet} from './theme';
 
 export function Root({model}: {model: AppModel}) {
   useEffect(() => {
@@ -59,7 +59,7 @@ function Notice() {
   ) : null;
 }
 
-const styles = StyleSheet.create({
+const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
   notice: {
     position: 'absolute',

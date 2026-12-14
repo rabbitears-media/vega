@@ -13,9 +13,6 @@ min = "2.0"
 target = "2.0"
 
 [needs]
-[[needs.module]]
-id = "/com.amazon.vega.os@IVega_1_2"
-
 [wants]
 [[wants.module]]
 id = "/com.amazon.kepler.net.net_manager@INetManager"

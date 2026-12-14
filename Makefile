@@ -4,7 +4,7 @@ VEGA_ENV     ?= $(HOME)/vega/env
 VEGA         := source "$(VEGA_ENV)" && KEPLER_CSAT_DISABLED=true
 NPM          := command npm
 DEVICE       ?= VirtualDevice
-APP          := rabbitears
+APP          := rabbit-ears-vega
 COMPONENT    := enterprises.legitimate.rabbitears.main
 VPKG         := build/aarch64-release/$(APP)_aarch64.vpkg
 # N, the commit count, is stamped as the build number at build time and never committed.

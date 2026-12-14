@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
-import {Text, TextInput, View} from 'react-native';
+import {Text, View} from 'react-native';
 import {findServer} from '../../app/server';
-import {Button} from '../focus';
+import {Button, Field} from '../focus';
 import {useModel} from '../model-context';
 import {Page, pageStyles} from './Page';
 
@@ -23,7 +23,7 @@ export function ServerScreen() {
   };
   return (
     <Page title="Choose your server" error={error}>
-      <TextInput
+      <Field
         testID="server-address"
         aria-label="Server address"
         accessibilityHint="Your Rabbit Ears server's address"
@@ -32,16 +32,17 @@ export function ServerScreen() {
         onChangeText={setAddress}
         onSubmitEditing={check}
         placeholder="media.example.com"
-        placeholderTextColor="#666"
         autoCapitalize="none"
         autoCorrect={false}
         hasTVPreferredFocus
       />
-      <Button
-        title={checking ? `Checking ${address}…` : 'Continue'}
-        onPress={check}
-        disabled={checking || !address.trim()}
-      />
+      <View style={pageStyles.row}>
+        <Button
+          title={checking ? `Checking ${address}…` : 'Continue'}
+          onPress={check}
+          disabled={checking || !address.trim()}
+        />
+      </View>
     </Page>
   );
 }

@@ -2,14 +2,15 @@
 // the replica, drawn at once from the last answer kept.
 import {artKey} from '@rabbit-ears/core/artwork';
 import type {Schemas} from '@rabbit-ears/core';
+import {title as itemTitle} from '@rabbit-ears/core/data';
 import React, {useEffect, useMemo, useReducer} from 'react';
-import {FlatList, Image, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {FlatList, Image, ScrollView, Text, View} from 'react-native';
 import {HomeModel, rowName, type HomeRow} from '../../app/home';
 import type {AppModel} from '../../app/model';
 import {Focusable} from '../focus';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
-import {colors, gutter, type} from '../theme';
+import {colors, gutter, type, sheet} from '../theme';
 
 /** A HomeModel for the active profile, loading again as the replica changes. */
 export function useHome(model: AppModel): HomeModel | undefined {
@@ -63,16 +64,12 @@ export function HomeScreen() {
   );
 }
 
+// A season or an episode out of its show is named by its show.
 const title = (e: Schemas['HomeEntry']) =>
-  e.item?.kind === 'episode'
-    ? e.item.showTitle ?? e.item.metadata?.title ?? e.item.parsedTitle
-    : e.item?.metadata?.title ??
-      e.item?.parsedTitle ??
-      e.video?.title ??
-      e.playlist?.name ??
-      e.collection?.name ??
-      e.station?.name ??
-      '';
+  e.item
+    ? (e.item.kind === 'episode' || e.item.kind === 'season' ? e.item.showTitle : undefined) ??
+      itemTitle(e.item)
+    : e.video?.title ?? e.playlist?.name ?? e.collection?.name ?? e.station?.name ?? '';
 
 function Row({row, first}: {row: HomeRow; first: boolean}) {
   return (
@@ -110,6 +107,7 @@ function Tile({entry, preferred}: {entry: Schemas['HomeEntry']; preferred: boole
       preferred={preferred}
       label={title(entry)}
       hint="Opens it"
+      focusedStyle={styles.tileFocused}
       style={styles.tile}
       onPress={() => id && nav.push({name: entry.video ? 'video' : 'detail', params: {id}})}>
       {(focused) => (
@@ -134,13 +132,15 @@ function Tile({entry, preferred}: {entry: Schemas['HomeEntry']; preferred: boole
   );
 }
 
-const styles = StyleSheet.create({
+const styles = sheet({
   page: {flex: 1},
   content: {paddingBottom: 80},
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
   row: {marginTop: 36, paddingLeft: gutter},
   rowTitle: {color: colors.text, fontSize: type.heading, fontWeight: '600', marginBottom: 16},
   tile: {width: 220, marginRight: 28},
+  // The poster's border shows focus; a lift would clip at the row's edge.
+  tileFocused: {},
   poster: {
     width: 220,
     height: 330,
