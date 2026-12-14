@@ -1,5 +1,7 @@
-import {NotPorted} from '../NotPorted';
+import {ChannelScreen} from './ChannelScreen';
+import {VideoScreen} from './VideoScreen';
+import {YouTubeScreen} from './YouTubeScreen';
 
-export const YouTube = NotPorted('YouTube');
-export const Channel = NotPorted('This channel');
-export const Video = NotPorted('This video');
+export const YouTube = YouTubeScreen;
+export const Channel = ChannelScreen;
+export const Video = VideoScreen;

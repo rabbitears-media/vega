@@ -1,0 +1,110 @@
+// A video: its header and actions, more from its channel and the videos
+// either side of it.
+import {videoSub} from '@rabbit-ears/core/format';
+import React from 'react';
+import {FlatList, ScrollView, Text, View} from 'react-native';
+import {Button} from '../../focus';
+import {useModel} from '../../model-context';
+import {useNav} from '../../nav';
+import type {Params} from '../../routes';
+import {sheet} from '../../theme';
+import {headerStyles as h, Message, useLive, useYouTube, VideoArt, VideoTile} from './parts';
+
+export function VideoScreen({params}: {params: Params}) {
+  const app = useModel();
+  const nav = useNav();
+  const youtube = useYouTube(app);
+  const {data, loaded, reload} = useLive(
+    app,
+    async () => {
+      const detail = await youtube?.video(params.id);
+      return detail && {...detail, favorite: await youtube!.isFavorite(params.id)};
+    },
+    [youtube, params.id],
+  );
+  if (!loaded)
+    return (
+      <View style={h.page}>
+        <Message>Loading…</Message>
+      </View>
+    );
+  if (!data || !youtube)
+    return (
+      <View style={h.page}>
+        <Message>Not available</Message>
+      </View>
+    );
+  const {video, more, previous, next, favorite} = data;
+  const save = (p: Promise<unknown>) =>
+    p.then(reload).catch((e) => app.fail('youtube.video', e, 'That did not save.'));
+  const open = (id: string) => nav.push({name: 'video', params: {id}});
+  return (
+    <ScrollView style={h.page} contentContainerStyle={h.content}>
+      <View style={h.head}>
+        <VideoArt video={video} style={styles.art} />
+        <View style={h.headText}>
+          <Text style={h.name} numberOfLines={2}>
+            {video.title}
+          </Text>
+          <Text style={h.meta}>{videoSub(video, false)}</Text>
+          <Button
+            title={video.channelTitle}
+            hint="Opens the channel"
+            onPress={() => nav.push({name: 'channel', params: {id: video.channelId}})}
+          />
+          <View style={h.actions}>
+            <Button
+              title={video.positionMs > 0 && !video.watched ? 'Resume' : 'Play'}
+              preferred
+              hint="Plays the video"
+              onPress={() => nav.push({name: 'player', params: {id: video.id}})}
+            />
+            <Button
+              title={video.watched ? 'Mark unwatched' : 'Mark watched'}
+              onPress={() => save(youtube.setWatched(video, !video.watched))}
+            />
+            <Button
+              title={favorite ? 'Unfavorite' : 'Favorite'}
+              onPress={() => save(youtube.setFavorite(video.id, !favorite))}
+            />
+          </View>
+          {video.overview ? (
+            <Text style={h.overview} numberOfLines={4}>
+              {video.overview}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      {more.length ? (
+        <View>
+          <Text style={h.section}>{`More from ${video.channelTitle}`}</Text>
+          <FlatList
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={3}
+            updateCellsBatchingPeriod={50}
+            removeClippedSubviews
+            horizontal
+            data={more}
+            keyExtractor={(v) => v.id}
+            renderItem={({item}) => <VideoTile video={item} showsChannel={false} />}
+            showsHorizontalScrollIndicator={false}
+          />
+        </View>
+      ) : null}
+      {next || previous ? (
+        <View style={styles.neighbors}>
+          {next ? <Button title={`Next: ${next.title}`} onPress={() => open(next.id)} /> : null}
+          {previous ? (
+            <Button title={`Previous: ${previous.title}`} onPress={() => open(previous.id)} />
+          ) : null}
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const styles = sheet({
+  art: {width: 640, height: 360, borderRadius: 16},
+  neighbors: {flexDirection: 'row', marginTop: 24},
+});
