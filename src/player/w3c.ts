@@ -13,7 +13,7 @@ import {
 } from '@amazon-devices/react-native-w3cmedia';
 import {Dimensions} from 'react-native';
 import type {Env} from './capabilities';
-import {displayHdr} from './system';
+import {audioRoute, displayHdr} from './system';
 import type {Output, OutputEvent, OutputState, Source, Telemetry} from './player';
 
 // Required after the polyfills above, which the bundle reads as it loads.
@@ -244,5 +244,6 @@ export function vegaEnv(base: string): Env {
     screen: {width: screen.width * screen.scale, height: screen.height * screen.scale},
     host: /^\w+:\/\/(\[[^\]]+\]|[^:/]+)/.exec(base)?.[1] ?? '',
     hdrFormats: displayHdr,
+    audioRoute,
   };
 }

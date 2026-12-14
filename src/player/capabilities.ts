@@ -21,6 +21,8 @@ export interface Env {
   host: string;
   /** What the display shows; empty for SDR or with HDR turned off. */
   hdrFormats(): Schemas['HdrFormat'][];
+  /** What the current audio output takes. */
+  audioRoute(): Promise<Schemas['AudioRouteCapabilities']>;
 }
 
 // One probe per codec profile; profile is ffprobe's name, cs the RFC 6381 string.
@@ -163,11 +165,6 @@ export function display(env: Env): Schemas['DisplayCapabilities'] {
   };
 }
 
-export function audioRoute(): Schemas['AudioRouteCapabilities'] {
-  // shortcut: no channel count or passthrough query is exposed; stereo PCM plays everywhere.
-  return {channels: 2, passthroughCodecs: []};
-}
-
 // Whole-host match: loopback, RFC 1918 and link-local literals, single-label
 // names, and the suffixes reserved for home networks.
 const PRIVATE =
@@ -189,7 +186,7 @@ export async function snapshot(env: Env, q?: Quality): Promise<Snapshot> {
   return {
     decoder: await decoder(env),
     display: display(env),
-    audioRoute: audioRoute(),
+    audioRoute: await env.audioRoute(),
     network: network(env, q),
   };
 }

@@ -1,8 +1,18 @@
-// The display read, run through Amazon's real JS wrappers
+// The display and audio output reads, run through Amazon's real JS wrappers
 // over a fake native layer: only the turbo modules are faked.
-/* eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports */
+/* eslint-disable @amazon-devices/kepler/sdl-package-version-check-imports */
+/* eslint-disable @amazon-devices/kepler/api-privileges-check */
+import {
+  AudioChannelMask as Mask,
+  AudioDevice,
+  AudioFlags,
+  AudioSampleFormat as Format,
+  AudioUsageType,
+} from '@amazon-devices/keplerscript-audio-lib';
 import {HdrMode, HdrType} from '@amazon-devices/kepler-graphics';
-import {displayHdr} from '../src/player/system';
+/* eslint-enable @amazon-devices/kepler/sdl-package-version-check-imports */
+/* eslint-enable @amazon-devices/kepler/api-privileges-check */
+import {audioRoute, displayHdr} from '../src/player/system';
 
 // The wrappers read their native module as they load, so the fakes are built
 // in the factory and fetched back from it.
@@ -14,6 +24,7 @@ jest.mock('@amazon-devices/keplerscript-turbomodule-api', () => {
       getCurrentConfig: jest.fn(),
       getAllSupportedConfigs: jest.fn(),
     },
+    AudioManagerClientTurboModule: {getSupportedPlaybackConfigurationsAsync: jest.fn()},
   };
   return {TurboModuleRegistry: {getEnforcing: (name: string) => (natives[name] ??= {})}, natives};
 });
@@ -22,6 +33,7 @@ const {natives: mockNative} = jest.requireMock('@amazon-devices/keplerscript-tur
 };
 
 const gfx = mockNative.AmazonGraphicsTurboModule;
+const audio = mockNative.AudioManagerClientTurboModule.getSupportedPlaybackConfigurationsAsync;
 
 const config = (...supportedHdrType: HdrType[]) => ({
   widthInPixels: 3840,
@@ -91,5 +103,101 @@ describe('display HDR', () => {
       throw new Error('display gone');
     });
     expect(displayHdr()).toEqual([]);
+  });
+});
+
+describe('audio route', () => {
+  const cfg = (format: Format, channelMask: Mask, sampleRate = 48000) => ({
+    format,
+    channelMask,
+    sampleRate,
+    layout: 0,
+  });
+  // The sink answers by flag: PCM without it, bitstream formats with PASSTHROUGH.
+  const sink = (pcm: ReturnType<typeof cfg>[], encoded: ReturnType<typeof cfg>[] = []) =>
+    audio.mockImplementation(async (attrs: {flags: number}) =>
+      attrs.flags === AudioFlags.FLAG_PASSTHROUGH ? encoded : pcm,
+    );
+
+  test('an AV receiver reports its widest PCM, the Dolby bitstreams it takes and its top rate', async () => {
+    sink(
+      [
+        cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_STEREO),
+        cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_5POINT1),
+        cfg(Format.FORMAT_PCM_24_BIT, Mask.CHANNEL_7POINT1, 192000),
+      ],
+      [
+        cfg(Format.FORMAT_AC3, Mask.CHANNEL_5POINT1),
+        cfg(Format.FORMAT_E_AC3, Mask.CHANNEL_7POINT1),
+      ],
+    );
+    expect(await audioRoute()).toEqual({
+      channels: 8,
+      passthroughCodecs: ['ac3', 'eac3'],
+      maxSampleRate: 192000,
+    });
+  });
+
+  test('the query is for the current output, as media', async () => {
+    sink([cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_STEREO)]);
+    await audioRoute();
+    expect(audio).toHaveBeenCalledWith(
+      expect.objectContaining({usage: AudioUsageType.USAGE_MEDIA}),
+      AudioDevice.DEVICE_DEFAULT,
+    );
+    expect(audio.mock.calls.map(([a]) => a.flags).sort()).toEqual([
+      AudioFlags.FLAG_NONE,
+      AudioFlags.FLAG_PASSTHROUGH,
+    ]);
+  });
+
+  test('E-AC-3 with JOC is E-AC-3; AC-4 and MAT name nothing the server knows', async () => {
+    sink(
+      [cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_STEREO)],
+      [
+        cfg(Format.FORMAT_E_AC3_JOC, Mask.CHANNEL_5POINT1),
+        cfg(Format.FORMAT_AC4, Mask.CHANNEL_5POINT1),
+        cfg(Format.FORMAT_MAT, Mask.CHANNEL_7POINT1),
+      ],
+    );
+    expect((await audioRoute()).passthroughCodecs).toEqual(['eac3']);
+  });
+
+  test("a bitstream's channel layout does not widen the PCM the route plays", async () => {
+    sink(
+      [cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_STEREO)],
+      [cfg(Format.FORMAT_E_AC3, Mask.CHANNEL_7POINT1)],
+    );
+    expect(await audioRoute()).toMatchObject({channels: 2, passthroughCodecs: ['eac3']});
+  });
+
+  test('a mask counts its speakers; mono is one, an invalid mask none, the rest cap at 16', async () => {
+    sink([cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_MONO)]);
+    expect((await audioRoute()).channels).toBe(1);
+    sink([
+      cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_5POINT1POINT4),
+      cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_INVALID),
+    ]);
+    expect((await audioRoute()).channels).toBe(10);
+    sink([cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_ALL)]);
+    expect((await audioRoute()).channels).toBe(16);
+  });
+
+  test('a rate that is not a rate is not reported', async () => {
+    sink([cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_STEREO, -1)]);
+    expect((await audioRoute()).maxSampleRate).toBeUndefined();
+  });
+
+  test('a speaker that lists nothing is stereo PCM', async () => {
+    audio.mockRejectedValue(0);
+    expect(await audioRoute()).toEqual({channels: 2, passthroughCodecs: []});
+  });
+
+  test("one query failing leaves the other's answer", async () => {
+    audio.mockImplementation(async (attrs: {flags: number}) => {
+      if (attrs.flags === AudioFlags.FLAG_PASSTHROUGH) throw -5;
+      return [cfg(Format.FORMAT_PCM_16_BIT, Mask.CHANNEL_5POINT1)];
+    });
+    expect(await audioRoute()).toMatchObject({channels: 6, passthroughCodecs: []});
   });
 });

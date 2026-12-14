@@ -1,10 +1,11 @@
-import {decoder, display, network, type Env} from '../src/player/capabilities';
+import {decoder, display, network, snapshot, type Env} from '../src/player/capabilities';
 
 const env = (supports: (c: string) => boolean, host = 'media.example.com'): Env => ({
   decodingInfo: async (c) => ({supported: supports(JSON.stringify(c)), smooth: true}),
   screen: {width: 3840, height: 2160},
   host,
   hdrFormats: () => [],
+  audioRoute: async () => ({channels: 2, passthroughCodecs: []}),
 });
 
 test('each codec reports the profiles it decodes and the largest size that decodes', async () => {
@@ -59,6 +60,17 @@ test('the display reports the HDR formats the platform says it shows', () => {
   expect(display({...env(() => true), hdrFormats: () => ['hdr10', 'dolby_vision']})).toMatchObject({
     hdrFormats: ['hdr10', 'dolby_vision'],
   });
+});
+
+test("the snapshot carries the platform's display and audio route as they are", async () => {
+  const route = {channels: 6, passthroughCodecs: ['ac3'], maxSampleRate: 96000};
+  const s = await snapshot({
+    ...env(() => false),
+    hdrFormats: () => ['hlg'],
+    audioRoute: async () => route,
+  });
+  expect(s.display.hdrFormats).toEqual(['hlg']);
+  expect(s.audioRoute).toEqual(route);
 });
 
 describe('decoder HDR', () => {

@@ -65,6 +65,7 @@ export const fakeEnv: Env = {
   screen: {width: 1920, height: 1080},
   host: '192.168.1.20',
   hdrFormats: () => [],
+  audioRoute: async () => ({channels: 2, passthroughCodecs: []}),
 };
 
 export const stream = (n: number, over: Record<string, unknown> = {}) => ({

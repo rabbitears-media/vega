@@ -15,6 +15,7 @@
     "@amazon-devices/expo-file-system": "~3.0.0",
     "@amazon-devices/expo-sqlite": "~3.0.0",
     "@amazon-devices/kepler-graphics": "~2.4.0",
+    "@amazon-devices/keplerscript-audio-lib": "~2.0.18",
     "@amazon-devices/keplerscript-turbomodule-api": "~1.2.5",
     "@amazon-devices/react-native-kepler": "~4.0.0",
     "@amazon-devices/react-native-mmkv": "^1.0.11-rn-83",
