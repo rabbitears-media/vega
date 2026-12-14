@@ -1,6 +1,8 @@
 // Watch Together on the screens that show it: the details actions with its
 // row under them, or the lobby in their place; the banner over every screen
 // that offers one this device is not in; and the parts the player draws.
+import {PLAY_TOGETHER, WATCH_TOGETHER} from '@rabbit-ears/core/copy';
+import {HOLD_DETAILS, type HoldRow} from '@rabbit-ears/core/together';
 import React, {useEffect, useMemo, useReducer, useRef, useState, type ReactNode} from 'react';
 import {Image, Text, View} from 'react-native';
 import {
@@ -114,7 +116,7 @@ function Lobby({together: t}: {together: TogetherModel}) {
         <Text style={styles.hint}>The lobby will stay open until someone presses play.</Text>
       </View>
       <FocusRow style={styles.buttons}>
-        <Button title="Play together" preferred onPress={() => t.playTogether()} />
+        <Button title={PLAY_TOGETHER} preferred onPress={() => t.playTogether()} />
         <Button title="Leave" onPress={() => t.leave()} />
       </FocusRow>
     </View>
@@ -226,7 +228,7 @@ export function LeaveDialog(p: {
         <Text style={styles.dialogTitle}>Leaving the player</Text>
         <Text style={styles.dialogBody}>{p.text}</Text>
         <Choice title="Keep Watching" preferred onPress={p.keep} />
-        <Choice title="Leave Watch Together" onPress={p.leave} />
+        <Choice title={`Leave ${WATCH_TOGETHER}`} onPress={p.leave} />
         <Choice title="End for All" danger onPress={p.endForAll} />
       </View>
     </View>
@@ -256,23 +258,11 @@ function Choice(p: {title: string; preferred?: boolean; danger?: boolean; onPres
   );
 }
 
-/** What a device in the waiting list is doing. */
-const waitDetails = (status: string): string =>
-  ({
-    opening: '(opening the player)',
-    starting: '(starting the stream)',
-    buffering: '(buffering)',
-    ready: '(ready)',
-    not_responding: '(not responding)',
-  }[status] ?? '');
-
-type HoldDevice = NonNullable<Together['hold']>['devices'][number];
-
 /** "Alex · Fire TV" in the waiting list: the profile, and its device when the server names that. */
-const waitName = (d: HoldDevice) => (d.deviceName ? `${d.name} · ${d.deviceName}` : d.name);
+const waitName = (d: HoldRow) => (d.deviceName ? `${d.name} · ${d.deviceName}` : d.name);
 
 /** Over the paused player while a start waits for everyone: each device and how far along it is. */
-export function WaitingCard({devices}: {devices: HoldDevice[]}) {
+export function WaitingCard({devices}: {devices: HoldRow[]}) {
   return (
     <View style={styles.scrim} pointerEvents="none">
       <View style={styles.dialog}>
@@ -280,7 +270,7 @@ export function WaitingCard({devices}: {devices: HoldDevice[]}) {
         <Text style={styles.dialogBody}>Playback starts when everyone is ready.</Text>
         {devices.map((d, i) => (
           <Text key={i} style={[styles.device, d.status === 'not_responding' && styles.faded]}>
-            {`${d.status === 'ready' ? '✓' : '…'}  ${waitName(d)} ${waitDetails(d.status)}`}
+            {`${d.status === 'ready' ? '✓' : '…'}  ${waitName(d)} (${HOLD_DETAILS[d.status]})`}
           </Text>
         ))}
       </View>

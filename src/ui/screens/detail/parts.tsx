@@ -1,5 +1,6 @@
 // The pieces the detail pages share: artwork, tiles, rows, the buttons of a
 // controls row, and the list that stands in for a page while one is chosen from.
+import {MARK_UNWATCHED, MARK_WATCHED} from '@rabbit-ears/core/copy';
 import {artKey} from '@rabbit-ears/core/artwork';
 import {color} from '@rabbit-ears/core/data';
 import type {WatchStatus} from '@rabbit-ears/core/watched';
@@ -142,7 +143,7 @@ export function Headshot(p: {
 export function WatchedButton(p: {status: WatchStatus; onPress: (watched: boolean) => void}) {
   return (
     <Button
-      title={p.status === 'watched' ? 'Mark as unwatched' : 'Mark as watched'}
+      title={p.status === 'watched' ? MARK_UNWATCHED : MARK_WATCHED}
       onPress={() => p.onPress(toggled(p.status))}
     />
   );

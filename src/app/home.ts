@@ -2,6 +2,7 @@
 // kept in the replica's queue, at once, and then its next answer, kept in its
 // place. The replica's watch states stand over either where newer, and its
 // Home rows arrange either, so a change made offline shows at once.
+import {CONTINUE_WATCHING, NEXT_UP} from '@rabbit-ears/core/copy';
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
@@ -30,8 +31,8 @@ export const rowName = (row: HomeRow): string =>
   row.kind === 'occasion' && row.occasion
     ? row.occasion.headline || row.occasion.name
     : {
-        continue_watching: 'Continue watching',
-        next_up: 'Next up',
+        continue_watching: CONTINUE_WATCHING,
+        next_up: NEXT_UP,
         on_now: 'On now',
         occasion: 'Occasions',
         recently_added: 'Recently added',

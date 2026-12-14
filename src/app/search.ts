@@ -4,13 +4,11 @@
 // answer is kept, since a pushed screen takes the tab down.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
+import {SEARCH_DEBOUNCE_MS} from '@rabbit-ears/core/copy';
 import {episodeSubOut, plural, videoSub} from '@rabbit-ears/core/format';
 import {watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
 import {readTitles, type Title} from './library';
-
-/** The pause after the last keystroke before the search asks, in milliseconds. */
-const SEARCH_DEBOUNCE_MS = 300;
 
 type Result = Schemas['SearchResult'];
 

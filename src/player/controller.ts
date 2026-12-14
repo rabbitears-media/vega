@@ -2,6 +2,7 @@
 // It drives an Output, keeps one playback session with the server, follows a
 // station's schedule or a Watch together's shared state, and at the end
 // offers what plays next. It knows no screen.
+import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle, epTitle} from '@rabbit-ears/core/data';
 import {clock, join} from '@rabbit-ears/core/format';
@@ -735,7 +736,7 @@ export class PlayerController {
     this.sync = new Sync(this.o.api, wt, port, (next) => {
       this.together = next;
       if (next.status === 'ended' && !this.stopped) {
-        this.notice = next.endedByName ? `${next.endedByName} ended Watch Together` : undefined;
+        this.notice = next.endedByName ? `${next.endedByName} ended ${WATCH_TOGETHER}` : undefined;
         this.finish();
       }
       this.changed();

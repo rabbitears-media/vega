@@ -2,6 +2,7 @@
 // star, and its entries beside them. A video playlist plays from the
 // profile's place in it and marks the row that place is on; a show or album
 // is one row, played through the server's play order.
+import {MARK_UNWATCHED, MARK_WATCHED} from '@rabbit-ears/core/copy';
 import {permute} from '@rabbit-ears/core/shuffle';
 import React from 'react';
 import {FlatList, Text, View} from 'react-native';
@@ -148,7 +149,7 @@ export function PlaylistScreen({params}: {params: Params}) {
           {order.length ? <Button title="Shuffle" onPress={() => playAll(true)} /> : null}
           {!music && marked && order.length ? (
             <Button
-              title={watched ? 'Mark as unwatched' : 'Mark as watched'}
+              title={watched ? MARK_UNWATCHED : MARK_WATCHED}
               onPress={() =>
                 marks.watched(
                   order.map((r) => r.itemId),
