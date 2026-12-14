@@ -9,7 +9,6 @@ import {
   episodeSub,
   formatParts,
   join,
-  language,
   left,
   mergeCrew,
   plural,
@@ -22,6 +21,7 @@ import {countsOf, watchStatus} from '@rabbit-ears/core/watched';
 import React, {useState} from 'react';
 import {ScrollView, Text, View} from 'react-native';
 import {
+  audioLabel,
   episodeCode,
   episodeTitle,
   playlistKind,
@@ -330,7 +330,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
         onClose={close}
         rows={audio.map((t) => ({
           key: t.id,
-          title: `${language(t.language)} · ${CHANNELS[t.channels ?? 0] ?? t.codec.toUpperCase()}`,
+          title: audioLabel(t),
           selected: t.id === (audioPick ?? (audio.find((a) => a.isDefault) ?? audio[0])?.id),
           onPress: () => {
             pickAudio(t.id);
@@ -443,8 +443,6 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
     </ScrollView>
   );
 }
-
-const CHANNELS: Record<number, string> = {1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1'};
 
 /** Next, then Previous, side by side, each only when there is one, each opening in place of this page. */
 function Neighbors({d}: {d: DetailModel}) {

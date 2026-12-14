@@ -1,5 +1,12 @@
 // Pages read from Avery's replica, with editions and related titles from the server.
-import {DetailModel, collectionPlace, readCollection, readPerson} from '../src/app/detail';
+import {
+  DetailModel,
+  audioLabel,
+  collectionPlace,
+  readCollection,
+  readPerson,
+  type Track,
+} from '../src/app/detail';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {world} from './detail-world';
@@ -51,6 +58,7 @@ test('a movie shows its metadata, cast, crew, collections and tracks before the 
   ]);
   expect(m.collections.map((c) => [c.name, c.movieCount])).toEqual([['Trilogy', 3]]);
   expect(m.tracksOf().map((t) => t.kind)).toEqual(['video', 'audio']);
+  expect(m.tracksOf().map((t) => t.forced)).toEqual([false, false]);
   expect(m.editions).toEqual([]);
   expect(m.related).toBeUndefined();
 });
@@ -126,4 +134,14 @@ test('a collection’s place comes from the server and is none out of reach', as
   expect(await collectionPlace(server.api(), uid(1), uid(60))).toMatchObject({index: 1});
   expect(await collectionPlace(new FakeServer().api(), uid(1), uid(60))).toBeUndefined();
   expect(BASE).toBeTruthy();
+});
+
+test('an audio track names its language and sound, and only its sound without a language', () => {
+  const track = (extra: Partial<Track>) => ({kind: 'audio', codec: 'aac', ...extra} as Track);
+  expect(audioLabel(track({language: 'eng', channels: 6}))).toBe('English · 5.1');
+  expect(audioLabel(track({language: 'fre', channels: 2}))).toBe('French · Stereo');
+  expect(audioLabel(track({channels: 2}))).toBe('Stereo');
+  expect(audioLabel(track({language: 'und', channels: 6}))).toBe('5.1');
+  expect(audioLabel(track({language: 'eng'}))).toBe('English · AAC');
+  expect(audioLabel(track({}))).toBe('AAC');
 });

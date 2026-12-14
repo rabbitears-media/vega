@@ -4,6 +4,7 @@
 // of reach leaves those out and is no error to the viewer.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
+import {language} from '@rabbit-ears/core/format';
 import {editable} from '@rabbit-ears/core/playlists';
 import {getProgress} from '@rabbit-ears/core/progress';
 import {uuid, type Db} from '../sync/db';
@@ -273,6 +274,14 @@ export function listCollections(replica: Replica, profileId: string): Promise<Co
       if (e instanceof ReplicaEmpty) return [];
       throw e;
     });
+}
+
+const CHANNELS: Record<number, string> = {1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1'};
+
+/** "English · 5.1"; a track with no language shows only its sound. */
+export function audioLabel(t: Track): string {
+  const sound = CHANNELS[t.channels ?? 0] ?? t.codec.toUpperCase();
+  return /^(und)?([-_]|$)/i.test(t.language ?? '') ? sound : `${language(t.language)} · ${sound}`;
 }
 
 /** The tracks of a media file, in stream order. */
