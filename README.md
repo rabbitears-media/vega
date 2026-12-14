@@ -1,0 +1,60 @@
+# Rabbit Ears for Vega
+The Fire TV app for [Rabbit Ears](https://github.com/legitimate-enterprises/rabbit-ears),
+a self-hosted open-source media server, on Amazon's Vega OS. It is for anyone
+who runs a Rabbit Ears server or is invited to one.
+
+------------------------------------------------------------------------
+## How It Works
+- A React Native for Vega app in TypeScript, driven by the remote's D-pad.
+- The app talks only to a Rabbit Ears server, through its REST API, using
+  the server's JavaScript core package, `@rabbit-ears/core`: the typed API
+  client generated from the server's spec, and the domain logic every
+  JavaScript client shares. The app may assume the API of that package's
+  version, the server release it is built against. Until a server release
+  attaches the package, `package.json` takes it from a sibling checkout of
+  the server at `../rabbit-ears` (`file:../rabbit-ears/web/packages/core`,
+  built there with `make -C ../rabbit-ears/web core-pack`); `make core
+  VERSION=<server version>` switches it to that release's
+  `rabbit-ears-core-<version>.tgz`.
+- The app renders from a local SQLite replica of what the household may
+  see, kept current by the server's sync API: a snapshot, then pages of
+  changes on every start and on each ring of a long poll. A change the
+  server can replay applies to the replica at once and queues until the
+  server takes it. Other people are read only through views that show the
+  active profile whom `account_visible` lets it see.
+- `src/sync/` holds the replica and sync, behind a small database
+  interface: expo-sqlite on the device, `node:sqlite` in the unit tests,
+  which run in Node against the server's real snapshot of its test fixture
+  (`test/resources/replica/`). `make generate` rebuilds that snapshot and
+  `src/sync/shipped.ts`, the schema a launch holds the replica to, from the
+  server's source; `make lint` fails when the two disagree.
+- The device's token is kept in encrypted MMKV.
+- The app reports errors worth the server admin's attention to the server's
+  Logs, through the core package's reporter.
+- `make sim` builds the app, starts the Vega Virtual Device and runs it
+  there; `make run` installs the last build on `DEVICE`, and `make
+  screenshot` captures the Virtual Device's screen.
+- The version is `M.m.N`: `M.m` from `manifest.toml`'s `version`, which only
+  the owner raises, and `N`, the commit count, which `make build` passes as
+  the build number and never commits.
+
+------------------------------------------------------------------------
+## Requirements
+- macOS with `make`, Node 24 and `sqlite3`.
+- The Vega SDK and its Virtual Device, installed with Amazon's installer,
+  whose environment is `~/vega/env`.
+- `make generate`: Go.
+- `make deps` installs the rest.
+
+------------------------------------------------------------------------
+## Repository
+- `src/sync/` the replica, the sync engine and the action queue.
+- `src/platform/` the device's SQLite, files and token storage.
+- `src/app/` models: server, sign-in, profiles, Home.
+- `src/ui/` the D-pad shell and its screens.
+- `test/` Jest suites, run in Node.
+- `scripts/` replica fixture and schema tooling.
+
+
+------------------------------------------------------------------------
+*End of README*

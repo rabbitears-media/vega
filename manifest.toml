@@ -1,0 +1,28 @@
+schema-version = 1
+
+[package]
+title = "Rabbit Ears"
+# M.m.0: only the owner raises M.m; make build stamps the build number.
+version = "0.1.0"
+# Floor so local builds pass vpt validate; make build passes the commit count.
+build-number = 1
+id = "enterprises.legitimate.rabbitears"
+
+[os.version]
+min = "2.0"
+target = "2.0"
+
+[needs]
+[[needs.module]]
+id = "/com.amazon.vega.os@IVega_1_2"
+
+[wants]
+[[wants.module]]
+id = "/com.amazon.kepler.net.net_manager@INetManager"
+
+[components]
+[[components.interactive]]
+id = "enterprises.legitimate.rabbitears.main"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
+launch-type = "singleton"
+categories = ["com.amazon.category.main"]

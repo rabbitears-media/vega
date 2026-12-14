@@ -1,0 +1,12 @@
+{
+  "preset": "react-native",
+  "testRegex": "/test/.*\\.(test|spec)\\.(ts|tsx|js)$",
+  "moduleFileExtensions": ["ts", "tsx", "js", "jsx", "json", "node"],
+  "moduleNameMapper": {
+    "^@amazon-devices/react-native-kepler$": "<rootDir>/test/__mocks__/react-native-kepler.js"
+  },
+  "roots": ["<rootDir>/src/", "<rootDir>/test/"],
+  "transformIgnorePatterns": [
+    "node_modules/(?!(react-native|@react-native|@amazon-devices|@rabbit-ears|openapi-fetch)/)"
+  ]
+}

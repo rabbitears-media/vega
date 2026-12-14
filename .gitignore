@@ -1,0 +1,12 @@
+build/
+node_modules/
+generated/
+buildinfo.json
+.tmp/
+.envrc.local
+.DS_Store
+
+# Working notes, never committed.
+notes.md
+plan.md
+memory.md

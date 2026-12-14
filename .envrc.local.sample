@@ -1,0 +1,8 @@
+# Copy to .envrc.local.
+#
+# The Vega SDK's environment, for vega and react-native run by hand.
+source ~/vega/env
+
+# The device make run installs on: VirtualDevice, or a Fire TV's serial from
+# `vega device list`.
+export DEVICE=VirtualDevice

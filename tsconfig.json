@@ -1,0 +1,7 @@
+{
+  "extends": "@react-native/typescript-config",
+  "compilerOptions": {
+    "types": ["jest", "node", "@amazon-devices/react-native-kepler"]
+  },
+  "include": ["src", "test", "index.js"]
+}
