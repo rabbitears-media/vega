@@ -249,6 +249,8 @@ export const layout = sheet({
   gapBottom: {marginBottom: 40},
   headGap: {marginBottom: 50},
   headCentered: {marginBottom: 50, alignItems: 'center'},
+  // Hugs the poster so its progress bar sits on the poster, not at the foot of a taller info column.
+  art: {alignSelf: 'flex-start'},
   poster: {width: 400, height: 600, borderRadius: 16},
   posterSmall: {width: 280, height: 420, borderRadius: 16},
   posterCollection: {width: 300, height: 450, borderRadius: 16},

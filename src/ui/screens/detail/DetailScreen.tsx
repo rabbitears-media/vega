@@ -368,7 +368,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   return (
     <ScrollView style={L.page} contentContainerStyle={L.content}>
       <View style={L.head}>
-        <View>
+        <View style={L.art}>
           <Art
             path={episode ? item.backdropUrl ?? item.posterUrl : item.posterUrl}
             label={text(item)}
