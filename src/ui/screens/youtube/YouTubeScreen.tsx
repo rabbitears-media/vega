@@ -30,15 +30,18 @@ export function YouTubeScreen() {
     app,
     async () => {
       if (!youtube) return undefined;
-      return view === 'videos'
-        ? {
-            videos: await youtube.videos({
-              sort: sort.sort as (typeof VIDEO_SORTS)[number]['sort'],
-              unwatched,
-              limit: want,
-            }),
-          }
-        : {channels: await youtube.channels(sort.sort as ChannelSort)};
+      // Not `cond ? {videos: await …} : {channels: await …}`: the Vega release
+      // build turns that into an empty object.
+      if (view === 'channels') {
+        const channels = await youtube.channels(sort.sort as ChannelSort);
+        return {channels};
+      }
+      const videos = await youtube.videos({
+        sort: sort.sort as (typeof VIDEO_SORTS)[number]['sort'],
+        unwatched,
+        limit: want,
+      });
+      return {videos};
     },
     ['library', 'watched', 'favorites'],
     `${!!youtube}/${view}/${sort.sort}/${unwatched}/${want}`,
