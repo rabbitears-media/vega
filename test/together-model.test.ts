@@ -1,6 +1,7 @@
 // Avery (1) opens Watch Together on a title (20); Helga (2) and Jason (3) are
 // other profiles the server lets Avery see, and it names no one else.
 import {TogetherBannerModel, TogetherModel, type Together} from '../src/app/together';
+import {PLATFORM} from '../src/app/link';
 import {FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
 
@@ -20,7 +21,7 @@ const member = (
   name,
   role: 'guest',
   deviceName: `${name}’s TV`,
-  platform: 'android',
+  platform: PLATFORM,
   present: true,
   joinedAt: `2026-12-14T10:0${n}:00Z`,
   ...extra,
@@ -109,7 +110,7 @@ test('a refused action shows the server’s words and changes nothing', async ()
   expect(t.current).toBeUndefined();
 });
 
-test('Play Together plays for every member from the shared position and the start opens the player once', async () => {
+test('Play together plays for every member from the shared position and the start opens the player once', async () => {
   const lobby = together({members: [mine(), member(2, 'Helga')], positionMs: 5000});
   const playing = {...lobby, playing: true, started: true, version: 2, effectivePositionMs: 5000};
   server.on('POST /watch-together', () => ({status: 201, body: lobby}));

@@ -1,6 +1,7 @@
 // What the YouTube screens share: the model for the active profile
 // and the tiles and controls they draw.
 import {videoSub} from '@rabbit-ears/core/format';
+import {watchStatus} from '@rabbit-ears/core/watched';
 import React, {useMemo, type ReactNode} from 'react';
 import {Image, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
@@ -86,7 +87,7 @@ function Art(p: {
   );
 }
 
-export function Progress({video, style}: {video: Video; style?: object}) {
+function Progress({video, style}: {video: Video; style?: object}) {
   const done =
     video.positionMs > 0 && video.durationMs && !video.watched
       ? Math.min(1, video.positionMs / video.durationMs)
@@ -97,15 +98,13 @@ export function Progress({video, style}: {video: Video; style?: object}) {
 export function VideoArt(p: {video: Video; style: object}) {
   return (
     <Art uri={p.video.posterUrl} label={p.video.title} style={p.style}>
-      <WatchDot
-        status={p.video.watched ? 'watched' : p.video.positionMs > 0 ? 'partial' : 'unwatched'}
-      />
+      <WatchDot status={watchStatus(p.video)} />
       <Progress video={p.video} />
     </Art>
   );
 }
 
-export const videoLine = (v: Video, withChannel: boolean) => videoSub(v, withChannel);
+const videoLine = (v: Video, withChannel: boolean) => videoSub(v, withChannel);
 
 export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: boolean}) {
   const nav = useNav();
@@ -180,7 +179,7 @@ export const headerStyles = sheet({
 });
 
 const TILE = 400;
-export const GAP = 32;
+const GAP = 32;
 
 const styles = sheet({
   message: {color: colors.secondary, fontSize: type.heading, margin: gutter},

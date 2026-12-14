@@ -50,7 +50,7 @@ const ITEMS: Item[] = [
   {n: 44, parent: 31, kind: 'song', title: 'Rude', track: 1, explicit: 1, ms: 45000},
 ];
 
-export async function library(db: Db) {
+async function library(db: Db) {
   await account(db, 1, 'Avery');
   await account(db, 2, 'Kit', 'kid');
   await db.run(`INSERT INTO library VALUES (${sqlId(100)}, 'Music', 'music')`);

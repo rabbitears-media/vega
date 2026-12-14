@@ -41,8 +41,18 @@ export type Flush =
 
 export class Unsendable extends Error {}
 
+/** An action that cannot be queued needs the server now, and the queue before it is unsent. */
+export class Unreachable extends Error {
+  constructor() {
+    super("Can't reach that server.");
+  }
+}
+
 /** A replica row by its key parts in primary-key order: ids and text as strings, integers as numbers. */
 export type Touched = Schemas['SyncTouched'];
+
+/** What a generated call answers, which ok() unwraps. */
+type Sent = {data?: unknown; error?: unknown; response: Response};
 
 interface Recorded {
   method: string;
@@ -110,9 +120,12 @@ export class ActionQueue {
    * Records the one call `call` makes, then in one write runs apply and
    * queues the call as operationId, acting as profileId, with touched, the
    * replica rows apply writes or deletes. Both get the action's instant in
-   * Unix milliseconds. When apply throws nothing is queued. replacing first
-   * drops the queued actions of the same operation and path, which this one
-   * supersedes.
+   * Unix milliseconds. When apply throws nothing is queued. An action touching
+   * more than TOUCHED_LIMIT rows cannot be queued: it is made on the server at
+   * once, after what is queued, and apply is not run; a catch-up brings the
+   * rows it wrote. While the queue cannot be sent it throws Unreachable and
+   * nothing is made. replacing first drops the queued actions of the same
+   * operation and path, which this one supersedes.
    */
   async act(
     operationId: string,
@@ -126,8 +139,12 @@ export class ActionQueue {
     const recorded = await record((api) => call(api, at));
     if (touched.some((t) => t.key.length < 1 || t.key.length > 3))
       throw new Unsendable('touched keys');
-    // shortcut: an action over TOUCHED_LIMIT rows is refused, where Android makes it on the server at once; port that when a batch write can reach it.
-    if (touched.length > TOUCHED_LIMIT) throw new Unsendable('touched rows');
+    if (touched.length > TOUCHED_LIMIT) {
+      if ((await this.flush()).kind !== 'done') throw new Unreachable();
+      await ok(call(this.o.api, at) as Promise<Sent>);
+      this.o.afterFlush?.();
+      return;
+    }
     const keys: Value[][] = touched.map((t) => {
       const parts = t.key.map((p) => {
         if (typeof p === 'string' || (typeof p === 'number' && Number.isInteger(p))) return p;

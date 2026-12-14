@@ -111,3 +111,28 @@ test('a PIN profile continues without its PIN only while skipped and the device 
   await locked.start();
   expect(locked.phase).toEqual({kind: 'who'});
 });
+
+test('the server’s time zone is kept from sign-in, follows each launch, and goes when the server names none', async () => {
+  const m = model();
+  expect(m.serverZone).toBeUndefined();
+  const named = {
+    base: BASE,
+    encrypted: true,
+    health: {version: '0.51.0', timeZone: 'America/New_York'},
+  };
+  await m.signedIn(named as never, {token: 't', me: me() as never});
+  expect(m.serverZone).toBe('America/New_York');
+
+  server.on('GET /health', () => ({body: {version: '0.51.0', timeZone: 'Pacific/Auckland'}}));
+  const launch = model();
+  await launch.start();
+  expect(launch.serverZone).toBe('Pacific/Auckland');
+
+  server.on('GET /health', () => ({body: {version: '0.51.0'}}));
+  const unnamed = model();
+  await unnamed.start();
+  expect(unnamed.serverZone).toBeUndefined();
+
+  await unnamed.signOut();
+  expect(kept.has('zone')).toBe(false);
+});

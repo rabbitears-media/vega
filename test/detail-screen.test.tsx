@@ -77,7 +77,7 @@ test('a movie with no position offers Play, which plays from watch state', async
   expect(pushed()).toEqual([{name: 'player', params: {id: uid(12)}}]);
 }, 30000);
 
-test('More opens a Watch together whose lobby replaces Play, and Play Together opens the player in it', async () => {
+test('More opens a Watch Together whose lobby replaces Play, and Play together opens the player in it', async () => {
   const server = new FakeServer();
   const wt = (o: object) => ({
     id: uid(90),
@@ -106,8 +106,8 @@ test('More opens a Watch together whose lobby replaces Play, and Play Together o
   }));
   await open(12, server);
   fireEvent.press(await screen.findByText('More', {}, {timeout: 10000}));
-  fireEvent.press(await screen.findByText('Watch together'));
-  fireEvent.press(await until(() => screen.getByText('Play Together')));
+  fireEvent.press(await screen.findByText('Watch Together'));
+  fireEvent.press(await until(() => screen.getByText('Play together')));
   expect(screen.queryByText('Play')).toBeNull();
   await waitFor(() => expect(pushed()).toHaveLength(1));
   expect(pushed()[0]).toEqual({

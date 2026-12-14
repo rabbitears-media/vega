@@ -69,7 +69,7 @@ export function VideoScreen({params}: {params: Params}) {
                 onPress={() => nav.push({name: 'player', params: {id: video.id}})}
               />
               <Button
-                title={video.watched ? 'Mark unwatched' : 'Mark watched'}
+                title={video.watched ? 'Mark as unwatched' : 'Mark as watched'}
                 onPress={() => save(youtube.setWatched(video, !video.watched))}
               />
               <Button
@@ -77,7 +77,7 @@ export function VideoScreen({params}: {params: Params}) {
                 onPress={() => save(youtube.setFavorite(video.id, !favorite))}
               />
               {together?.canOpen ? (
-                <Button title="Watch together" onPress={() => together.open()} />
+                <Button title="Watch Together" onPress={() => together.open()} />
               ) : null}
             </View>
           </TogetherActions>

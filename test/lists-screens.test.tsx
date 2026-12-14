@@ -138,8 +138,8 @@ test('a playlist marks its titles watched and stars at once, queued for the serv
   expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
   await act(async () => fireEvent.press(screen.getByLabelText('Star')));
   await waitFor(() => expect(screen.getByLabelText('Unstar')).toBeTruthy());
-  await act(async () => fireEvent.press(screen.getByLabelText('Mark watched')));
-  await waitFor(() => expect(screen.getByLabelText('Mark unwatched')).toBeTruthy());
+  await act(async () => fireEvent.press(screen.getByLabelText('Mark as watched')));
+  await waitFor(() => expect(screen.getByLabelText('Mark as unwatched')).toBeTruthy());
   expect(failures).toEqual([]);
   const queued = await replica.read((db) => db.all('SELECT operation_id FROM queue.action'));
   expect(queued.map((r) => r.operation_id)).toEqual(['putFavorite', 'putWatchStates']);

@@ -10,13 +10,13 @@ import {SCHEMAS, stored, type Replica} from './replica';
 import {API_VERSION} from './version';
 
 /** A page that names what the replica lacks, or keys of another shape. */
-export class SyncFailure extends Error {}
+class SyncFailure extends Error {}
 
 /** The longest wait between two tries of a failing catch-up. */
-export const LONGEST_WAIT = 30_000;
+const LONGEST_WAIT = 30_000;
 const FIRST_WAIT = 1_000;
 
-export interface EngineOptions {
+interface EngineOptions {
   replica: Replica;
   api: Api;
   /** Downloads the snapshot in schema into the replica's folder as the file name. */

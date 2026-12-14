@@ -9,6 +9,9 @@ import {watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
 import {readTitles, type Title} from './library';
 
+/** The pause after the last keystroke before the search asks, in milliseconds. */
+const SEARCH_DEBOUNCE_MS = 300;
+
 type Result = Schemas['SearchResult'];
 
 export type Section =
@@ -62,7 +65,7 @@ export interface SearchOptions {
   /** The server's origin, which keys the kept answer with the profile. */
   base: string;
   profileId: string;
-  /** The pause after the last keystroke before asking, in milliseconds. */
+  /** The pause after the last keystroke before asking, in milliseconds; SEARCH_DEBOUNCE_MS when omitted. */
   delay?: number;
   /** Told of a failure that is none of the server's. */
   fail?: (context: string, e: unknown) => void;
@@ -127,7 +130,7 @@ export class SearchModel {
           this.o.fail?.('search.run', e);
           resolve();
         });
-      }, this.o.delay ?? 300);
+      }, this.o.delay ?? SEARCH_DEBOUNCE_MS);
     });
   }
 

@@ -216,7 +216,7 @@ test('Now playing follows the song, pauses, jumps, removes and stops', async () 
   expect(await screen.findByLabelText('Shuffle: On')).toBeTruthy();
   press('Repeat: Off');
   expect(await screen.findByLabelText('Repeat: All')).toBeTruthy();
-  fireEvent.press(screen.getByLabelText('Remove Disc Two Opener from Up next'));
+  fireEvent.press(screen.getByLabelText('Remove Disc Two Opener from Next up'));
   await waitFor(() => expect(player.state.upNext).toHaveLength(1));
   fireEvent.press(screen.getByLabelText('Two'));
   await waitFor(() => expect(player.state.song?.title).toBe('Two'));

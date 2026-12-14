@@ -1,5 +1,5 @@
 import {API_BASE} from '@rabbit-ears/core';
-import {linkAddress, runLink, type LinkState} from '../src/app/link';
+import {PLATFORM, linkAddress, runLink, type LinkState} from '../src/app/link';
 import {candidates, findServer, parseAddress} from '../src/app/server';
 import {BASE, FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
@@ -69,7 +69,7 @@ test('a link shows its code and QR, and signs in once approved', async () => {
   expect(states.map((s) => s.kind)).toEqual(['starting', 'waiting', 'approved']);
   expect(states[1]).toMatchObject({qr: `${BASE}${API_BASE}/device-links/${uid(5)}/qr?token=t%2F1`});
   expect(states[2]).toEqual({kind: 'approved', signIn});
-  expect(server.sent[0].body).toEqual({deviceName: 'Fire TV', platform: 'android'});
+  expect(server.sent[0].body).toEqual({deviceName: 'Fire TV', platform: PLATFORM});
   expect(server.sent.slice(1).map((s) => s.query.get('token'))).toEqual(['t/1', 't/1', 't/1']);
 });
 

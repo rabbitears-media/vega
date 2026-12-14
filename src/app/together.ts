@@ -109,7 +109,7 @@ export class TogetherModel {
       : undefined;
   }
 
-  /** Idle: none of the lobby, sync, Join or an invite shows, so More offers Watch together. */
+  /** Idle: none of the lobby, sync, Join or an invite shows, so More offers Watch Together. */
   get canOpen(): boolean {
     return !this.current && !this.invite;
   }

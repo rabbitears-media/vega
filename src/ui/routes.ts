@@ -13,7 +13,7 @@ import * as youtube from './screens/youtube';
 export type Params = Record<string, string>;
 type Screen = ComponentType<{params: Params}>;
 
-export interface Tab {
+interface Tab {
   key: string;
   title: string;
   /** The library kind the tab lists; it shows only when the household has one. */

@@ -95,8 +95,8 @@ test('a video resumes where it stopped, links its channel and its neighbors', as
 
 test('marking a video watched shows at once in its button', async () => {
   await draw(<VideoScreen params={{id: uid(22)}} />);
-  fireEvent.press(await screen.findByLabelText('Mark watched', {}, wait));
-  expect(await screen.findByLabelText('Mark unwatched', {}, wait)).toBeTruthy();
+  fireEvent.press(await screen.findByLabelText('Mark as watched', {}, wait));
+  expect(await screen.findByLabelText('Mark as unwatched', {}, wait)).toBeTruthy();
 }, 30000);
 
 test('a video of a channel the profile may not open is not available', async () => {

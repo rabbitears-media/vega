@@ -2,7 +2,7 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {BackHandler} from 'react-native';
 
-export interface Route {
+interface Route {
   name: string;
   params?: Record<string, string>;
 }

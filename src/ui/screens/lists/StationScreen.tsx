@@ -34,7 +34,7 @@ export function StationScreen({params}: {params: Params}) {
   const {value, reload} = useLive(
     model,
     async (replica, profileId) =>
-      (await readStations(replica, profileId, {stationId: id}))[0] ?? null,
+      (await readStations(replica, profileId, {stationId: id, zone: model.serverZone}))[0] ?? null,
     ['stations', 'library', 'playlists'],
     id,
   );
@@ -64,6 +64,7 @@ export function StationScreen({params}: {params: Params}) {
         replica: model.session!.replica,
         profileId: model.profile!.id,
         station,
+        zone: model.serverZone,
       });
       const tuned = await tuner.tune();
       if (tuned.state !== 'on_air') return reload();
@@ -125,7 +126,7 @@ function Upcoming({station}: {station: Station}) {
   const rows = station.onAir.upNext;
   return (
     <View style={styles.upNext}>
-      <Text style={styles.heading}>Up next</Text>
+      <Text style={styles.heading}>Next up</Text>
       <Text style={styles.sub}>{`On ${station.name}. The station sets the order.`}</Text>
       {rows.length ? (
         rows.map((p, i) => (

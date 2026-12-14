@@ -41,6 +41,20 @@ test('playlists list by name with what the profile may play counted', async () =
   expect(await readPlaylist(replica, uid(1), uid(99))).toBeUndefined();
 });
 
+test('a summary groups thousands and reads an empty total as 0m, as tvOS does', () => {
+  expect(summary({kind: 'music', itemCount: 1234, durationMs: 0})).toBe('1,234 songs · 0m');
+  expect(summary({kind: 'tv', itemCount: 1, durationMs: 29_000})).toBe('1 episode · 0m');
+  expect(summary({kind: 'youtube', itemCount: 2, durationMs: 3_630_000})).toBe('2 videos · 1h 1m');
+});
+
+test('an entry’s file runtime shows its seconds, as tvOS does', async () => {
+  await replica.write((db) =>
+    db.run(`UPDATE edition SET runtime_ms = ? WHERE item_id = ${sqlId(21)}`, [90 * 60000 + 12000]),
+  );
+  const [antenna] = await readEntries(replica, uid(1), uid(31));
+  expect(antenna.detail).toBe('1h 30m 12s · 2020');
+});
+
 test('a kid sees a shared playlist narrowed to what they may watch, by whom it is shared', async () => {
   replica.profile = uid(2);
   const [shared, ...rest] = await readPlaylists(replica, uid(2));

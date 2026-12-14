@@ -8,7 +8,7 @@ import {
   stationKey,
   type Station,
 } from '@rabbit-ears/core/stations';
-import React, {useEffect, useState} from 'react';
+import React, {useEffect} from 'react';
 import {Text, View} from 'react-native';
 import {readPlaylists, summary, type PlaylistKind, type PlaylistSummary} from '../../../app/lists';
 import {readStations} from '../../../app/lists-stations';
@@ -27,7 +27,7 @@ const SHAPE = {
   youtube: {width: 440, height: 248},
 } as const;
 
-export function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
+function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
   const model = useModel();
   const nav = useNav();
   const shape = SHAPE[p.playlist.kind];
@@ -163,7 +163,8 @@ export function StationTiles(p: {kind: PlaylistKind}) {
   const model = useModel();
   const {value, reload} = useLive(
     model,
-    (replica, profileId) => readStations(replica, profileId, {kind: p.kind}),
+    (replica, profileId) =>
+      readStations(replica, profileId, {kind: p.kind, zone: model.serverZone}),
     ['stations', 'library', 'playlists'],
     p.kind,
   );
@@ -180,18 +181,6 @@ export function StationTiles(p: {kind: PlaylistKind}) {
       ))}
     </View>
   );
-}
-
-/** Home's On now row: the stations that are on the air or about to be. */
-export function useOnNow(): Station[] | undefined {
-  const model = useModel();
-  const [now] = useState(() => new Date());
-  return useLive(
-    model,
-    (replica, profileId) => readStations(replica, profileId, {now}),
-    ['stations', 'library', 'playlists'],
-    'on-now',
-  ).value;
 }
 
 const styles = sheet({

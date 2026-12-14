@@ -12,7 +12,7 @@ import {useMusicPlayer, useMusicSelect} from './context';
 import type {Favorites} from './hooks';
 
 /** A size given at 1920×1080, for a style written inline. */
-export const px = (n: number) => (n * Dimensions.get('window').width) / 1920;
+const px = (n: number) => (n * Dimensions.get('window').width) / 1920;
 
 export function Art(p: {
   path?: string;
@@ -99,7 +99,7 @@ export function ArtistTile(p: {artist: Artist; preferred?: boolean}) {
 }
 
 /** Marks the song that is playing. */
-export function Bars() {
+function Bars() {
   return (
     <View style={styles.bars} aria-hidden>
       {[14, 22, 10].map((h) => (

@@ -15,10 +15,10 @@ export const uid = (n: number) => `00000000-0000-7000-8000-${n.toString(16).padS
 /** uid.N(n) as a SQL blob literal. */
 export const sqlId = (n: number) => `x'00000000000070008000${n.toString(16).padStart(12, '0')}'`;
 
-export const resource = (name: string) => fs.readFileSync(path.join(resources, name), 'utf8');
+const resource = (name: string) => fs.readFileSync(path.join(resources, name), 'utf8');
 
 /** Runs each statement of sql, which ends each with a semicolon at the end of a line. */
-export async function script(db: Db, sql: string) {
+async function script(db: Db, sql: string) {
   for (const s of sql
     .split(/;\s*\n/)
     .map((x) => x.trim())
