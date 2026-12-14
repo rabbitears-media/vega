@@ -1,6 +1,6 @@
 // The player screen over a fake output: Avery (1) plays movie 11 with the
 // remote's keys sent the way the platform sends them.
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, within} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
@@ -47,7 +47,12 @@ function Push() {
   return top ? <PlayerScreen params={{id: uid(11), startMs: '0'}} /> : null;
 }
 
-const send = (eventType: string) => act(() => remote.send!({eventType, eventKeyAction: 0}));
+/** A press and its release, as the remote sends them. */
+const send = (eventType: string) =>
+  act(() => {
+    remote.send!({eventType, eventKeyAction: 0});
+    remote.send!({eventType, eventKeyAction: 1});
+  });
 
 test('plays, skips back by the profile’s amount to a pending position, and plays from it on Select', async () => {
   outputs.length = 0;
@@ -86,9 +91,9 @@ test('plays, skips back by the profile’s amount to a pending position, and pla
   send('left');
   expect(out.isPaused).toBe(true);
   expect(screen.getByText('Paused')).toBeTruthy();
-  expect(screen.getByText('1:10')).toBeTruthy();
+  expect(within(screen.getByTestId('scrub-preview')).getByText('1:10')).toBeTruthy();
   send('left');
-  expect(screen.getByText('0:40')).toBeTruthy();
+  expect(within(screen.getByTestId('scrub-preview')).getByText('0:40')).toBeTruthy();
   fireEvent.press(screen.getByTestId('seek-bar'));
   expect(out.seeks).toEqual([40_000]);
   expect(out.isPaused).toBe(false);
@@ -142,6 +147,76 @@ test('a title that ends shows Up next; its Autoplay switch is saved for the prof
   expect(
     server.sent.find((x) => x.method === 'PUT' && x.path.endsWith('/preferences'))?.body,
   ).toEqual({autoplay: true});
+  view.unmount();
+  await act(settle);
+}, 30000);
+
+test('scrubbing shows the frame and chapter there; a held key scans; Down opens the chapters', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  const previews = {
+    intervalMs: 10_000,
+    count: 360,
+    width: 320,
+    height: 180,
+    frameUrl: '/p/{n}.jpg',
+    bifUrl: '/p.bif',
+  };
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201, {previews})}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({
+    body: {
+      tracks: [],
+      chapters: [
+        {id: uid(701), position: 0, startMs: 0, endMs: 600_000, title: 'Opening'},
+        {id: uid(702), position: 1, startMs: 600_000, endMs: 3_600_000, title: 'Lighthouse'},
+      ],
+    },
+  }));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1), skipBackSeconds: 10, skipForwardSeconds: 10},
+    url: (p: string) => BASE + p,
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  const view = render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Push />
+        <Stack />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  await act(settle);
+  const out = outputs[0];
+  out.position = 1_000_000;
+  await act(() => new Promise((r) => setTimeout(r, 300)));
+  expect(screen.getByText('2 · Lighthouse')).toBeTruthy();
+
+  act(() => remote.send!({eventType: 'right', eventKeyAction: 0}));
+  expect(screen.getByTestId('scrub-preview')).toBeTruthy();
+  expect(screen.getByLabelText('Preview').props.source).toEqual({uri: `${BASE}/p/101.jpg`});
+  await act(() => new Promise((r) => setTimeout(r, 900)));
+  act(() => remote.send!({eventType: 'right', eventKeyAction: 1}));
+  const scanned = screen.getByTestId('seek-bar').props.accessibilityLabel;
+  await act(() => new Promise((r) => setTimeout(r, 400)));
+  expect(screen.getByTestId('seek-bar').props.accessibilityLabel).toBe(scanned);
+  // One 10 s skip to 16:50, then at least one 10 s scan step.
+  expect(scanned).toMatch(/^17:[0-2]0 of 1:00:00$/);
+
+  fireEvent.press(screen.getByTestId('seek-bar'));
+  send('down');
+  expect(screen.getByTestId('chapter-strip')).toBeTruthy();
+  fireEvent.press(screen.getAllByLabelText('1 · Opening')[0]);
+  expect(out.seeks.at(-1)).toBe(0);
+  expect(screen.queryByTestId('chapter-strip')).toBeNull();
   view.unmount();
   await act(settle);
 }, 30000);

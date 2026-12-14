@@ -5,8 +5,9 @@ import {clock, language} from '@rabbit-ears/core/format';
 import {pillText, qualityMenu, type Pick, type Stream} from '@rabbit-ears/core/quality';
 import type {Schemas} from '@rabbit-ears/core';
 import React from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {Image, ScrollView, Text, View} from 'react-native';
 import type {SubtitleChoice} from '../../../player/controller';
+import {chapterLabel, type Chapter} from '../../../player/scrub';
 import {Button, Focusable} from '../../focus';
 import {colors, gutter, type, sheet} from '../../theme';
 
@@ -18,6 +19,10 @@ export function SeekBar(p: {
   live: boolean;
   /** Takes focus as it turns true: Vega drops focus from faded controls. */
   preferred: boolean;
+  /** Where chapters start, marked on the track. */
+  marks?: number[];
+  /** Over the pending position while scrubbing: its frame, absolute, and its chapter. */
+  preview?: {uri?: string; chapter?: string};
   onFocus: () => void;
   onPress: () => void;
 }) {
@@ -26,8 +31,32 @@ export function SeekBar(p: {
   const fraction = p.live ? 1 : total ? Math.min(1, shown / total) : 0;
   const played = {flex: fraction};
   const rest = {flex: 1 - fraction};
+  const preview = p.targetMs !== undefined && total ? p.preview : undefined;
   return (
     <>
+      {preview ? (
+        <View
+          testID="scrub-preview"
+          style={[
+            styles.preview,
+            {left: `${Math.min(0.85, Math.max(0, fraction - 0.075)) * 100}%`},
+          ]}>
+          {preview.uri ? (
+            <Image
+              source={{uri: preview.uri}}
+              aria-label="Preview"
+              style={styles.previewImage}
+              resizeMode="cover"
+            />
+          ) : null}
+          <Text style={styles.time}>{clock(shown / 1000)}</Text>
+          {preview.chapter ? (
+            <Text numberOfLines={1} style={styles.hint}>
+              {preview.chapter}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
       <Focusable
         preferred={p.preferred}
         testID="seek-bar"
@@ -41,6 +70,13 @@ export function SeekBar(p: {
           <View style={styles.trackInner}>
             <View style={[styles.fill, played]} />
             <View style={rest} />
+            {total
+              ? (p.marks ?? [])
+                  .filter((ms) => ms > 0 && ms < total)
+                  .map((ms) => (
+                    <View key={ms} style={[styles.mark, {left: `${(ms / total) * 100}%`}]} />
+                  ))
+              : null}
           </View>
         )}
       </Focusable>
@@ -163,6 +199,53 @@ export function subtitleRows(
   ];
 }
 
+/** One card a chapter, its picture the frame at its start; the one playing is focused first. */
+export function ChapterStrip(p: {
+  chapters: Chapter[];
+  playing?: number;
+  frame: (ms: number) => string | undefined;
+  play: (ms: number) => void;
+}) {
+  return (
+    <View style={styles.strip} testID="chapter-strip">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {p.chapters.map((c, i) => {
+          const uri = p.frame(c.startMs);
+          return (
+            <Focusable
+              key={c.id}
+              preferred={i === (p.playing ?? 0)}
+              label={chapterLabel(p.chapters, i)}
+              hint="Plays from here"
+              onPress={() => p.play(c.startMs)}
+              style={styles.chapter}
+              focusedStyle={styles.chapterFocused}>
+              {() => (
+                <>
+                  <View style={styles.chapterFrame}>
+                    {uri ? (
+                      <Image
+                        source={{uri}}
+                        aria-label={chapterLabel(p.chapters, i)}
+                        style={styles.previewFrame}
+                        resizeMode="cover"
+                      />
+                    ) : null}
+                  </View>
+                  <Text numberOfLines={1} style={styles.chapterLabel}>
+                    {chapterLabel(p.chapters, i)}
+                  </Text>
+                  <Text style={styles.hint}>{clock(c.startMs / 1000)}</Text>
+                </>
+              )}
+            </Focusable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
 /** A card centered over the picture, its first button focused. */
 export function Card(p: {
   title: string;
@@ -194,6 +277,28 @@ export const styles = sheet({
   track: {height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.3)', marginTop: 28},
   trackFocused: {height: 18, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.45)'},
   trackInner: {flex: 1, flexDirection: 'row', borderRadius: 9, overflow: 'hidden'},
+  mark: {position: 'absolute', top: 0, bottom: 0, width: 4, backgroundColor: colors.ground},
+  preview: {
+    position: 'absolute',
+    bottom: 140,
+    width: 340,
+    backgroundColor: colors.raised,
+    borderRadius: 16,
+    padding: 12,
+  },
+  previewImage: {width: 316, height: 178, borderRadius: 8},
+  previewFrame: {width: '100%', height: '100%'},
+  strip: {position: 'absolute', left: 0, right: 0, bottom: 40, paddingLeft: gutter},
+  chapter: {width: 360, marginRight: 28, padding: 8, borderRadius: 16},
+  chapterFocused: {backgroundColor: colors.raised},
+  chapterFrame: {
+    width: 344,
+    height: 194,
+    borderRadius: 10,
+    backgroundColor: colors.raised,
+    overflow: 'hidden',
+  },
+  chapterLabel: {color: colors.text, fontSize: 26, fontWeight: '700', marginTop: 10},
   timeRow: {flexDirection: 'row', justifyContent: 'space-between', marginTop: 20},
   time: {color: colors.text, fontSize: 30},
   hint: {color: colors.secondary, fontSize: 26},

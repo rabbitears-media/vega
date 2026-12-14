@@ -26,6 +26,7 @@ import {Sync, quit, type Port, type Together} from '@rabbit-ears/core/together';
 import {network, snapshot, type Env} from './capabilities';
 import {cueAt, parseCues, type Cue} from './cues';
 import type {Output, OutputState} from './player';
+import {chapterList, type Chapter} from './scrub';
 import {PlaybackSession, type ItemStart, type Start} from './session';
 
 /** off, the forced track the server always sends, or a subtitle track's id. */
@@ -95,6 +96,8 @@ export class PlayerController {
   adjusting = false;
   subtitle: SubtitleChoice = 'forced';
   subtitleTracks: Schemas['Track'][] = [];
+  /** The file's chapters, in start order; none under two. */
+  chapters: Chapter[] = [];
   pick: Pick = 'auto';
   upNext: UpNextCard | undefined;
   /** What Next plays now, ahead of the end. */
@@ -294,6 +297,7 @@ export class PlayerController {
       }),
     ).catch(() => undefined);
     this.subtitleTracks = (file?.tracks ?? []).filter((t) => t.kind === 'subtitle' && !t.isForced);
+    this.chapters = chapterList(file?.chapters ?? []);
     this.changed();
   }
 

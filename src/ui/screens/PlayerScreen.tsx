@@ -9,6 +9,7 @@ import {BackHandler, Text, View} from 'react-native';
 import {savePreferences} from '../../app/account';
 import {takeHandoff} from '../../app/lists-stations';
 import {PlayerController, type Params} from '../../player/controller';
+import {HOLD_MS, SCAN_MS, chapterAt, chapterLine, previewFrame, scanStep} from '../../player/scrub';
 import {W3cOutput, vegaEnv} from '../../player/w3c';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
@@ -17,6 +18,7 @@ import {UpNextCard} from './detail/UpNextCard';
 import {useMusicPlayer} from './music/context';
 import {
   Card,
+  ChapterStrip,
   ControlButton,
   Menu,
   SeekBar,
@@ -60,6 +62,8 @@ export function PlayerScreen({params}: {params: Params}) {
   const [popup, setPopup] = useState<Popup>();
   const [target, setTarget] = useState<number>();
   const [leaving, setLeaving] = useState<string>();
+  const [strip, setStrip] = useState(false);
+  const held = useRef<{key: string; timer: ReturnType<typeof setTimeout>}>(undefined);
   const [autoplay, setAutoplay] = useState(model.profile?.autoplay !== false);
   const onBar = useRef(true);
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -114,6 +118,31 @@ export function PlayerScreen({params}: {params: Params}) {
     setTarget(Math.max(0, Math.min(end, from + by)));
   };
 
+  const scrubRef = useRef(scrub);
+  scrubRef.current = scrub;
+
+  /** A press skips at once; held past HOLD_MS it scans, further the longer it is held, until released. */
+  const press = (key: string, by: number) => {
+    if (held.current?.key === key) return;
+    release();
+    scrub(by);
+    const since = Date.now();
+    const sign = Math.sign(by);
+    const h = {
+      key,
+      timer: setTimeout(() => {
+        h.timer = setInterval(() => scrubRef.current(sign * scanStep(Date.now() - since)), SCAN_MS);
+      }, HOLD_MS),
+    };
+    held.current = h;
+  };
+  const release = () => {
+    clearTimeout(held.current?.timer);
+    clearInterval(held.current?.timer);
+    held.current = undefined;
+  };
+  useEffect(() => release, []);
+
   const commit = () => {
     if (target === undefined) c.togglePlay();
     else c.seek(target);
@@ -125,7 +154,9 @@ export function PlayerScreen({params}: {params: Params}) {
 
   const back = () => {
     poke();
+    release();
     if (leaving) setLeaving(undefined);
+    else if (strip) setStrip(false);
     else if (c.upNext) {
       c.cancelUpNext();
     } else if (popup) setPopup(undefined);
@@ -153,9 +184,12 @@ export function PlayerScreen({params}: {params: Params}) {
 
   const profile = model.profile;
   useTVEventHandler((e: HWEvent) => {
-    if (e.eventKeyAction === 1) return;
+    if (e.eventKeyAction === 1) {
+      if (held.current?.key === e.eventType) release();
+      return;
+    }
     poke();
-    if (popup || leaving || c.upNext || c.error) return;
+    if (popup || leaving || c.upNext || c.error || strip) return;
     const behind = (profile?.skipBackSeconds ?? 10) * 1000;
     const ahead = (profile?.skipForwardSeconds ?? 10) * 1000;
     switch (e.eventType) {
@@ -164,21 +198,29 @@ export function PlayerScreen({params}: {params: Params}) {
         return commit();
       case 'rewind':
       case 'skip_backward':
-        return scrub(-behind);
+        return press(e.eventType, -behind);
       case 'forward':
       case 'skip_forward':
-        return scrub(ahead);
+        return press(e.eventType, ahead);
       case 'left':
-        return onBar.current ? scrub(-behind) : undefined;
+        return onBar.current ? press(e.eventType, -behind) : undefined;
       case 'right':
-        return onBar.current ? scrub(ahead) : undefined;
+        return onBar.current ? press(e.eventType, ahead) : undefined;
+      case 'down':
+        if (onBar.current && c.chapters.length && target === undefined && !c.live) setStrip(true);
+        return;
     }
   });
 
   const position = output.positionMs();
   const cue = c.cue(position);
   const stream = c.stream;
-  const controls = shown || popup || target !== undefined || output.paused();
+  const controls = shown || popup || strip || target !== undefined || output.paused();
+  const chapters = c.chapters;
+  const frame = (ms: number) => {
+    const f = previewFrame(stream?.previews, ms);
+    return f && model.url(f);
+  };
 
   return (
     <View style={styles.screen}>
@@ -220,6 +262,11 @@ export function PlayerScreen({params}: {params: Params}) {
                   {c.line}
                 </Text>
               ) : null}
+              {chapters.length ? (
+                <Text style={styles.line} numberOfLines={1}>
+                  {chapterLine(chapters, target ?? position)}
+                </Text>
+              ) : null}
             </View>
             {target === undefined ? (
               <View style={styles.buttons}>
@@ -250,11 +297,31 @@ export function PlayerScreen({params}: {params: Params}) {
             durationMs={output.durationMs()}
             targetMs={target}
             live={c.live}
-            preferred={!!controls && !popup}
+            preferred={!!controls && !popup && !strip}
+            marks={chapters.map((ch) => ch.startMs)}
+            preview={
+              target === undefined
+                ? undefined
+                : {
+                    uri: frame(target),
+                    chapter: chapters.length ? chapterLine(chapters, target) : undefined,
+                  }
+            }
             onFocus={() => (onBar.current = true)}
             onPress={commit}
           />
         </View>
+      ) : null}
+      {strip && c.phase === 'playing' ? (
+        <ChapterStrip
+          chapters={chapters}
+          playing={chapterAt(chapters, position)}
+          frame={(ms) => frame(ms + 1000)}
+          play={(ms) => {
+            setStrip(false);
+            c.seek(ms);
+          }}
+        />
       ) : null}
       {popup === 'quality' && stream ? (
         <Menu
