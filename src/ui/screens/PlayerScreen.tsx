@@ -29,6 +29,7 @@ import {
   subtitleRows,
 } from './player/parts';
 import {VideoSurface} from './player/surface';
+import {FocusRow} from '../focus';
 
 /** Controls fade this long after the last press while playing. */
 const IDLE_MS = 5000;
@@ -268,7 +269,7 @@ export function PlayerScreen({params}: {params: Params}) {
                 ) : null}
               </View>
               {strip ? null : (
-                <View style={styles.buttons}>
+                <FocusRow style={styles.buttons}>
                   {c.live ? null : (
                     <ControlButton
                       title={pillLabel(stream, c.adjusting)}
@@ -288,7 +289,7 @@ export function PlayerScreen({params}: {params: Params}) {
                       onFocus={() => (onBar.current = false)}
                     />
                   ) : null}
-                </View>
+                </FocusRow>
               )}
             </View>
           ) : null}

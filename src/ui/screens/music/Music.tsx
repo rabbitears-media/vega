@@ -4,7 +4,7 @@ import {plural} from '@rabbit-ears/core/format';
 import React, {useEffect, useRef, useState} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import {Pager, type Album, type Artist, type Genre, type Song} from '../../../app/music';
-import {Focusable} from '../../focus';
+import {Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
@@ -122,8 +122,8 @@ export function Music() {
 
   return (
     <View style={styles.page}>
-      <View style={styles.header}>
-        <View style={styles.controls}>
+      <FocusRow style={styles.header}>
+        <FocusRow style={styles.controls}>
           {TABS.map((t) => (
             <Chip
               key={t.key}
@@ -145,16 +145,16 @@ export function Music() {
               onPress={() => setListView(v)}
             />
           ))}
-        </View>
+        </FocusRow>
         <NowPlayingChip />
-      </View>
+      </FocusRow>
       {listView ? (
         <ScrollView>
           <ListViewTiles view={listView} kind="music" />
         </ScrollView>
       ) : (
         <>
-          <View style={styles.controls}>
+          <FocusRow style={styles.controls}>
             {SORTS[tab].length ? (
               <>
                 <Chip
@@ -185,7 +185,7 @@ export function Music() {
               onPress={() => setStarred(!starred)}
             />
             <Text style={styles.count}>{caption}</Text>
-          </View>
+          </FocusRow>
           {!loaded ? (
             <Text style={styles.empty}>Loading…</Text>
           ) : !list.items.length ? (

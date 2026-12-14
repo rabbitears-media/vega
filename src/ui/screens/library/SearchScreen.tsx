@@ -4,7 +4,7 @@ import React, {useEffect, useMemo, useReducer, useState} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
 import {SECTIONS, SearchModel, type Hit, type Section} from '../../../app/search';
-import {Field, Focusable} from '../../focus';
+import {Field, Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -83,7 +83,7 @@ export function SearchScreen() {
 function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) => void}) {
   const title = SECTIONS.find((s) => s.key === p.section)!.title;
   return (
-    <View style={styles.section}>
+    <FocusRow style={styles.section}>
       <Text style={styles.heading}>{title}</Text>
       {p.section === 'songs' ? (
         <View>
@@ -134,7 +134,7 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
           removeClippedSubviews
         />
       )}
-    </View>
+    </FocusRow>
   );
 }
 

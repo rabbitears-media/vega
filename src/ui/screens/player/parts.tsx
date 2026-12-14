@@ -8,7 +8,7 @@ import React from 'react';
 import {Image, ScrollView, Text, View} from 'react-native';
 import type {SubtitleChoice} from '../../../player/controller';
 import {chapterLabel, type Chapter} from '../../../player/scrub';
-import {Button, Focusable} from '../../focus';
+import {Button, Focusable, FocusRow} from '../../focus';
 import {colors, gutter, type, sheet} from '../../theme';
 
 export function SeekBar(p: {
@@ -207,7 +207,7 @@ export function ChapterStrip(p: {
   play: (ms: number) => void;
 }) {
   return (
-    <View style={styles.strip} testID="chapter-strip">
+    <FocusRow style={styles.strip} testID="chapter-strip">
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         {p.chapters.map((c, i) => {
           const uri = p.frame(c.startMs);
@@ -242,7 +242,7 @@ export function ChapterStrip(p: {
           );
         })}
       </ScrollView>
-    </View>
+    </FocusRow>
   );
 }
 
@@ -261,11 +261,11 @@ export function Card(p: {
             {l}
           </Text>
         ))}
-        <View style={styles.cardButtons}>
+        <FocusRow style={styles.cardButtons}>
           {p.buttons.map((b, i) => (
             <Button key={b.title} title={b.title} preferred={i === 0} onPress={b.onPress} />
           ))}
-        </View>
+        </FocusRow>
       </View>
     </View>
   );

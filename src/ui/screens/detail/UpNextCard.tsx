@@ -3,7 +3,7 @@
 import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import {countdown} from '../../../app/watch';
-import {Button} from '../../focus';
+import {Button, FocusRow} from '../../focus';
 import {colors, type, sheet} from '../../theme';
 
 export interface UpNextCardProps {
@@ -44,14 +44,14 @@ export function UpNextCard(p: UpNextCardProps) {
         </Text>
       ) : null}
       {left !== undefined ? <Text style={styles.line}>{`Plays in ${left}s`}</Text> : null}
-      <View style={styles.row}>
+      <FocusRow style={styles.row}>
         <Button preferred title="Play now" onPress={p.play} />
         <Button title="Cancel" onPress={p.cancel} />
         <Button
           title={p.autoplay ? 'Autoplay: On' : 'Autoplay: Off'}
           onPress={() => p.onAutoplay(!p.autoplay)}
         />
-      </View>
+      </FocusRow>
     </View>
   );
 }

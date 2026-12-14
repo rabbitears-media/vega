@@ -11,7 +11,7 @@ import {
   type Together,
 } from '../../../app/together';
 import {playRoute} from '../../../app/watch';
-import {Button, Focusable} from '../../focus';
+import {Button, Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -82,7 +82,7 @@ export function TogetherActions(p: {together?: TogetherModel; children: ReactNod
 
 function Buttons({together: t}: {together: TogetherModel}) {
   return (
-    <View style={styles.buttons}>
+    <FocusRow style={styles.buttons}>
       {t.joinLabel ? (
         <Button title={t.joinLabel} onPress={() => t.join()} />
       ) : t.syncLabel ? (
@@ -91,7 +91,7 @@ function Buttons({together: t}: {together: TogetherModel}) {
           <Button title="Leave" onPress={() => t.leave()} />
         </>
       ) : null}
-    </View>
+    </FocusRow>
   );
 }
 
@@ -111,10 +111,10 @@ function Lobby({together: t}: {together: TogetherModel}) {
         </View>
         <Text style={styles.hint}>The lobby will stay open until someone presses play.</Text>
       </View>
-      <View style={styles.buttons}>
+      <FocusRow style={styles.buttons}>
         <Button title="Play Together" preferred onPress={() => t.playTogether()} />
         <Button title="Leave" onPress={() => t.leave()} />
-      </View>
+      </FocusRow>
     </View>
   );
 }
@@ -185,7 +185,7 @@ export function TogetherBanner({onLeave}: {onLeave?: () => void}) {
       nav.push({name: joined.kind === 'video' ? 'video' : 'detail', params: {id: joined.itemId}});
   };
   return (
-    <View style={styles.banner} testID="together-banner">
+    <FocusRow style={styles.banner} testID="together-banner">
       <View style={styles.faces}>
         {faces.slice(0, 3).map((m) => (
           <MemberFace key={m.accountId} member={m} size={64} />
@@ -207,7 +207,7 @@ export function TogetherBanner({onLeave}: {onLeave?: () => void}) {
         onBlur={() => setHeld(false)}
       />
       {banner.error ? <Text style={styles.error}>{banner.error}</Text> : null}
-    </View>
+    </FocusRow>
   );
 }
 

@@ -15,7 +15,7 @@ import {Text, View} from 'react-native';
 import {listCollections} from '../../../app/detail';
 import {readPlaylists, summary, type PlaylistKind, type PlaylistSummary} from '../../../app/lists';
 import {readStations} from '../../../app/lists-stations';
-import {Focusable} from '../../focus';
+import {Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -317,7 +317,7 @@ export function ViewTabs<T extends string>(p: {
   onSelect: (key: T) => void;
 }) {
   return (
-    <View style={styles.views}>
+    <FocusRow style={styles.views}>
       {p.options.map((o) => (
         <Focusable
           key={o.key}
@@ -338,6 +338,6 @@ export function ViewTabs<T extends string>(p: {
           )}
         </Focusable>
       ))}
-    </View>
+    </FocusRow>
   );
 }

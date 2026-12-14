@@ -23,6 +23,7 @@ import {
 } from '../lists/tiles';
 import {Chip, Heading, Option, Panel} from './Menu';
 import {Tile, posterRow} from './Tile';
+import {FocusRow} from '../../focus';
 
 const COLUMNS = 7;
 
@@ -106,7 +107,7 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
   return (
     <View style={styles.page}>
       {tabs}
-      <View style={styles.bar}>
+      <FocusRow style={styles.bar}>
         <Text style={styles.caption} testID="library-caption">
           {library.loaded && !library.waiting ? library.caption : ''}
         </Text>
@@ -126,7 +127,7 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
         />
         {menu === 'filter' ? <FilterMenu library={library} close={close} /> : null}
         {menu === 'sort' ? <SortMenu library={library} close={close} /> : null}
-      </View>
+      </FocusRow>
       {!library.loaded ? (
         <Text style={styles.empty}>Loading…</Text>
       ) : library.waiting ? (

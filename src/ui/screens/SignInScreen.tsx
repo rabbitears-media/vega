@@ -4,7 +4,7 @@ import React, {useEffect, useState} from 'react';
 import {Image, Text, View} from 'react-native';
 import {linkAddress, runLink, type LinkState} from '../../app/link';
 import type {Found} from '../../app/server';
-import {Button, Field} from '../focus';
+import {Button, Field, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {colors, sheet} from '../theme';
 import {Page, pageStyles} from './Page';
@@ -64,11 +64,11 @@ function LinkView({found, password}: {found: Found; password: () => void}) {
         ) : null}
       </View>
       <Text style={pageStyles.body}>{status}</Text>
-      <View style={pageStyles.row}>
+      <FocusRow style={pageStyles.row}>
         <Button title="Get a new code" onPress={() => setAttempt((n) => n + 1)} />
         <Button title="Sign in with a password instead" preferred onPress={password} />
         <Button title="Choose another server" onPress={() => model.signOut()} />
-      </View>
+      </FocusRow>
     </Page>
   );
 }
@@ -113,12 +113,12 @@ function PasswordView({found, back}: {found: Found; back: () => void}) {
         secureTextEntry
       />
       {/* One per row: Down from the password reaches Sign in, not the button nearer its middle. */}
-      <View style={pageStyles.row}>
+      <FocusRow style={pageStyles.row}>
         <Button title="Sign in" onPress={signIn} disabled={busy || !email || !secret} />
-      </View>
-      <View style={styles.next}>
+      </FocusRow>
+      <FocusRow style={styles.next}>
         <Button title="Link with a code instead" onPress={back} />
-      </View>
+      </FocusRow>
     </Page>
   );
 }

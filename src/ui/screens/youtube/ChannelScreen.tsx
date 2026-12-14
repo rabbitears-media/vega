@@ -3,7 +3,7 @@ import React from 'react';
 import {FlatList, Image, Text, View} from 'react-native';
 import {join, plural, since} from '@rabbit-ears/core/format';
 import type {Audience} from '../../../app/youtube';
-import {Button} from '../../focus';
+import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -73,7 +73,7 @@ export function ChannelScreen({params}: {params: Params}) {
             channel.lastVideoOn && `Last video ${since(channel.lastVideoOn)}`,
           )}
         </Text>
-        <View style={h.actions}>
+        <FocusRow style={h.actions}>
           {newest ? (
             <Button
               title="Play"
@@ -105,7 +105,7 @@ export function ChannelScreen({params}: {params: Params}) {
               }
             />
           ) : null}
-        </View>
+        </FocusRow>
         {channel.overview ? (
           <Text style={h.overview} numberOfLines={3}>
             {channel.overview}

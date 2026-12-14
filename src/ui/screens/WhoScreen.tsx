@@ -4,7 +4,7 @@ import {tint} from '@rabbit-ears/core/uid';
 import React, {useState} from 'react';
 import {Text, View} from 'react-native';
 import type {Profile} from '../../app/model';
-import {Button, Focusable} from '../focus';
+import {Button, Focusable, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {colors, gutter, profileColors, type, sheet} from '../theme';
 
@@ -34,7 +34,7 @@ export function WhoScreen() {
   return (
     <View style={styles.page}>
       <Text style={styles.title}>Who’s watching?</Text>
-      <View style={styles.faces}>
+      <FocusRow style={styles.faces}>
         {model.profiles.map((p, i) => (
           <Focusable
             key={p.id}
@@ -59,7 +59,7 @@ export function WhoScreen() {
             )}
           </Focusable>
         ))}
-      </View>
+      </FocusRow>
       {household ? (
         <Text style={styles.household}>{`This Fire TV is in ${household}.`}</Text>
       ) : null}

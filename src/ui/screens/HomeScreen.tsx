@@ -4,7 +4,7 @@ import {artKey} from '@rabbit-ears/core/artwork';
 import type {Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
 import React, {useEffect, useMemo, useReducer} from 'react';
-import {FlatList, ScrollView, Text, View} from 'react-native';
+import {FlatList, ScrollView, Text} from 'react-native';
 import {HomeModel, rowName, type HomeRow} from '../../app/home';
 import type {AppModel} from '../../app/model';
 import {useModel} from '../model-context';
@@ -12,6 +12,7 @@ import {useNav} from '../nav';
 import {colors, gutter, type, sheet} from '../theme';
 import {Tile as LibraryTile} from './library/Tile';
 import {StationTile} from './lists/tiles';
+import {FocusRow} from '../focus';
 
 /** A HomeModel for the active profile, loading again as the replica changes. */
 export function useHome(model: AppModel): HomeModel | undefined {
@@ -74,7 +75,7 @@ const title = (e: Schemas['HomeEntry']) =>
 
 function Row({row, first}: {row: HomeRow; first: boolean}) {
   return (
-    <View style={styles.row}>
+    <FocusRow style={styles.row}>
       <Text style={styles.rowTitle}>{rowName(row)}</Text>
       <FlatList
         horizontal
@@ -96,7 +97,7 @@ function Row({row, first}: {row: HomeRow; first: boolean}) {
         updateCellsBatchingPeriod={50}
         removeClippedSubviews
       />
-    </View>
+    </FocusRow>
   );
 }
 

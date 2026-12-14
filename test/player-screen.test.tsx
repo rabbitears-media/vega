@@ -15,6 +15,7 @@ const remote: {send?: (e: {eventType: string; eventKeyAction?: number}) => void}
 const outputs: FakeOutput[] = [];
 
 jest.mock('@amazon-devices/react-native-kepler', () => ({
+  ...jest.requireActual('./__mocks__/react-native-kepler'),
   useTVEventHandler: (h: never) => {
     remote.send = h;
   },

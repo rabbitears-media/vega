@@ -12,3 +12,12 @@ export function askedFocus(): string[] {
   };
   return asked;
 }
+
+type Node = {props: Record<string, unknown>; parent: Node | null};
+
+/** The row that keeps Left and Right from leaving past el's row's ends: the nearest trapping both. */
+export function trappingRow(el: Node): Node | undefined {
+  for (let n = el.parent; n; n = n.parent)
+    if (n.props.trapFocusLeft && n.props.trapFocusRight) return n;
+  return undefined;
+}

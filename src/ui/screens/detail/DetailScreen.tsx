@@ -40,7 +40,7 @@ import {
   type Subject,
 } from '../../../app/menu';
 import {playRoute, type PlayRequest} from '../../../app/watch';
-import {Button, Focusable} from '../../focus';
+import {Button, Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -382,7 +382,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
             format={join(...formatParts(tracks).map((p) => p.text))}
           />
           <TogetherActions together={together}>
-            <View style={L.controls}>
+            <FocusRow style={L.controls}>
               <Button preferred title={resuming ? 'Resume' : 'Play'} onPress={() => play()} />
               <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
               <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
@@ -398,7 +398,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
               {audio.length > 1 ? (
                 <Button title="Audio" onPress={() => open({kind: 'audio'})} />
               ) : null}
-            </View>
+            </FocusRow>
           </TogetherActions>
           {item.metadata?.overview ? (
             <Text numberOfLines={4} style={L.overview}>
@@ -409,12 +409,12 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
             {guests ? <KeyValue name="Guest stars" value={guests} /> : null}
             {subs.length ? <KeyValue name="Subtitles" value={subtitles(subs)} /> : null}
             {d.collections.length ? (
-              <View style={L.controls}>
+              <FocusRow style={L.controls}>
                 <Text style={L.span}>Collections</Text>
                 {d.collections.map((c) => (
                   <Button key={c.id} title={c.name} onPress={() => go.collection(c.id)} />
                 ))}
-              </View>
+              </FocusRow>
             ) : null}
           </View>
         </View>
@@ -456,7 +456,7 @@ function Neighbors({d}: {d: DetailModel}) {
     },
   ].filter((x): x is {heading: string; item: Item} => !!x);
   return (
-    <View style={L.row}>
+    <FocusRow style={L.row}>
       {sides.map((s) => (
         <View key={s.heading} style={L.side}>
           <Shelf
@@ -481,7 +481,7 @@ function Neighbors({d}: {d: DetailModel}) {
           />
         </View>
       ))}
-    </View>
+    </FocusRow>
   );
 }
 
@@ -500,7 +500,7 @@ function ContainerControls(p: {
   const status = watchStatus(countsOf(d.episodes, d.states));
   const shuffle = shuffled(d.episodes.filter((e) => !e.unavailable));
   return (
-    <View style={L.controls}>
+    <FocusRow style={L.controls}>
       {target ? (
         <>
           <Button
@@ -522,7 +522,7 @@ function ContainerControls(p: {
       <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
       <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
       {p.moreShown ? <Button title="More" onPress={p.onMore} /> : null}
-    </View>
+    </FocusRow>
   );
 }
 

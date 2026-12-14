@@ -15,7 +15,7 @@ import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import {StationTuner, handOff, readStations} from '../../../app/lists-stations';
 import {playRoute} from '../../../app/watch';
-import {Button} from '../../focus';
+import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -104,7 +104,7 @@ export function StationScreen({params}: {params: Params}) {
           </View>
         ) : null}
         {live ? (
-          <View style={styles.controls}>
+          <FocusRow style={styles.controls}>
             <Button
               title={music ? 'Listen now' : 'Watch now'}
               preferred
@@ -112,7 +112,7 @@ export function StationScreen({params}: {params: Params}) {
               hint="Joins the station where it is"
               onPress={tune}
             />
-          </View>
+          </FocusRow>
         ) : null}
       </View>
       <Upcoming station={station} />

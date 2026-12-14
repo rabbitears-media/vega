@@ -8,7 +8,7 @@ import {ModelContext} from '../src/ui/model-context';
 import {NavProvider} from '../src/ui/nav';
 import {Stack} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
-import {askedFocus} from './support/focus';
+import {askedFocus, trappingRow} from './support/focus';
 import {Fixture, account, sqlId, uid} from './support/fixture';
 
 // The shell's playback is not what these draw.
@@ -90,6 +90,15 @@ test('Dismiss with focus on it sends focus to the shown tab, then into its scree
   );
   const dismiss = await screen.findByLabelText('Dismiss', {}, {timeout: 10000});
   await screen.findByLabelText('Antenna', {}, {timeout: 10000});
+  // Each row keeps Left and Right at its ends: the banner's, the tabs', and Home's.
+  for (const [a, b] of [
+    ['Join', 'Dismiss'],
+    ['Home', 'Search'],
+  ]) {
+    expect(trappingRow(screen.getByLabelText(a))).toBeDefined();
+    expect(trappingRow(screen.getByLabelText(a))).toBe(trappingRow(screen.getByLabelText(b)));
+  }
+  expect(trappingRow(screen.getByLabelText('Antenna'))).toBeDefined();
   // Up from the screen onto the banner.
   fireEvent(screen.getByLabelText('Antenna'), 'focus');
   fireEvent(screen.getByLabelText('Antenna'), 'blur');

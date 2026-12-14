@@ -3,7 +3,7 @@
 import {videoSub} from '@rabbit-ears/core/format';
 import React from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
-import {Button} from '../../focus';
+import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -61,7 +61,7 @@ export function VideoScreen({params}: {params: Params}) {
             onPress={() => nav.push({name: 'channel', params: {id: video.channelId}})}
           />
           <TogetherActions together={together}>
-            <View style={h.actions}>
+            <FocusRow style={h.actions}>
               <Button
                 title={video.positionMs > 0 && !video.watched ? 'Resume' : 'Play'}
                 preferred
@@ -79,7 +79,7 @@ export function VideoScreen({params}: {params: Params}) {
               {together?.canOpen ? (
                 <Button title="Watch together" onPress={() => together.open()} />
               ) : null}
-            </View>
+            </FocusRow>
           </TogetherActions>
           {video.overview ? (
             <Text style={h.overview} numberOfLines={4}>
@@ -89,7 +89,7 @@ export function VideoScreen({params}: {params: Params}) {
         </View>
       </View>
       {more.length ? (
-        <View>
+        <FocusRow>
           <Text style={h.section}>{`More from ${video.channelTitle}`}</Text>
           <FlatList
             initialNumToRender={8}
@@ -103,15 +103,15 @@ export function VideoScreen({params}: {params: Params}) {
             renderItem={({item}) => <VideoTile video={item} showsChannel={false} />}
             showsHorizontalScrollIndicator={false}
           />
-        </View>
+        </FocusRow>
       ) : null}
       {next || previous ? (
-        <View style={styles.neighbors}>
+        <FocusRow style={styles.neighbors}>
           {next ? <Button title={`Next: ${next.title}`} onPress={() => open(next.id)} /> : null}
           {previous ? (
             <Button title={`Previous: ${previous.title}`} onPress={() => open(previous.id)} />
           ) : null}
-        </View>
+        </FocusRow>
       ) : null}
     </ScrollView>
   );

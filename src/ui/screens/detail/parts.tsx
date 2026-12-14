@@ -7,7 +7,7 @@ import React, {useEffect, type ReactNode} from 'react';
 import {BackHandler, FlatList, Image, ScrollView, Text, View, type ViewStyle} from 'react-native';
 import type {Item} from '../../../app/detail';
 import {toggled} from '../../../app/watch';
-import {Button, Focusable} from '../../focus';
+import {Button, Focusable, FocusRow} from '../../focus';
 import {Tile as LibraryTile} from '../library/Tile';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -68,7 +68,7 @@ export function Shelf<T>(p: {
 }) {
   if (!p.data.length) return null;
   return (
-    <View style={styles.shelf}>
+    <FocusRow style={styles.shelf}>
       <Text style={styles.shelfTitle}>{p.title}</Text>
       <FlatList
         horizontal
@@ -82,7 +82,7 @@ export function Shelf<T>(p: {
         maxToRenderPerBatch={8}
         updateCellsBatchingPeriod={50}
       />
-    </View>
+    </FocusRow>
   );
 }
 

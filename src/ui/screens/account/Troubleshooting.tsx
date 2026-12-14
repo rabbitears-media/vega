@@ -13,7 +13,7 @@ import {
   type LocalClear,
   type TroubleshootingDetails,
 } from '../../../app/account';
-import {Button} from '../../focus';
+import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -62,7 +62,7 @@ export function Troubleshooting() {
       <View style={styles.page}>
         <Text style={styles.title}>{CLEARS[confirming].question}</Text>
         <Text style={styles.body}>{clearBody(confirming, details.pending)}</Text>
-        <View style={styles.buttons}>
+        <FocusRow style={styles.buttons}>
           <Button title="Cancel" preferred onPress={cancel} />
           <Button
             title={CLEARS[confirming].button}
@@ -86,7 +86,7 @@ export function Troubleshooting() {
               }
             }}
           />
-        </View>
+        </FocusRow>
       </View>
     );
 

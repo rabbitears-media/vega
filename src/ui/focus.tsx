@@ -1,13 +1,16 @@
 // What the D-pad lands on. Focus is the platform's: each of these is a
 // Pressable the remote moves between, drawn lifted while it holds focus.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import React, {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {
   Pressable,
   Text,
   TextInput,
+  View,
   type StyleProp,
   type TextInputProps,
-  type View,
+  type ViewProps,
   type ViewStyle,
 } from 'react-native';
 import {colors, type, sheet} from './theme';
@@ -113,6 +116,24 @@ export function Button(p: {
         <Text style={[styles.buttonText, focused && styles.buttonTextFocused]}>{p.title}</Text>
       )}
     </Focusable>
+  );
+}
+
+const InRow = createContext(false);
+
+/**
+ * A row of controls or tiles that Left and Right never leave at its ends, as
+ * on Apple TV, where nothing lies past them; the platform's own search would
+ * carry focus on to whatever is nearest, such as a tab. A row inside another
+ * is laid out alone, and the outer one keeps the ends.
+ */
+export function FocusRow(p: ViewProps) {
+  const inner = useContext(InRow);
+  if (inner) return <View {...p} />;
+  return (
+    <InRow.Provider value>
+      <TVFocusGuideView trapFocusLeft trapFocusRight {...p} />
+    </InRow.Provider>
   );
 }
 

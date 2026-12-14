@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
-import {Text, View} from 'react-native';
+import {Text} from 'react-native';
 import {findServer} from '../../app/server';
-import {Button, Field} from '../focus';
+import {Button, Field, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {Page, pageStyles} from './Page';
 
@@ -36,13 +36,13 @@ export function ServerScreen() {
         autoCorrect={false}
         hasTVPreferredFocus
       />
-      <View style={pageStyles.row}>
+      <FocusRow style={pageStyles.row}>
         <Button
           title={checking ? `Checking ${address}…` : 'Continue'}
           onPress={check}
           disabled={checking || !address.trim()}
         />
-      </View>
+      </FocusRow>
     </Page>
   );
 }
@@ -56,10 +56,10 @@ export function UnencryptedScreen() {
       <Text style={pageStyles.body}>
         {`${phase.found.base} answers only without encryption. Anyone on this network could read what this TV sends, your password among it.`}
       </Text>
-      <View style={pageStyles.row}>
+      <FocusRow style={pageStyles.row}>
         <Button title="Use it anyway" onPress={() => model.accept(phase.found)} />
         <Button title="Choose another server" preferred onPress={() => model.signOut()} />
-      </View>
+      </FocusRow>
     </Page>
   );
 }

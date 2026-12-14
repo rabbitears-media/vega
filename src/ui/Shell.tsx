@@ -8,7 +8,7 @@ import {audioOutput} from '../player/audio';
 import {snapshot} from '../player/capabilities';
 import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
-import {BarFocus, Focusable, Refocus} from './focus';
+import {BarFocus, Focusable, FocusRow, Refocus} from './focus';
 import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
@@ -140,7 +140,7 @@ function Bar(p: {
   const model = useModel();
   const nav = useNav();
   return (
-    <View style={styles.bar}>
+    <FocusRow style={styles.bar}>
       {p.tabs.map((t) => (
         <Focusable
           key={t.key}
@@ -182,7 +182,7 @@ function Bar(p: {
           </Text>
         )}
       </Focusable>
-    </View>
+    </FocusRow>
   );
 }
 

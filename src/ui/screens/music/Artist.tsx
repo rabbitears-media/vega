@@ -3,7 +3,7 @@ import {join, plural} from '@rabbit-ears/core/format';
 import React from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import type {ArtistDetail} from '../../../app/music';
-import {Button} from '../../focus';
+import {Button, FocusRow} from '../../focus';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
 import {useMusicPlayer} from './context';
@@ -78,7 +78,7 @@ export function Artist({params}: {params: Params}) {
           ) : null}
         </View>
         {albums.length ? (
-          <View style={styles.albums}>
+          <FocusRow style={styles.albums}>
             <Text style={styles.heading}>Albums</Text>
             <FlatList
               horizontal
@@ -94,7 +94,7 @@ export function Artist({params}: {params: Params}) {
               removeClippedSubviews
               windowSize={3}
             />
-          </View>
+          </FocusRow>
         ) : null}
       </ScrollView>
     </View>

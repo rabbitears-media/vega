@@ -11,6 +11,7 @@ import {NavProvider, useNav} from '../src/ui/nav';
 import {Library} from '../src/ui/screens/library';
 import {BASE} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
+import {trappingRow} from './support/focus';
 
 jest.setTimeout(60000);
 
@@ -137,4 +138,16 @@ test('TV has no Collections view', async () => {
   draw(await seeded(), 'tv');
   await screen.findByText('5 shows', {}, {timeout: 20000});
   expect(screen.queryByLabelText('Collections')).toBeNull();
+});
+
+test('the views and the Filter and Sort chips are rows whose ends hold focus', async () => {
+  draw(await seeded());
+  await screen.findByText('9 movies', {}, {timeout: 20000});
+  const views = trappingRow(screen.getByLabelText('Movies'));
+  expect(views).toBeDefined();
+  expect(trappingRow(screen.getByLabelText('Stations'))).toBe(views);
+  const chips = trappingRow(screen.getByTestId('library-filter'));
+  expect(chips).toBeDefined();
+  expect(chips).not.toBe(views);
+  expect(trappingRow(screen.getByTestId('library-sort'))).toBe(chips);
 });

@@ -2,7 +2,7 @@
 import React, {useState} from 'react';
 import {FlatList, ScrollView, View} from 'react-native';
 import {VIDEO_SORTS, type ChannelSort} from '../../../app/youtube';
-import {Button} from '../../focus';
+import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {gutter, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
@@ -53,7 +53,7 @@ export function YouTubeScreen() {
     : channels && !channels.length && (unwatched ? 'No channels match.' : 'No channels yet.');
   return (
     <View style={styles.page}>
-      <View style={styles.bar}>
+      <FocusRow style={styles.bar}>
         <Chip
           title="Videos"
           active={!listView && view === 'videos'}
@@ -94,7 +94,7 @@ export function YouTubeScreen() {
             />
           </>
         )}
-      </View>
+      </FocusRow>
       {listView ? (
         <ScrollView>
           <ListViewTiles view={listView} kind="youtube" />

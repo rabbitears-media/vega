@@ -10,6 +10,7 @@ import {Detail} from '../src/ui/screens/detail';
 import {world} from './detail-world';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
+import {trappingRow} from './support/focus';
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -75,6 +76,14 @@ test('a movie with no position offers Play, which plays from watch state', async
   await open(12);
   fireEvent.press(await screen.findByText('Play', {}, {timeout: 10000}));
   expect(pushed()).toEqual([{name: 'player', params: {id: uid(12)}}]);
+}, 30000);
+
+test('the buttons under a title are a row whose ends hold focus', async () => {
+  await open(12);
+  await screen.findByText('Play', {}, {timeout: 10000});
+  const row = trappingRow(screen.getByLabelText('Play'));
+  expect(row).toBeDefined();
+  expect(trappingRow(screen.getByLabelText('More'))).toBe(row);
 }, 30000);
 
 test('More opens a Watch together whose lobby replaces Play, and Play Together opens the player in it', async () => {

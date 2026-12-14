@@ -3,8 +3,8 @@
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
-import {BarFocus, Focusable, Refocus} from '../src/ui/focus';
-import {askedFocus} from './support/focus';
+import {BarFocus, FocusRow, Focusable, Refocus} from '../src/ui/focus';
+import {askedFocus, trappingRow} from './support/focus';
 
 test('a preferred Focusable asks for focus only until it first has it', () => {
   render(
@@ -57,4 +57,20 @@ test('a Refocus bump makes a preferred Focusable ask for focus again', () => {
   screen.rerender(view(1));
   expect(asked).toEqual(['first']);
   expect(screen.getByTestId('first').props.hasTVPreferredFocus).toBe(true);
+});
+
+// Past a row's ends the platform carries focus to whatever is nearest, such as
+// a tab; on Apple TV nothing lies past them.
+test('a row keeps Left and Right at its ends, and a row in it leaves that to the outer one', () => {
+  render(
+    <FocusRow testID="outer">
+      <Focusable label="Play">{() => <Text>Play</Text>}</Focusable>
+      <FocusRow testID="inner">
+        <Focusable label="Star">{() => <Text>Star</Text>}</Focusable>
+      </FocusRow>
+    </FocusRow>,
+  );
+  const outer = screen.getByTestId('outer');
+  expect(trappingRow(screen.getByLabelText('Play'))).toBe(outer);
+  expect(trappingRow(screen.getByLabelText('Star'))).toBe(outer);
 });

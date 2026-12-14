@@ -9,7 +9,7 @@ import {FlatList, Text, View} from 'react-native';
 import {collectionPlace, readCollection, type CollectionPage, type Item} from '../../../app/detail';
 import {moreMenu, title as entryTitle, type Entry} from '../../../app/menu';
 import {playRoute, readFavorites, readWatchStates, type WatchState} from '../../../app/watch';
-import {Button} from '../../focus';
+import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -155,7 +155,7 @@ export function Collection({params}: {params: Params}) {
                 {collection.overview}
               </Text>
             ) : null}
-            <View style={L.controls}>
+            <FocusRow style={L.controls}>
               {movies.length ? (
                 <>
                   <Button title={resumes ? 'Resume' : 'Play'} onPress={() => play(index)} />
@@ -185,7 +185,7 @@ export function Collection({params}: {params: Params}) {
               />
               <FavoriteButton on={favorite} onPress={(on) => marks.favorite(id, on)} />
               {sections.length ? <Button title="More" onPress={() => setOverlay('more')} /> : null}
-            </View>
+            </FocusRow>
             {resumes && place ? <Text style={L.facts}>{placeOf(place)}</Text> : null}
           </View>
         </View>
