@@ -151,6 +151,8 @@ test('the banner names who is in one, and Join opens the title’s details', asy
   }));
   mount(<TogetherBanner />);
   expect(await screen.findByText('Helga and Jason are in a Watch Together for Dune.')).toBeTruthy();
+  // As on Apple TV, it never takes focus unasked.
+  expect(screen.getByLabelText('Join').props.hasTVPreferredFocus).toBe(false);
   await act(async () => fireEvent.press(screen.getByLabelText('Join')));
   expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([
     {name: 'detail', params: {id: uid(24)}},

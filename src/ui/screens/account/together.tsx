@@ -184,7 +184,7 @@ export function TogetherBanner() {
       <Text style={styles.bannerText} numberOfLines={2}>
         {banner.text}
       </Text>
-      <Button title="Join" preferred onPress={join} />
+      <Button title="Join" onPress={join} />
       <Button title="Dismiss" onPress={() => banner.dismiss()} />
       {banner.error ? <Text style={styles.error}>{banner.error}</Text> : null}
     </View>
@@ -301,10 +301,6 @@ const styles = sheet({
   },
   noticeText: {color: colors.text, fontSize: type.heading, fontWeight: '700'},
   banner: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.raised,

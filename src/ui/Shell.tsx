@@ -95,19 +95,20 @@ function Stack() {
     const Screen = ROUTES[top.name];
     return (
       <View style={styles.page}>
-        {Screen ? <Screen params={top.params ?? {}} /> : null}
         {top.name === 'player' ? null : <TogetherBanner />}
+        {Screen ? <Screen params={top.params ?? {}} /> : null}
       </View>
     );
   }
   const Current = (tabs.find((t) => t.key === tab) ?? tabs[0]).screen;
   return (
     <View style={styles.page}>
+      {/* Above the screen, as on Apple TV, not over its top bar. */}
+      <TogetherBanner />
       <Bar tabs={tabs} tab={tab} onTab={setTab} onBar={setOnBar} />
       <BarFocus.Provider value={onBar}>
         <Current params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}} />
       </BarFocus.Provider>
-      <TogetherBanner />
     </View>
   );
 }
