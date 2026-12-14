@@ -1,0 +1,207 @@
+// Avery's playlists as the replica holds them, and as Kit, a kid with a G
+// ceiling, is shown the one shared with them.
+import {
+  PlaylistWrites,
+  playFrom,
+  rankBetween,
+  readEntries,
+  readPlace,
+  readPlayOrder,
+  readPlaylist,
+  readPlaylists,
+  summary,
+} from '../src/app/lists';
+import {ActionQueue} from '../src/sync/queue';
+import type {Replica} from '../src/sync/replica';
+import {household} from './lists-support';
+import {FakeServer} from './support/fake-server';
+import {Fixture, sqlId, uid} from './support/fixture';
+
+let fixture: Fixture;
+let replica: Replica;
+beforeEach(async () => {
+  fixture = new Fixture();
+  replica = await fixture.v1(household);
+  replica.profile = uid(1);
+});
+afterEach(() => fixture.remove());
+
+test('playlists list by name with what the profile may play counted', async () => {
+  const lists = await readPlaylists(replica, uid(1));
+  expect(lists.map((p) => [p.name, p.itemCount, p.access, p.shared])).toEqual([
+    ['Alpha', 0, 'owner', false],
+    ['weekend', 4, 'owner', true],
+  ]);
+  const [, weekend] = lists;
+  expect(weekend.durationMs).toBe((90 + 120 + 40 + 45) * 60000);
+  expect(summary(weekend)).toBe('4 movies · 4h 55m');
+  expect(weekend.posterUrl).toMatch(/^\/api\/v2\/artwork\//);
+  expect((await readPlaylists(replica, uid(1), 'music')).length).toBe(0);
+  expect((await readPlaylist(replica, uid(1), uid(31)))?.name).toBe('weekend');
+  expect(await readPlaylist(replica, uid(1), uid(99))).toBeUndefined();
+});
+
+test('a kid sees a shared playlist narrowed to what they may watch, by whom it is shared', async () => {
+  replica.profile = uid(2);
+  const [shared, ...rest] = await readPlaylists(replica, uid(2));
+  expect(rest).toEqual([]);
+  expect(shared).toMatchObject({
+    name: 'weekend',
+    access: 'read',
+    shared: true,
+    ownerName: 'Avery',
+    itemCount: 3,
+  });
+  const entries = await readEntries(replica, uid(2), uid(31));
+  expect(entries.map((e) => e.title)).toEqual(['Antenna', 'Saga']);
+});
+
+test('entries read in rank order with their titles, sublines and marks', async () => {
+  const entries = await readEntries(replica, uid(1), uid(31));
+  expect(entries.map((e) => [e.position, e.kind, e.title, e.detail])).toEqual([
+    [0, 'movie', 'Antenna', '1h 30m · 2020'],
+    [1, 'movie', 'Bunny', '2h · 2021'],
+    [2, 'show', 'Saga', '40m'],
+  ]);
+  // Antenna is half watched, Bunny untouched, Saga one episode of two watched.
+  expect(entries.map((e) => e.status)).toEqual(['partial', 'unwatched', 'partial']);
+  expect(entries[0].progress).toBe(0.5);
+  expect(entries[1].progress).toBeUndefined();
+  expect(entries[2]).toMatchObject({itemCount: 2});
+});
+
+test('the play order expands containers into the rows Play plays', async () => {
+  const rows = await readPlayOrder(replica, uid(1), uid(31));
+  expect(rows.map((r) => r.title)).toEqual(['Antenna', 'Bunny', 'Saga · S1 E1', 'Saga · S1 E2']);
+  expect(rows.map((r) => r.entryId)).toEqual([uid(41), uid(42), uid(43), uid(43)]);
+});
+
+test('Play resumes from the profile’s place and starts at the top without one', async () => {
+  const titles = (await readPlayOrder(replica, uid(1), uid(31))).map((r) => r.title);
+  const items = (await readPlayOrder(replica, uid(1), uid(31))).map((r) => r.itemId);
+  expect(await readPlace(replica, uid(1), uid(31), items)).toBeUndefined();
+  expect(playFrom(undefined, titles)).toEqual({label: 'Play', index: 0, span: '1 of 4 · Antenna'});
+  await replica.write((db) =>
+    db.run(
+      `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(21)}, 0, 1, 1)`,
+    ),
+  );
+  const place = await readPlace(replica, uid(1), uid(31), items);
+  // Antenna has a position, so the place resumes.
+  expect(place).toMatchObject({status: 'resuming', index: 0, count: 4, resumes: true});
+  expect(playFrom(place, titles).label).toBe('Resume');
+  // The list changed under the anchor: its item is now second.
+  const moved = [items[1], items[0], ...items.slice(2)];
+  expect((await readPlace(replica, uid(1), uid(31), moved))?.index).toBe(1);
+  // Past the last row it is complete.
+  await replica.write((db) => db.run('UPDATE playlist_progress SET item_id = NULL, seq = 4'));
+  expect(await readPlace(replica, uid(1), uid(31), items)).toMatchObject({
+    status: 'complete',
+    index: 4,
+    resumes: false,
+  });
+});
+
+test('ranks sort between their neighbours as the server makes them', () => {
+  expect(rankBetween(undefined, undefined)).toBe('a0');
+  expect(rankBetween('a0', undefined)).toBe('a1');
+  expect(rankBetween(undefined, 'a0')).toBe('Zz');
+  expect(rankBetween('a0', 'a1')).toBe('a0V');
+  expect(rankBetween('a0', 'a0V')).toBe('a0G');
+  expect(rankBetween('Zz', 'a0')).toBe('ZzV');
+  expect(rankBetween('a0V', 'a1')).toBe('a0l');
+});
+
+describe('edits', () => {
+  let server: FakeServer;
+  let queue: ActionQueue;
+  let writes: PlaylistWrites;
+  beforeEach(() => {
+    server = new FakeServer();
+    server.on('POST /sync/actions', (_u, body) => ({
+      body: {
+        results: (body as {actions: {id: string}[]}).actions.map((a) => ({
+          id: a.id,
+          result: 'accepted',
+        })),
+      },
+    }));
+    queue = new ActionQueue({
+      replica,
+      api: server.api(),
+      debounce: () => new Promise(() => {}),
+      now: () => Date.UTC(2026, 0, 2),
+    });
+    writes = new PlaylistWrites(queue, replica, uid(1));
+  });
+
+  test('a new playlist shows at once under its own id and reaches the server', async () => {
+    const id = await writes.create('Road trip', 'movies');
+    expect((await readPlaylist(replica, uid(1), id))?.name).toBe('Road trip');
+    expect(await queue.flush()).toEqual({kind: 'done'});
+    const [batch] = server.sent.filter((s) => s.path === '/sync/actions');
+    const [action] = (batch.body as {actions: Record<string, unknown>[]}).actions;
+    expect(action).toMatchObject({
+      operationId: 'createPlaylist',
+      method: 'POST',
+      path: `/profiles/${uid(1)}/playlists`,
+      body: {id, name: 'Road trip', kind: 'movies'},
+      touched: [{table: 'playlist', key: [id]}],
+    });
+  });
+
+  test('an added title lands where asked, a moved one after its new neighbours', async () => {
+    const order = async () => (await readEntries(replica, uid(1), uid(31))).map((e) => e.title);
+    await writes.add(uid(31), {itemId: uid(23)}, 1);
+    expect(await order()).toEqual(['Antenna', 'Comet', 'Bunny', 'Saga']);
+    const [antenna] = await readEntries(replica, uid(1), uid(31));
+    await writes.move(antenna, uid(31), 2);
+    expect(await order()).toEqual(['Comet', 'Bunny', 'Antenna', 'Saga']);
+    await writes.remove(antenna.id, uid(31));
+    expect(await order()).toEqual(['Comet', 'Bunny', 'Saga']);
+    expect(await queue.flush()).toEqual({kind: 'done'});
+    const sent = server.sent.find((s) => s.path === '/sync/actions')!;
+    const ops = (sent.body as {actions: {operationId: string}[]}).actions.map((a) => a.operationId);
+    expect(ops).toEqual(['addPlaylistEntry', 'replacePlaylistEntry', 'removePlaylistEntry']);
+  });
+
+  test('rename and delete change the playlist; a station’s own playlist is not deleted', async () => {
+    const [weekend] = await readPlaylists(replica, uid(1), undefined, uid(31));
+    await writes.rename(weekend, 'Weeknight');
+    expect((await readPlaylist(replica, uid(1), uid(31)))?.name).toBe('Weeknight');
+    await replica.write((db) =>
+      db.run(
+        `INSERT INTO station(id, account_id, playlist_id, name, owner_id, shuffled, visibility, timing, created_at, modified_at) ` +
+          `VALUES (${sqlId(51)}, ${sqlId(1)}, ${sqlId(31)}, 'S', ${sqlId(1)}, 0, 'private', 'continuous', 0, 0)`,
+      ),
+    );
+    await expect(writes.delete(uid(31))).rejects.toThrow(/A station plays this playlist/);
+    await writes.delete(uid(32));
+    expect(await readPlaylist(replica, uid(1), uid(32))).toBeUndefined();
+    const queued = await replica.read((db) => db.all('SELECT operation_id FROM queue.action ORDER BY seq'));
+    expect(queued.map((r) => r.operation_id)).toEqual(['replacePlaylist', 'deletePlaylist']);
+  });
+
+  test('the place moves, skips past a row, starts over and clears', async () => {
+    const rows = await readPlayOrder(replica, uid(1), uid(31));
+    const items = rows.map((r) => r.itemId);
+    await writes.moveTo(uid(31), 0, items[0], {restart: true});
+    expect(await readPlace(replica, uid(1), uid(31), items)).toMatchObject({index: 0});
+    await writes.moveTo(uid(31), 0, items[0], {skip: true, landing: {index: 1, itemId: items[1]}});
+    expect(await readPlace(replica, uid(1), uid(31), items)).toMatchObject({index: 1});
+    await writes.moveTo(uid(31), 3, items[3], {skip: true});
+    expect((await readPlace(replica, uid(1), uid(31), items))?.status).toBe('complete');
+    await writes.clearPlace(uid(31));
+    expect(await readPlace(replica, uid(1), uid(31), items)).toBeUndefined();
+    expect(await queue.flush()).toEqual({kind: 'done'});
+    const sent = server.sent.find((s) => s.path === '/sync/actions')!;
+    const [first, , third, fourth] = (sent.body as {actions: Record<string, unknown>[]}).actions;
+    expect(first).toMatchObject({
+      operationId: 'putPlaylistProgress',
+      method: 'PUT',
+      body: {index: 0, itemId: items[0], restart: true, skip: false},
+    });
+    expect(third).toMatchObject({body: {index: 3, itemId: items[3], skip: true}});
+    expect(fourth).toMatchObject({operationId: 'deletePlaylistProgress', method: 'DELETE'});
+  });
+});
