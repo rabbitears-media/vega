@@ -97,6 +97,21 @@ test('typing shows a row for each kind of match, and a press opens one', async (
   ]);
 });
 
+// Backspace reaches the screen as a shorter text: it must ask again and redraw, as typing does.
+test('text cut short by Backspace asks again and draws its answer', async () => {
+  const none = {...FOUND, movies: [], shows: [], people: [], songs: []};
+  server.on('GET /search', (url) => ({body: url.searchParams.get('q') === 'te' ? FOUND : none}));
+  draw(await fixture.v1(undefined, true));
+  const field = screen.getByTestId('search-field');
+  fireEvent.changeText(field, 'tez');
+  expect(await screen.findByText('Nothing matches “tez”.', {}, wait)).toBeTruthy();
+  fireEvent.changeText(field, 'te');
+  expect(await screen.findByText('Movies', {}, wait)).toBeTruthy();
+  expect(screen.queryByText('Nothing matches “tez”.')).toBeNull();
+  expect(screen.getByTestId('search-field').props.value).toBe('te');
+  expect(takeMarkers()).toEqual(['search tez', 'search te']);
+});
+
 test('nothing matching says so', async () => {
   server.queue('GET /search', {
     body: {...FOUND, movies: [], shows: [], people: [], songs: []},
