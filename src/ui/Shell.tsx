@@ -129,7 +129,8 @@ function Bar(p: {
           label={t.title}
           hint={`Shows ${t.title}`}
           onFocus={() => {
-            p.onBar(true);
+            // Focus landing on the shown tab, as at launch, leaves its screen free to take it.
+            if (t.key !== p.tab) p.onBar(true);
             p.onTab(t.key);
           }}
           onBlur={() => p.onBar(false)}
