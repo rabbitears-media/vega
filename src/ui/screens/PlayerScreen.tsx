@@ -247,28 +247,26 @@ export function PlayerScreen({params}: {params: Params}) {
       ) : null}
       {c.phase === 'playing' && stream ? (
         <View style={[styles.overlay, !controls && styles.hidden]}>
-          <View style={styles.head}>
-            <View style={styles.titleBox}>
-              <View style={styles.titleRow}>
-                <Text style={styles.title} numberOfLines={1}>
-                  {c.title}
-                </Text>
-                {output.paused() || target !== undefined ? (
-                  <Text style={styles.tag}>Paused</Text>
+          {target === undefined ? (
+            <View style={styles.head}>
+              <View style={styles.titleBox}>
+                <View style={styles.titleRow}>
+                  <Text style={styles.title} numberOfLines={1}>
+                    {c.title}
+                  </Text>
+                  {output.paused() ? <Text style={styles.tag}>Paused</Text> : null}
+                </View>
+                {c.line ? (
+                  <Text style={styles.line} numberOfLines={1}>
+                    {c.line}
+                  </Text>
+                ) : null}
+                {chapters.length ? (
+                  <Text style={styles.line} numberOfLines={1}>
+                    {chapterLine(chapters, position)}
+                  </Text>
                 ) : null}
               </View>
-              {c.line ? (
-                <Text style={styles.line} numberOfLines={1}>
-                  {c.line}
-                </Text>
-              ) : null}
-              {chapters.length ? (
-                <Text style={styles.line} numberOfLines={1}>
-                  {chapterLine(chapters, target ?? position)}
-                </Text>
-              ) : null}
-            </View>
-            {target === undefined ? (
               <View style={styles.buttons}>
                 {c.live ? null : (
                   <ControlButton
@@ -290,8 +288,8 @@ export function PlayerScreen({params}: {params: Params}) {
                   />
                 ) : null}
               </View>
-            ) : null}
-          </View>
+            </View>
+          ) : null}
           <SeekBar
             positionMs={position}
             durationMs={output.durationMs()}

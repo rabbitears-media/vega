@@ -90,13 +90,15 @@ test('plays, skips back by the profile’s amount to a pending position, and pla
   out.position = 100_000;
   send('left');
   expect(out.isPaused).toBe(true);
-  expect(screen.getByText('Paused')).toBeTruthy();
+  // The pending position's card takes the place of the title row, which it would cover.
+  expect(screen.queryByText('Antenna')).toBeNull();
   expect(within(screen.getByTestId('scrub-preview')).getByText('1:10')).toBeTruthy();
   send('left');
   expect(within(screen.getByTestId('scrub-preview')).getByText('0:40')).toBeTruthy();
   fireEvent.press(screen.getByTestId('seek-bar'));
   expect(out.seeks).toEqual([40_000]);
   expect(out.isPaused).toBe(false);
+  expect(screen.getByText('Antenna')).toBeTruthy();
 
   fireEvent.press(screen.getByLabelText('Subtitles'));
   expect(screen.getByLabelText('Only for non-English')).toBeTruthy();
