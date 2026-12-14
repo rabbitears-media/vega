@@ -85,9 +85,20 @@ type_text() {
     sleep 0.6
 }
 
-# The markers the app has logged since the Virtual Device booted, oldest first.
+# The Virtual Device's journal keeps only its last minute or so, so a follower on the device copies
+# the log to a file for the run, and stops with it.
+device_log=/tmp/rabbit-ears-screenshots.log
+follow_log() {
+    timeout 60 vega device run-cmd -d VirtualDevice -c "nohup loggingctl log -f -o short_concise \
+        >$device_log 2>/dev/null & echo \$! >$device_log.pid" >/dev/null
+}
+unfollow_log() {
+    timeout 60 vega device run-cmd -d VirtualDevice -c "[ ! -f $device_log.pid ] || kill \$(cat $device_log.pid); \
+        rm -f $device_log $device_log.pid" >/dev/null 2>&1
+}
+# The markers the app has logged since the follower started, oldest first.
 ready_lines() {
-    timeout 60 vega device run-cmd -d VirtualDevice -c "loggingctl log | grep -F '[rabbit-ears-ready] '" |
+    timeout 60 vega device run-cmd -d VirtualDevice -c "grep -F '[rabbit-ears-ready] ' $device_log || true" |
         sed -n 's/.*\[rabbit-ears-ready\] //p' | tr -d '\r'
 }
 seen=0 matched=""
@@ -147,6 +158,7 @@ put_position() {
 }
 restore() {
     timeout 60 vega device terminate-app -d VirtualDevice --appName "$component" >/dev/null 2>&1 || true
+    unfollow_log || true
     [ -n "$host_token" ] || return 0
     if [ -n "$movie_id" ]; then
         for id in $(comm -13 <(printf '%s\n' "$opened_before") <(open_togethers || true)); do
@@ -182,6 +194,10 @@ put_position
 make --no-print-directory -C "$root" sims-up >/dev/null
 port="$(console_port)"
 mkdir -p "$raw" "$out"
+unfollow_log || true
+follow_log
+# The follower begins with the journal's last lines, from before this run.
+sleep 2
 seen="$(ready_lines | wc -l)"
 echo "Installing on the Virtual Device"
 timeout 180 vega run-app "$vpkg" "$component" -d VirtualDevice >/dev/null
