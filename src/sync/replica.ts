@@ -456,7 +456,8 @@ export class Replica {
       await db.run('PRAGMA foreign_keys = OFF');
       await db.run(`PRAGMA busy_timeout = ${BUSY_MS}`);
       await db.all('PRAGMA journal_mode = WAL');
-      await db.run('ATTACH DATABASE ? AS queue', [this.folder.path(QUEUE)]);
+      // A literal, not a binding: the device's driver is only known to take one here.
+      await db.run(`ATTACH DATABASE '${this.folder.path(QUEUE).replace(/'/g, "''")}' AS queue`);
       await db.run('CREATE TEMP TABLE touched (name TEXT PRIMARY KEY)');
       await db.run('BEGIN IMMEDIATE');
       await hide(db);

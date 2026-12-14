@@ -1,0 +1,138 @@
+// The replica of the signed-in server, the queue of this device's actions on
+// it and the engine that keeps it in step, from sign-in to sign-out.
+import {API_BASE, ApiError, type Api} from '@rabbit-ears/core';
+import type {Folder} from './db';
+import {SyncEngine} from './engine';
+import {ActionQueue} from './queue';
+import {Replica} from './replica';
+
+/** The longest a sign-out waits for the queue to reach the server. */
+const LAST_FLUSH = 3000;
+
+export interface SessionOptions {
+  folder: Folder;
+  api: Api;
+  /** The server's origin. */
+  base: string;
+  token: string;
+  signOut(): Promise<void>;
+  /** What the person should read: a rejected change, the queue lost, the server too new. */
+  notice(message: string): void;
+  report(context: string, e: unknown): void;
+}
+
+/** The line a person reads when the server refused one of their changes. */
+export function rejected(operation: string): string {
+  const named: [string, string][] = [
+    ['Share', 'a playlist share'],
+    ['Playlist', 'a playlist'],
+    ['Collection', 'a collection'],
+    ['Station', 'a station'],
+    ['WatchState', 'watch progress'],
+    ['Kids', 'a kids’ content setting'],
+    ['recordPlay', 'a play'],
+    ['Preferences', 'profile settings'],
+    ['Favorite', 'a favorite'],
+  ];
+  return `Couldn’t save ${named.find(([k]) => operation.includes(k))?.[1] ?? 'a change'}.`;
+}
+
+export class SyncSession {
+  private following = false;
+
+  private constructor(
+    readonly replica: Replica,
+    readonly queue: ActionQueue,
+    readonly engine: SyncEngine,
+    private o: SessionOptions,
+  ) {}
+
+  /** Opens what the folder keeps, and catches up off the way in. */
+  static async open(o: SessionOptions): Promise<SyncSession> {
+    const replica = new Replica(o.folder);
+    await replica.open().catch((e) => o.report('launch.replica', e));
+    if (replica.unopened) o.report('launch.replica', new Error(replica.unopened));
+    if (replica.lostActions) o.notice('Some changes made offline were lost.');
+    await replica.dropOutdated();
+    let engine: SyncEngine | undefined;
+    const queue = new ActionQueue({
+      replica,
+      api: o.api,
+      notice: (operation, code) => {
+        if (code === 'not_replayable' || code === 'bad_request')
+          o.report('sync.replay', new Error(`${operation} was rejected as ${code}`));
+        o.notice(rejected(operation));
+      },
+      afterFlush: () => engine?.wake(),
+    });
+    engine = new SyncEngine({
+      replica,
+      api: o.api,
+      flush: async () => {
+        // No replica yet to send against: the snapshot comes first.
+        if (replica.isEmpty) return;
+        const f = await queue.flush();
+        if (f.kind === 'refused') throw f.error;
+        if (f.kind !== 'done') throw new Error('Actions wait unsent.');
+      },
+      signOut: o.signOut,
+      snapshot: async (schema, name) => {
+        const status = await o.folder.download(
+          `${o.base}${API_BASE}/sync/snapshot?schema=${schema}`,
+          name,
+          {Authorization: `Bearer ${o.token}`},
+        );
+        if (status !== 200) {
+          await o.folder.remove(name).catch(() => {});
+          throw new ApiError(
+            'The snapshot failed.',
+            status,
+            [],
+            status === 401 ? 'unauthorized' : undefined,
+          );
+        }
+      },
+    });
+    const session = new SyncSession(replica, queue, engine, o);
+    session.catchUp();
+    return session;
+  }
+
+  /** One pass now; its failure is the follow loop's to retry. */
+  catchUp() {
+    this.engine.catchUp().then(
+      () => this.told(),
+      () => {},
+    );
+  }
+
+  /** Keeps the replica current on each ring of the server's doorbell until end. */
+  follow() {
+    if (this.following) return;
+    this.following = true;
+    this.engine.follow().finally(() => {
+      this.following = false;
+      this.told();
+    });
+  }
+
+  /**
+   * Stops syncing and closes the replica, keeping its files. wipe, for a
+   * replica no longer this device's, first gives the queue LAST_FLUSH to reach
+   * the server, then deletes the replica and whatever is still unsent.
+   */
+  async end(wipe: boolean) {
+    this.engine.stop();
+    if (wipe && !this.replica.isEmpty)
+      await Promise.race([this.queue.flush(), new Promise((r) => setTimeout(r, LAST_FLUSH))]);
+    this.queue.stop();
+    await (wipe ? this.replica.wipe() : this.replica.close()).catch(() => {});
+  }
+
+  private toldUnsupported = false;
+  private told() {
+    if (!this.engine.unsupported || this.toldUnsupported) return;
+    this.toldUnsupported = true;
+    this.o.notice('Update Rabbit Ears to keep this device in sync.');
+  }
+}

@@ -1,0 +1,64 @@
+import React, {useState} from 'react';
+import {Text, TextInput, View} from 'react-native';
+import {findServer} from '../../app/server';
+import {Button} from '../focus';
+import {useModel} from '../model-context';
+import {Page, pageStyles} from './Page';
+
+export function ServerScreen() {
+  const model = useModel();
+  const [address, setAddress] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string>();
+  const check = async () => {
+    setChecking(true);
+    setError(undefined);
+    try {
+      model.chose(await findServer(address));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <Page title="Choose your server" error={error}>
+      <TextInput
+        testID="server-address"
+        aria-label="Server address"
+        accessibilityHint="Your Rabbit Ears server's address"
+        style={pageStyles.input}
+        value={address}
+        onChangeText={setAddress}
+        onSubmitEditing={check}
+        placeholder="media.example.com"
+        placeholderTextColor="#666"
+        autoCapitalize="none"
+        autoCorrect={false}
+        hasTVPreferredFocus
+      />
+      <Button
+        title={checking ? `Checking ${address}…` : 'Continue'}
+        onPress={check}
+        disabled={checking || !address.trim()}
+      />
+    </Page>
+  );
+}
+
+export function UnencryptedScreen() {
+  const model = useModel();
+  const phase = model.phase;
+  if (phase.kind !== 'unencrypted') return null;
+  return (
+    <Page title="This connection isn’t encrypted">
+      <Text style={pageStyles.body}>
+        {`${phase.found.base} answers only without encryption. Anyone on this network could read what this TV sends, your password among it.`}
+      </Text>
+      <View style={pageStyles.row}>
+        <Button title="Use it anyway" onPress={() => model.accept(phase.found)} />
+        <Button title="Choose another server" preferred onPress={() => model.signOut()} />
+      </View>
+    </Page>
+  );
+}
