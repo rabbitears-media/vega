@@ -1,0 +1,88 @@
+// Replicas for unit tests: the server's real snapshot of its seeded test
+// fixture, and sync schema 1 with rows written in, as adopted from a snapshot.
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import type {Db} from '../../src/sync/db';
+import {Replica} from '../../src/sync/replica';
+import {nodeDb, nodeFolder} from './node-folder';
+
+const resources = path.join(__dirname, '..', 'resources', 'replica');
+
+/** uid.N(n) as the server's tests write it, as its canonical string. */
+export const uid = (n: number) => `00000000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+
+/** uid.N(n) as a SQL blob literal. */
+export const sqlId = (n: number) => `x'00000000000070008000${n.toString(16).padStart(12, '0')}'`;
+
+export const resource = (name: string) => fs.readFileSync(path.join(resources, name), 'utf8');
+
+/** Runs each statement of sql, which ends each with a semicolon at the end of a line. */
+export async function script(db: Db, sql: string) {
+  for (const s of sql
+    .split(/;\s*\n/)
+    .map((x) => x.trim())
+    .filter(Boolean))
+    await db.run(s);
+}
+
+export class Fixture {
+  readonly folder = nodeFolder();
+  private opened: Replica[] = [];
+
+  async open(): Promise<Replica> {
+    const r = new Replica(this.folder);
+    this.opened.push(r);
+    await r.open();
+    return r;
+  }
+
+  /** A part file in the replica's folder holding the server's real snapshot, as downloaded. */
+  served(): string {
+    const name = `served-${this.opened.length}-${Math.random()}.part`;
+    fs.writeFileSync(
+      this.folder.path(name),
+      zlib.gunzipSync(fs.readFileSync(path.join(resources, 'snapshot.sqlite.gz'))),
+    );
+    return name;
+  }
+
+  /**
+   * A part file in sync schema 1 at version 1 of household uid(7), holding
+   * only `server_info`, or with sample the server's seeded test fixture, and
+   * then rows.
+   */
+  async v1File(rows: (db: Db) => Promise<void> = async () => {}, sample = false): Promise<string> {
+    const name = `v1-${Math.random()}.part`;
+    const db = nodeDb(this.folder.path(name));
+    await script(db, resource('v1.sql'));
+    if (sample) await script(db, resource('sample.sql'));
+    else {
+      await db.run(`INSERT INTO replica_meta VALUES (1, 1, ${sqlId(7)})`);
+      await db.run("INSERT INTO server_info VALUES (1, 'Home', 'remote', 'only')");
+    }
+    await rows(db);
+    await db.close();
+    return name;
+  }
+
+  async v1(rows?: (db: Db) => Promise<void>, sample = false): Promise<Replica> {
+    const replica = await this.open();
+    await replica.adopt(await this.v1File(rows, sample));
+    return replica;
+  }
+
+  async remove() {
+    for (const r of this.opened) await r.close().catch(() => {});
+    fs.rmSync(this.folder.dir, {recursive: true, force: true});
+  }
+}
+
+/** A profile of household uid(7). */
+export const account = (db: Db, n: number, name: string, kind = 'adult') =>
+  db.run(
+    'INSERT INTO account(id, kind, name, is_admin, household_id, filter_mode, created_at, ' +
+      'modified_at, hide_kids_content, no_autoplay, has_pin, pending) ' +
+      `VALUES (${sqlId(n)}, ?, ?, 0, ${sqlId(7)}, 'ratings', 0, 0, 0, 0, 0, 0)`,
+    [kind, name],
+  );

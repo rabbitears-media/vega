@@ -1,0 +1,307 @@
+// Keeps the replica at the server's version. Every trigger, from a cold
+// start, a return to the foreground, a reconnection or the doorbell, runs the
+// one catchUp: it sends the queue, then reads the server's changes as diff
+// pages, or takes a whole snapshot when there is no replica or the server
+// asks for one.
+import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
+import {isId, quote, type Db, type Value} from './db';
+import {CHANGES_QUEUED} from './queue';
+import {SCHEMAS, stored, type Replica} from './replica';
+import {API_VERSION} from './version';
+
+/** A page that names what the replica lacks, or keys of another shape. */
+export class SyncFailure extends Error {}
+
+/** The longest wait between two tries of a failing catch-up. */
+export const LONGEST_WAIT = 30_000;
+const FIRST_WAIT = 1_000;
+
+export interface EngineOptions {
+  replica: Replica;
+  api: Api;
+  /** Downloads the snapshot in schema into the replica's folder as the file name. */
+  snapshot(schema: number, name: string): Promise<void>;
+  /** Sends the action queue; throws when it leaves a change unsent. */
+  flush(): Promise<void>;
+  /** The server no longer knows the device. */
+  signOut(): Promise<void>;
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  now?: () => number;
+}
+
+interface Held {
+  schema: number;
+  version?: number;
+  cursor?: string;
+}
+
+export class SyncEngine {
+  /**
+   * The server does not sync with this build: its ranges leave out this API
+   * version or the replica's schema. The replica stays readable; nothing is
+   * sent or read again by this engine.
+   */
+  unsupported = false;
+  ranges: Schemas['SyncRanges'] | undefined;
+  lastSyncMs: number | undefined;
+
+  private pass: Promise<void> | undefined;
+  private stopped = false;
+  private abort = new AbortController();
+  private wakers = new Set<() => void>();
+
+  constructor(private o: EngineOptions) {}
+
+  /** One pass: flush, then pull until caught up. Calls made while a pass runs wait for that pass. */
+  catchUp(): Promise<void> {
+    this.pass ??= this.run().finally(() => (this.pass = undefined));
+    return this.pass;
+  }
+
+  /** Replaces the replica with a new snapshot; the queue is kept. */
+  async reset() {
+    if (!this.o.replica.isEmpty)
+      await this.o.replica.write((db) => db.run('DELETE FROM sync_state'));
+    await this.catchUp();
+  }
+
+  /** Ends every pass and wait for good; a long poll in flight is abandoned. */
+  stop() {
+    this.stopped = true;
+    this.abort.abort();
+    this.wake();
+  }
+
+  /** Ends a failure's wait at once, as when the network returns. */
+  wake() {
+    this.wakers.forEach((w) => w());
+  }
+
+  /**
+   * Catches up, then again on each ring of the server's doorbell, until
+   * stopped or unsupported. A failure is tried again after a wait that
+   * doubles up to LONGEST_WAIT, cut short by wake. A refusal stops; one
+   * saying the server no longer knows the device signs it out first.
+   * `device_locked` is tried again instead: a pass begun at Who's watching
+   * brings it until a profile is picked.
+   */
+  async follow(): Promise<void> {
+    let wait = FIRST_WAIT;
+    while (!this.stopped) {
+      try {
+        await this.catchUp();
+        if (this.unsupported) return;
+        wait = FIRST_WAIT;
+        let rang = false;
+        while (!this.stopped && !rang) rang = await this.rang();
+      } catch (e) {
+        if (this.stopped) return;
+        if (e instanceof ApiError && e.status < 500 && e.code !== 'device_locked') {
+          if (e.code === 'unauthorized' || e.status === 401) await this.o.signOut();
+          return;
+        }
+        await this.pause(wait);
+        wait = Math.min(wait * 2, LONGEST_WAIT);
+      }
+    }
+  }
+
+  private async run() {
+    while (!this.unsupported && !this.stopped) {
+      await this.o.flush();
+      if (await this.pull()) {
+        this.lastSyncMs = (this.o.now ?? Date.now)();
+        return;
+      }
+    }
+  }
+
+  /** True once caught up or unsupported; false when a page met unsent changes. */
+  private async pull(): Promise<boolean> {
+    for (;;) {
+      const held = await this.held();
+      const page = await ok(
+        this.o.api.GET('/sync/changes', {
+          params: {
+            query: {
+              schema: held.schema,
+              ...(held.version !== undefined && {since: held.version}),
+              ...(held.cursor !== undefined && {cursor: held.cursor}),
+            },
+          },
+          signal: this.abort.signal,
+        }),
+      );
+      this.ranges = page.ranges;
+      if (page.mode === 'unsupported' || !supports(page.ranges, held.schema)) {
+        this.unsupported = true;
+        return true;
+      }
+      if (page.mode === 'snapshot') {
+        await this.adopt(held.schema);
+        continue;
+      }
+      if (page.version === undefined) throw new SyncFailure('a diff without a version');
+      const version = page.version;
+      if (!(await this.o.replica.write((db) => apply(page, version, db)))) return false;
+      if (page.cursor === undefined) return true;
+    }
+  }
+
+  /** The schema to ask in, and the version and cursor the replica holds; none once reset or without a replica. */
+  private async held(): Promise<Held> {
+    const newest = SCHEMAS[SCHEMAS.length - 1];
+    if (this.o.replica.isEmpty) return {schema: newest};
+    return this.o.replica.read(async (db) => {
+      const [meta] = await db.all('SELECT schema FROM replica_meta');
+      const [state] = await db.all('SELECT version, cursor FROM sync_state');
+      return {
+        schema: meta ? Number(meta.schema) : newest,
+        version: state ? Number(state.version) : undefined,
+        cursor: typeof state?.cursor === 'string' ? state.cursor : undefined,
+      };
+    });
+  }
+
+  private async rang(): Promise<boolean> {
+    const {version} = await this.held();
+    if (version === undefined) return true;
+    const bell = await ok(
+      this.o.api.GET('/sync/version', {
+        params: {query: {after: version}},
+        signal: this.abort.signal,
+      }),
+    );
+    return bell.changed;
+  }
+
+  private async adopt(schema: number) {
+    const part = this.o.replica.partName();
+    await this.o.snapshot(schema, part);
+    if (this.stopped) {
+      await this.o.replica.folder.remove(part);
+      return;
+    }
+    await this.o.replica.adopt(part);
+  }
+
+  private pause(ms: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const local = new AbortController();
+      const done = () => {
+        this.wakers.delete(done);
+        local.abort();
+        resolve();
+      };
+      this.wakers.add(done);
+      (this.o.sleep ?? sleep)(ms, local.signal).then(done, done);
+    });
+  }
+}
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(t);
+      resolve();
+    });
+  });
+
+function supports(ranges: Schemas['SyncRanges'], schema: number): boolean {
+  const api = numbers(API_VERSION);
+  return (
+    ranges.schemaMin <= schema &&
+    schema <= ranges.schemaMax &&
+    compare(api, numbers(ranges.apiMin)) >= 0 &&
+    compare(numbers(ranges.apiMax), api) >= 0
+  );
+}
+
+const numbers = (v: string) => v.split('.').map((p) => parseInt(p, 10) || 0);
+
+/** Part by part; a version that ends where another goes on is the lower. */
+function compare(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}
+
+/**
+ * A synced table's columns with their declared types, and its primary key in
+ * key order. Views, the queue's tables and the replica's bookkeeping have no
+ * key, so a page cannot write them.
+ */
+async function shape(table: string, db: Db) {
+  const rows = await db.all("SELECT name, pk, type FROM pragma_table_info(?, 'main')", [table]);
+  const key = rows
+    .filter((r) => Number(r.pk) > 0)
+    .sort((a, b) => Number(a.pk) - Number(b.pk))
+    .map((r) => String(r.name));
+  if (!key.length) throw new SyncFailure(`table ${table}`);
+  return {types: new Map(rows.map((r) => [String(r.name), String(r.type)])), key};
+}
+
+/**
+ * Every BLOB column holds an id, which arrives as its string and is stored as
+ * its 16 bytes: a text id there would match no join. Otherwise an integer, a
+ * real, text or null; a boolean or a nested value is refused.
+ */
+function value(cell: unknown, declared: string): Value {
+  if (cell === null) return null;
+  if (declared.toUpperCase() === 'BLOB') {
+    if (!isId(cell)) throw new SyncFailure(`an id ${String(cell)}`);
+    return cell;
+  }
+  if (typeof cell === 'string' || typeof cell === 'number') return cell;
+  throw new SyncFailure('a cell that is not a scalar');
+}
+
+const placeholder = (declared: string) =>
+  declared.toUpperCase() === 'BLOB' ? "unhex(?, '-')" : '?';
+
+/**
+ * Applies a diff page whole with the sync state it leads to, or nothing:
+ * false, writing nothing, while changes wait in the queue, whose writes the
+ * page would overwrite.
+ */
+async function apply(page: Schemas['SyncChanges'], version: number, db: Db): Promise<boolean> {
+  const [queued] = await db.all(CHANGES_QUEUED);
+  if (Number(Object.values(queued)[0]) > 0) return false;
+  for (const table of page.tables ?? []) {
+    const name = stored(table.name);
+    const {types, key} = await shape(name, db);
+    if (!table.columns.every((c) => types.has(c)) || !key.every((k) => table.columns.includes(k)))
+      throw new SyncFailure(`columns ${table.columns} of ${table.name}`);
+    const declared = table.columns.map((c) => types.get(c)!);
+    const rest = table.columns.filter((c) => !key.includes(c));
+    const update = rest.length
+      ? 'UPDATE SET ' + rest.map((c) => `${quote(c)} = excluded.${quote(c)}`).join(', ')
+      : 'NOTHING';
+    const rows = table.rows.map((row) => {
+      if (row.length !== table.columns.length) throw new SyncFailure(`a row of ${table.name}`);
+      return row.map((cell, i) => value(cell, declared[i]));
+    });
+    await db.runEach(
+      `INSERT INTO ${quote(name)} (${table.columns.map(quote).join(', ')}) ` +
+        `VALUES (${declared.map(placeholder).join(', ')}) ` +
+        `ON CONFLICT (${key.map(quote).join(', ')}) DO ${update}`,
+      rows,
+    );
+  }
+  for (const tombstones of page.tombstones ?? []) {
+    const name = stored(tombstones.table);
+    const {types, key} = await shape(name, db);
+    const declared = key.map((k) => types.get(k)!);
+    const keys = tombstones.keys.map((parts) => {
+      if (parts.length !== key.length) throw new SyncFailure(`a key of ${tombstones.table}`);
+      return parts.map((cell, i) => value(cell, declared[i]));
+    });
+    await db.runEach(
+      `DELETE FROM ${quote(name)} WHERE ` +
+        key.map((k, i) => `${quote(k)} = ${placeholder(declared[i])}`).join(' AND '),
+      keys,
+    );
+  }
+  await db.run('UPDATE sync_state SET version = ?, cursor = ?', [version, page.cursor ?? null]);
+  return true;
+}

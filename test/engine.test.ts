@@ -1,0 +1,257 @@
+import fs from 'node:fs';
+import {ID, uuid} from '../src/sync/db';
+import {SyncEngine} from '../src/sync/engine';
+import {ActionQueue} from '../src/sync/queue';
+import type {Replica} from '../src/sync/replica';
+import {FakeServer, RANGES} from './support/fake-server';
+import {Fixture, uid} from './support/fixture';
+
+let fixture: Fixture;
+let server: FakeServer;
+beforeEach(() => {
+  fixture = new Fixture();
+  server = new FakeServer();
+});
+afterEach(() => fixture.remove());
+
+function engine(replica: Replica, flush = async () => {}, signOut = async () => {}) {
+  return new SyncEngine({
+    replica,
+    api: server.api(),
+    flush,
+    signOut,
+    snapshot: async (_schema, name) => {
+      fs.renameSync(fixture.folder.path(fixture.served()), fixture.folder.path(name));
+    },
+    sleep: async () => {},
+  });
+}
+
+const diff = (version: number, more: object = {}) => ({
+  body: {mode: 'diff', ranges: RANGES, version, tables: [], tombstones: [], ...more},
+});
+
+const libraries = (replica: Replica) =>
+  replica.read((db) => db.all(`SELECT ${uuid('id')} AS id, name FROM library ORDER BY name`));
+
+test('a first pass adopts a snapshot, then pages through diffs to the watermark', async () => {
+  const replica = await fixture.open();
+  const pages = [
+    () => ({body: {mode: 'snapshot', ranges: RANGES}}),
+    (since: number) =>
+      diff(since, {
+        cursor: 'c1',
+        tables: [
+          {name: 'library', columns: ['id', 'name', 'kind'], rows: [[uid(900), 'Zines', 'movies']]},
+        ],
+      }),
+    () => diff(9000),
+  ];
+  server.on('GET /sync/changes', (url) => pages.shift()!(Number(url.searchParams.get('since'))));
+  await engine(replica).catchUp();
+  expect(await replica.read((db) => db.all('SELECT version, cursor FROM sync_state'))).toEqual([
+    {version: 9000, cursor: null},
+  ]);
+  const changes = server.sent.filter((s) => s.path === '/sync/changes');
+  expect(changes.map((s) => s.query.get('cursor'))).toEqual([null, null, 'c1']);
+  // A page with a cursor reports `since` as its version, so the pass's next page asks from it too.
+  expect(changes[2].query.get('since')).toBe(changes[1].query.get('since'));
+  // The id arrived as its string and is stored as its bytes, so it matches a bound id.
+  expect(
+    await replica.read((db) => db.all(`SELECT name FROM library WHERE id = ${ID}`, [uid(900)])),
+  ).toEqual([{name: 'Zines'}]);
+});
+
+test('tombstones delete by key, and a diff names an id only as a canonical string', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  const [first] = await libraries(replica);
+  server.queue(
+    'GET /sync/changes',
+    diff(500, {tombstones: [{table: 'library', keys: [[first.id]]}]}),
+  );
+  await engine(replica).catchUp();
+  expect((await libraries(replica)).map((r) => r.id)).not.toContain(first.id);
+
+  server.queue(
+    'GET /sync/changes',
+    diff(501, {
+      tables: [
+        {
+          name: 'library',
+          columns: ['id', 'name'],
+          rows: [['00000000000070008000000000000384', 'x']],
+        },
+      ],
+    }),
+  );
+  await expect(engine(replica).catchUp()).rejects.toThrow('an id');
+});
+
+test('a diff meeting queued changes is dropped and the queue is flushed again', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  await replica.write((db) =>
+    db.run(
+      'INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) ' +
+        `VALUES ('a', 'putWatchState', 'PUT', '/x', NULL, ${ID}, 0)`,
+      [uid(1)],
+    ),
+  );
+  let flushes = 0;
+  server.queue(
+    'GET /sync/changes',
+    diff(900, {tables: [{name: 'library', columns: ['id', 'name'], rows: [[uid(902), 'Late']]}]}),
+  );
+  await engine(replica, async () => {
+    if (++flushes === 2) await replica.write((db) => db.run('DELETE FROM queue.action'));
+  }).catchUp();
+  expect(flushes).toBe(2);
+  expect((await libraries(replica)).map((r) => r.name)).toContain('Late');
+});
+
+test('mode unsupported stops syncing and writes nothing', async () => {
+  const replica = await fixture.open();
+  server.queue('GET /sync/changes', {
+    body: {mode: 'unsupported', ranges: {...RANGES, schemaMin: 2, schemaMax: 3}},
+  });
+  const e = engine(replica);
+  await e.catchUp();
+  expect(e.unsupported).toBe(true);
+  expect(replica.isEmpty).toBe(true);
+  await e.follow();
+  expect(server.paths()).toEqual(['/sync/changes']);
+});
+
+test('follow catches up on each ring and signs out when the device is unknown', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  let signedOut = false;
+  server.queue('GET /sync/changes', diff(600), diff(601), {
+    status: 401,
+    body: {code: 'unauthorized', message: 'no'},
+  });
+  server.queue(
+    'GET /sync/version',
+    {body: {changed: false, ranges: RANGES}},
+    {body: {changed: true, ranges: RANGES}},
+  );
+  await engine(
+    replica,
+    async () => {},
+    async () => {
+      signedOut = true;
+    },
+  ).follow();
+  expect(signedOut).toBe(true);
+  expect(server.paths()).toEqual(
+    [
+      '/sync/changes',
+      '/sync/version',
+      '/sync/version',
+      '/sync/changes',
+      '/sync/version',
+      '/sync/changes',
+    ].slice(0, server.sent.length),
+  );
+  expect(server.sent.find((s) => s.path === '/sync/version')?.query.get('after')).toBe('600');
+});
+
+test('the queue’s writes reach the replica at once and the server as a replayed batch', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  const rejected: string[] = [];
+  server.on('POST /sync/actions', (_u, body) => ({
+    body: {
+      results: (body as {actions: {id: string}[]}).actions.map((a, i) => ({
+        id: a.id,
+        result: i === 0 ? 'accepted' : 'rejected',
+        code: 'forbidden',
+      })),
+    },
+  }));
+  const queue = new ActionQueue({
+    replica,
+    api: server.api(),
+    notice: (op) => rejected.push(op),
+    debounce: () => new Promise(() => {}),
+    now: () => Date.UTC(2026, 0, 2),
+  });
+  const [item] = await replica.read((db) => db.all(`SELECT ${uuid('id')} AS id FROM item LIMIT 1`));
+  const profile = uid(201);
+  for (const watched of [true, false]) {
+    await queue.act(
+      'putWatchState',
+      profile,
+      [{table: 'watch_state', key: [profile, String(item.id)]}],
+      (api) =>
+        api.PUT('/profiles/{profileId}/watch-state/{itemId}', {
+          params: {path: {profileId: profile, itemId: String(item.id)}},
+          body: {watched, positionMs: 0},
+        }),
+      (db, at) =>
+        db.run(
+          'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
+            `VALUES (${ID}, ${ID}, 0, ?, 0, ?) ON CONFLICT DO UPDATE SET watched = excluded.watched`,
+          [profile, String(item.id), watched ? 1 : 0, at],
+        ),
+    );
+  }
+  expect(
+    await replica.read((db) =>
+      db.all(`SELECT watched FROM watch_state WHERE account_id = ${ID} AND item_id = ${ID}`, [
+        profile,
+        String(item.id),
+      ]),
+    ),
+  ).toEqual([{watched: 0}]);
+  expect(await queue.flush()).toEqual({kind: 'done'});
+  const [batch] = server.sent.filter((s) => s.path === '/sync/actions');
+  const actions = (batch.body as {apiVersion: string; actions: Record<string, unknown>[]}).actions;
+  expect(actions).toHaveLength(2);
+  expect(actions[0]).toMatchObject({
+    seq: expect.any(Number),
+    operationId: 'putWatchState',
+    method: 'PUT',
+    path: `/profiles/${profile}/watch-state/${item.id}`,
+    actingProfileId: profile,
+    at: '2026-01-02T00:00:00.000Z',
+    touched: [{table: 'watch_state', key: [profile, item.id]}],
+    body: {watched: true, positionMs: 0},
+  });
+  expect(rejected).toEqual(['putWatchState']);
+  expect(await replica.read((db) => db.all('SELECT count(*) AS n FROM queue.action'))).toEqual([
+    {n: 0},
+  ]);
+});
+
+test('a batch the server stops short of stays queued, and a refusal of the device is told', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  server.queue(
+    'POST /sync/actions',
+    {body: {results: []}},
+    {status: 401, body: {code: 'unauthorized', message: 'no'}},
+  );
+  const queue = new ActionQueue({
+    replica,
+    api: server.api(),
+    debounce: () => new Promise(() => {}),
+  });
+  await queue.act(
+    'setProfilePreferences',
+    uid(201),
+    [{table: 'home_row', key: [uid(201), 'next_up']}],
+    (api) =>
+      api.PUT('/profiles/{profileId}/preferences', {
+        params: {path: {profileId: uid(201)}},
+        body: {},
+      }),
+    async () => {},
+  );
+  expect(await queue.flush()).toEqual({kind: 'offline'});
+  expect((await queue.flush()).kind).toBe('refused');
+  expect(await replica.read((db) => db.all('SELECT count(*) AS n FROM queue.action'))).toEqual([
+    {n: 1},
+  ]);
+});
