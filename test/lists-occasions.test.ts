@@ -1,0 +1,53 @@
+// Halloween (81) holds Comet, Antenna and Bunny; Kit, a kid with a G ceiling,
+// browses only Comet and Antenna.
+import {readOccasion, readOccasionTitles} from '../src/app/lists';
+import type {Replica} from '../src/sync/replica';
+import {household} from './lists-support';
+import {Fixture, sqlId, uid} from './support/fixture';
+
+let fixture: Fixture;
+let replica: Replica;
+beforeEach(async () => {
+  fixture = new Fixture();
+  replica = await fixture.v1(async (db) => {
+    await household(db);
+    await db.run(
+      'INSERT INTO occasion(id, name, color1, color2, color3, days_before, days_after) ' +
+        `VALUES (${sqlId(81)}, 'Halloween', '#FF7518', '#2B1B3D', '#000000', 7, 1), ` +
+        `(${sqlId(82)}, 'Plain', NULL, NULL, NULL, 0, 0)`,
+    );
+    for (const n of [23, 21, 22])
+      await db.run(`INSERT INTO occasion_item VALUES (${sqlId(81)}, ${sqlId(n)})`);
+  });
+  replica.profile = uid(1);
+});
+afterEach(() => fixture.remove());
+
+test('an occasion names itself and its three colors, or none', async () => {
+  expect(await readOccasion(replica, uid(81))).toEqual({
+    id: uid(81),
+    name: 'Halloween',
+    colors: ['#FF7518', '#2B1B3D', '#000000'],
+  });
+  expect((await readOccasion(replica, uid(82)))?.colors).toEqual([]);
+  expect(await readOccasion(replica, uid(99))).toBeUndefined();
+});
+
+test('its titles list by title, a page at a time, with the profile’s marks', async () => {
+  const all = await readOccasionTitles(replica, uid(1), uid(81), 10, 0);
+  expect(all.map((t) => t.title)).toEqual(['Antenna', 'Bunny', 'Comet']);
+  expect(all[0]).toMatchObject({status: 'partial', progress: 0.5});
+  expect(all[1].status).toBeUndefined();
+  expect(all[0].posterUrl).toMatch(/^\/api\/v2\/artwork\//);
+  expect((await readOccasionTitles(replica, uid(1), uid(81), 2, 2)).map((t) => t.title)).toEqual([
+    'Comet',
+  ]);
+});
+
+test('a kid’s occasion leaves out what they may not browse', async () => {
+  replica.profile = uid(2);
+  expect((await readOccasionTitles(replica, uid(2), uid(81), 10, 0)).map((t) => t.title)).toEqual([
+    'Antenna',
+    'Comet',
+  ]);
+});
