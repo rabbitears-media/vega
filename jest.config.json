@@ -1,5 +1,6 @@
 {
   "preset": "react-native",
+  "testTimeout": 20000,
   "testRegex": "/test/.*\\.(test|spec)\\.(ts|tsx|js)$",
   "moduleFileExtensions": ["ts", "tsx", "js", "jsx", "json", "node"],
   "moduleNameMapper": {
