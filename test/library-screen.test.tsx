@@ -1,0 +1,116 @@
+// The Movies tab drawn for Ada (101), an adult of household 7, whose replica
+// is the server's seeded fixture: nine movies, G Movie (1) the only one in a genre.
+import {fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import React from 'react';
+import {Text} from 'react-native';
+import {forgetLibraryMemory} from '../src/app/library';
+import type {AppModel} from '../src/app/model';
+import type {Replica} from '../src/sync/replica';
+import {ModelContext} from '../src/ui/model-context';
+import {NavProvider, useNav} from '../src/ui/nav';
+import {Library} from '../src/ui/screens/library';
+import {BASE} from './support/fake-server';
+import {Fixture, uid} from './support/fixture';
+
+jest.setTimeout(60000);
+
+let fixture: Fixture;
+beforeEach(() => {
+  fixture = new Fixture();
+  forgetLibraryMemory();
+});
+afterEach(() => fixture.remove());
+
+function Pushed() {
+  const nav = useNav();
+  return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
+}
+
+const draw = (replica: Replica, kind = 'movies', profileKind = 'adult') => {
+  const model = {
+    base: BASE,
+    profile: {id: uid(0x65), kind: profileKind},
+    session: {replica},
+    auth: {},
+    url: (p: string) => BASE + p,
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+  } as unknown as AppModel;
+  return render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Library params={{kind}} />
+        <Pushed />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+};
+
+const names = () =>
+  screen
+    .getAllByRole('button')
+    .map((b) => String(b.props.accessibilityLabel))
+    .filter((n) => !/^(Filter|Sort):/.test(n));
+
+const seeded = () => fixture.v1(undefined, true);
+
+test('the tab lists the titles under their count, and a press opens one', async () => {
+  draw(await seeded());
+  expect(await screen.findByText('9 movies', {}, {timeout: 20000})).toBeTruthy();
+  expect(screen.getByLabelText('PG Movie')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('PG Movie'));
+  expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([
+    {name: 'detail', params: {id: uid(2)}},
+  ]);
+});
+
+test('Filter narrows the list and the count, and Clear all brings it back', async () => {
+  draw(await seeded());
+  await screen.findByText('9 movies', {}, {timeout: 20000});
+  fireEvent.press(screen.getByTestId('library-filter'));
+  for (const label of ['Unwatched', 'In progress', 'Favorites', 'For', 'Genre', 'Drama'])
+    expect(screen.getByText(new RegExp(label))).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Drama'));
+  expect(await screen.findByText('1 of 9 movies')).toBeTruthy();
+  expect(names()).toEqual(['G Movie']);
+  expect(screen.getByLabelText('Filter: Drama')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('library-filter'));
+  fireEvent.press(screen.getByLabelText('Favorites'));
+  expect(await screen.findByText('No movies match.')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('library-filter'));
+  fireEvent.press(screen.getByLabelText('Clear all'));
+  expect(await screen.findByText('9 movies')).toBeTruthy();
+});
+
+test('Sort reorders the list, and Reverse order turns it round', async () => {
+  draw(await seeded());
+  await screen.findByText('9 movies', {}, {timeout: 20000});
+  fireEvent.press(screen.getByTestId('library-sort'));
+  fireEvent.press(screen.getByLabelText('Title'));
+  await waitFor(() => expect(screen.getByLabelText('Sort: Title')).toBeTruthy());
+  expect(names().slice(0, 3)).toEqual(['G Movie', 'G Not Kids', 'NC-17 Movie']);
+  fireEvent.press(screen.getByTestId('library-sort'));
+  fireEvent.press(screen.getByLabelText('Reverse order'));
+  await waitFor(() => expect(names()[0]).toBe('Unrated Kids'));
+});
+
+test('before the first snapshot it says so', async () => {
+  draw(await fixture.open());
+  expect(await screen.findByText('Getting your library…', {}, {timeout: 20000})).toBeTruthy();
+});
+
+test('TV lists shows, and For is offered to an adult alone', async () => {
+  const replica = await seeded();
+  const adult = draw(replica, 'tv');
+  expect(await screen.findByText('5 shows', {}, {timeout: 20000})).toBeTruthy();
+  fireEvent.press(screen.getByTestId('library-filter'));
+  expect(screen.getByText('For')).toBeTruthy();
+  adult.unmount();
+  draw(replica, 'tv', 'kid');
+  expect(await screen.findByText('5 shows', {}, {timeout: 20000})).toBeTruthy();
+  fireEvent.press(screen.getByTestId('library-filter'));
+  expect(screen.getByLabelText('In progress')).toBeTruthy();
+  expect(screen.queryByText('For')).toBeNull();
+});
