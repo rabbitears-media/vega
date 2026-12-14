@@ -1,10 +1,10 @@
 // What the account screens share: a settings page laid out as Settings is
 // (the page on the left, its rows on the right), a row, a profile's face.
-import {tint} from '@rabbit-ears/core/uid';
+import {color} from '@rabbit-ears/core/data';
 import React, {useEffect, type ReactNode} from 'react';
 import {BackHandler, Dimensions, ScrollView, Text, View} from 'react-native';
 import {Focusable} from '../../focus';
-import {colors, gutter, profileColors, type, sheet} from '../../theme';
+import {colors, gutter, type, sheet} from '../../theme';
 
 /** Calls back on the remote's Back while this screen shows, ahead of the screen under it. */
 export function useBack(back: (() => void) | undefined) {
@@ -111,7 +111,7 @@ export function Face(p: {id: string; name: string; color?: string; size: number}
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: p.color ?? profileColors[tint(p.id, profileColors.length)],
+          backgroundColor: p.color ?? color(p.id),
         },
       ]}>
       <Text style={[styles.initial, {fontSize: size * 0.48}]}>
