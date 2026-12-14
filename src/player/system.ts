@@ -24,6 +24,20 @@ import type {Schemas} from '@rabbit-ears/core';
 type HdrFormat = Schemas['HdrFormat'];
 type Route = Schemas['AudioRouteCapabilities'];
 
+/**
+ * The display's current output mode, not the app's layout window. A display
+ * that is gone or fails has none.
+ */
+export function displayMode() {
+  try {
+    if (!DisplayController.isPrimaryDisplayConnected()) return undefined;
+    const {widthInPixels: width, heightInPixels: height} = Display.getCurrentConfig();
+    return {width, height, refreshRate: Display.getCurrentRefreshRateInMillihertz() / 1000};
+  } catch {
+    return undefined;
+  }
+}
+
 const HDR: Partial<Record<HdrType, HdrFormat>> = {
   [HdrType.HDR10]: 'hdr10',
   [HdrType.HDR10_PLUS]: 'hdr10plus',

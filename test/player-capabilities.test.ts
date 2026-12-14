@@ -2,7 +2,7 @@ import {decoder, display, network, snapshot, type Env} from '../src/player/capab
 
 const env = (supports: (c: string) => boolean, host = 'media.example.com'): Env => ({
   decodingInfo: async (c) => ({supported: supports(JSON.stringify(c)), smooth: true}),
-  screen: {width: 3840, height: 2160},
+  displayMode: () => ({width: 3840, height: 2160, refreshRate: 29.97}),
   host,
   hdrFormats: () => [],
   audioRoute: async () => ({channels: 2, passthroughCodecs: []}),
@@ -53,7 +53,41 @@ test('a private address counts as home; a picked rung caps the network group', (
     auto: false,
     maxBitrate: 3e6,
   });
-  expect(display(env(() => true))).toMatchObject({width: 3840, height: 2160, hdrFormats: []});
+  expect(display(env(() => true))).toMatchObject({
+    width: 3840,
+    height: 2160,
+    refreshRate: 29.97,
+    hdrFormats: [],
+  });
+});
+
+describe('display size and rate', () => {
+  const shown = (mode: ReturnType<Env['displayMode']>) =>
+    display({...env(() => true), displayMode: () => mode});
+
+  test('a panel reported turned on its side is still wider than tall', () => {
+    expect(shown({width: 1080, height: 1920, refreshRate: 60})).toMatchObject({
+      width: 1920,
+      height: 1080,
+    });
+  });
+
+  test('a display that answers nothing is 1080p at 60 Hz', () => {
+    expect(shown(undefined)).toMatchObject({width: 1920, height: 1080, refreshRate: 60});
+  });
+
+  test('a mode without a size is that same default; one without a rate keeps its size', () => {
+    expect(shown({width: 0, height: 2160, refreshRate: 24})).toMatchObject({
+      width: 1920,
+      height: 1080,
+      refreshRate: 60,
+    });
+    expect(shown({width: 3840, height: 2160, refreshRate: 0})).toMatchObject({
+      width: 3840,
+      height: 2160,
+      refreshRate: 60,
+    });
+  });
 });
 
 test('the display reports the HDR formats the platform says it shows', () => {

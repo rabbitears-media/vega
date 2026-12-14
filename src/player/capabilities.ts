@@ -15,8 +15,8 @@ interface Decodes {
 /** The slice of the platform the snapshot reads, so tests can supply a fake. */
 export interface Env {
   decodingInfo(config: unknown): Promise<Decodes>;
-  /** The panel in physical pixels. */
-  screen: {width: number; height: number};
+  /** The output mode in physical pixels and hertz; undefined without a display. */
+  displayMode(): {width: number; height: number; refreshRate: number} | undefined;
   /** The server's host name, as the person typed or picked it. */
   host: string;
   /** What the display shows; empty for SDR or with HDR turned off. */
@@ -156,11 +156,14 @@ export async function decoder(env: Env): Promise<Schemas['DecoderCapabilities']>
   };
 }
 
+/** Without a usable display the answer is 1080p at 60 Hz, as on Android. */
 export function display(env: Env): Schemas['DisplayCapabilities'] {
+  const m = env.displayMode();
+  const sized = !!m && m.width > 0 && m.height > 0;
   return {
-    width: Math.max(1, Math.round(env.screen.width)),
-    height: Math.max(1, Math.round(env.screen.height)),
-    refreshRate: 60,
+    width: sized ? Math.max(m.width, m.height) : 1920,
+    height: sized ? Math.min(m.width, m.height) : 1080,
+    refreshRate: sized && m.refreshRate > 0 ? m.refreshRate : 60,
     hdrFormats: env.hdrFormats(),
   };
 }

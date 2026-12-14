@@ -12,7 +12,7 @@ import {
 import {HdrMode, HdrType} from '@amazon-devices/kepler-graphics';
 /* eslint-enable @amazon-devices/kepler/sdl-package-version-check-imports */
 /* eslint-enable @amazon-devices/kepler/api-privileges-check */
-import {audioRoute, displayHdr} from '../src/player/system';
+import {audioRoute, displayHdr, displayMode} from '../src/player/system';
 
 // The wrappers read their native module as they load, so the fakes are built
 // in the factory and fetched back from it.
@@ -23,6 +23,7 @@ jest.mock('@amazon-devices/keplerscript-turbomodule-api', () => {
       getHdrMode: jest.fn(),
       getCurrentConfig: jest.fn(),
       getAllSupportedConfigs: jest.fn(),
+      getCurrentRefreshRateInMillihertz: jest.fn(),
     },
     AudioManagerClientTurboModule: {getSupportedPlaybackConfigurationsAsync: jest.fn()},
   };
@@ -103,6 +104,29 @@ describe('display HDR', () => {
       throw new Error('display gone');
     });
     expect(displayHdr()).toEqual([]);
+  });
+});
+
+describe('display mode', () => {
+  test("is the current configuration's pixels and refresh rate in hertz", () => {
+    gfx.isPrimaryDisplayConnected.mockReturnValue(true);
+    gfx.getCurrentConfig.mockReturnValue({widthInPixels: 1920, heightInPixels: 1080});
+    gfx.getCurrentRefreshRateInMillihertz.mockReturnValue(59940);
+    expect(displayMode()).toEqual({width: 1920, height: 1080, refreshRate: 59.94});
+  });
+
+  test('a display that is not connected has no mode, and is asked nothing else', () => {
+    gfx.isPrimaryDisplayConnected.mockReturnValue(false);
+    expect(displayMode()).toBeUndefined();
+    expect(gfx.getCurrentConfig).not.toHaveBeenCalled();
+  });
+
+  test('a display that fails mid-query has no mode', () => {
+    gfx.isPrimaryDisplayConnected.mockReturnValue(true);
+    gfx.getCurrentConfig.mockImplementation(() => {
+      throw new Error('display gone');
+    });
+    expect(displayMode()).toBeUndefined();
   });
 });
 

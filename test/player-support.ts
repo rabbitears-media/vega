@@ -62,7 +62,7 @@ export const fakeEnv: Env = {
   decodingInfo: async (c) => ({
     supported: JSON.stringify(c).includes('avc1') || JSON.stringify(c).includes('mp4a'),
   }),
-  screen: {width: 1920, height: 1080},
+  displayMode: () => ({width: 1920, height: 1080, refreshRate: 60}),
   host: '192.168.1.20',
   hdrFormats: () => [],
   audioRoute: async () => ({channels: 2, passthroughCodecs: []}),
