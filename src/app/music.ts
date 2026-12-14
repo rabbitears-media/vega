@@ -54,11 +54,6 @@ class Sql {
 
 const sortKey = (a: string) => `COALESCE(${a}.sort_title, ${a}.parsed_title) COLLATE NOCASE`;
 
-const letterOf = (a: string) => {
-  const first = `upper(substr(COALESCE(${a}.sort_title, ${a}.parsed_title), 1, 1))`;
-  return `CASE WHEN ${first} BETWEEN 'A' AND 'Z' THEN ${first} ELSE '#' END`;
-};
-
 /** An ORDER BY list run backwards; a term `… IS NULL` keeps its place, so rows lacking the value stay last. */
 export function reversed(order: string): string {
   const terms: string[] = [];
@@ -169,7 +164,10 @@ export class MusicCatalog {
   /** How many the profile hears before any filter, for the count's "of 412". */
   total(tab: 'albums' | 'artists' | 'songs'): Promise<number> {
     return this.read((db, me) =>
-      count(db, (tab === 'albums' ? albumsFrom : tab === 'artists' ? artistsFrom : songsFrom)({}, me)),
+      count(
+        db,
+        (tab === 'albums' ? albumsFrom : tab === 'artists' ? artistsFrom : songsFrom)({}, me),
+      ),
     );
   }
 
@@ -343,7 +341,7 @@ export class Pager<T> {
   }
 }
 
-async function page(
+async function pageOf(
   db: Db,
   q: Sql,
   f: Filter,
@@ -402,7 +400,9 @@ function songsFrom(f: Filter, me: string): Sql {
 
 async function artists(db: Db, me: string, f: Filter) {
   const q = new Sql().add(
-    `SELECT ${uuid('a.id')} AS id, ${uuid('a.library_id')} AS library_id, a.parsed_title, a.sort_title, a.added_at, `,
+    `SELECT ${uuid('a.id')} AS id, ${uuid(
+      'a.library_id',
+    )} AS library_id, a.parsed_title, a.sort_title, a.added_at, `,
   );
   art(q, 'a.id', me).add(
     ' AS poster_url, CASE WHEN k.mode THEN m.clean_album_count ELSE m.album_count END AS album_count, ' +
@@ -411,7 +411,7 @@ async function artists(db: Db, me: string, f: Filter) {
   const from = artistsFrom(f, me);
   q.add(from.text, ...from.args);
   const by = order(f, 'a', `${sortKey('a')}, a.id`);
-  const result = await page(db, q, f, by, (r) => ({
+  const result = await pageOf(db, q, f, by, (r) => ({
     id: String(r.id),
     libraryId: String(r.library_id),
     name: String(r.parsed_title),
@@ -428,8 +428,9 @@ async function artists(db: Db, me: string, f: Filter) {
 
 async function albums(db: Db, me: string, f: Filter) {
   const q = new Sql().add(
-    `SELECT ${uuid('al.id')} AS id, ${uuid('al.library_id')} AS library_id, ${uuid('al.parent_id')} AS parent_id, ` +
-      'al.parsed_title, al.parsed_year, al.added_at, m.artist_name, ',
+    `SELECT ${uuid('al.id')} AS id, ${uuid('al.library_id')} AS library_id, ${uuid(
+      'al.parent_id',
+    )} AS parent_id, ` + 'al.parsed_title, al.parsed_year, al.added_at, m.artist_name, ',
   );
   art(q, 'al.id', me).add(
     ' AS poster_url, CASE WHEN k.mode THEN m.clean_song_count ELSE m.song_count END AS song_count, ' +
@@ -443,12 +444,12 @@ async function albums(db: Db, me: string, f: Filter) {
     f.sort === 'artist'
       ? `${sortKey('ar')}, al.parsed_year, ${sortKey('al')}, al.id`
       : f.sort === 'year'
-        ? `al.parsed_year IS NULL, al.parsed_year DESC, ${sortKey('al')}, al.id`
-        : f.sort === 'added'
-          ? 'al.added_at DESC, al.id DESC'
-          : `${sortKey('al')}, al.id`,
+      ? `al.parsed_year IS NULL, al.parsed_year DESC, ${sortKey('al')}, al.id`
+      : f.sort === 'added'
+      ? 'al.added_at DESC, al.id DESC'
+      : `${sortKey('al')}, al.id`,
   );
-  const result = await page(db, q, f, by, (r) => ({
+  const result = await pageOf(db, q, f, by, (r) => ({
     id: String(r.id),
     libraryId: String(r.library_id),
     artistId: String(r.parent_id),
@@ -468,12 +469,18 @@ async function albums(db: Db, me: string, f: Filter) {
 
 /** With an album and no sort, in disc then track order. "popular" counts the plays of the profiles the replica holds. */
 async function songs(db: Db, me: string, f: Filter) {
-  const track = `COALESCE(s.disc_number, 1), s.track_number IS NULL, s.track_number, ${sortKey('s')}, s.id`;
+  const track = `COALESCE(s.disc_number, 1), s.track_number IS NULL, s.track_number, ${sortKey(
+    's',
+  )}, s.id`;
   const q = new Sql().add('SELECT ');
   art(q, 's.id', me).add(
     ` AS poster_url, ${uuid('s.id')} AS id, ${uuid('s.library_id')} AS library_id, ` +
-      `${uuid('s.parent_id')} AS parent_id, s.parsed_title, s.disc_number, s.track_number, m.album_title, ` +
-      `${uuid('m.album_artist_id')} AS album_artist_id, ${uuid('m.performer_id')} AS performer_id, ` +
+      `${uuid(
+        's.parent_id',
+      )} AS parent_id, s.parsed_title, s.disc_number, s.track_number, m.album_title, ` +
+      `${uuid('m.album_artist_id')} AS album_artist_id, ${uuid(
+        'm.performer_id',
+      )} AS performer_id, ` +
       'm.artist_name, m.duration_ms, m.year, m.codec, m.unavailable ',
   );
   const from = songsFrom(f, me);
@@ -489,9 +496,8 @@ async function songs(db: Db, me: string, f: Filter) {
       '(SELECT COALESCE(SUM(w.play_count), 0) FROM watch_state w WHERE w.item_id = s.id) DESC, ' +
       `${sortKey('s')}, s.id`,
   };
-  const chosen =
-    by[f.sort ?? ''] ?? (f.albumId ? track : `${sortKey('s')}, s.id`);
-  return (await page(db, q, f, order(f, 's', chosen), (r) => {
+  const chosen = by[f.sort ?? ''] ?? (f.albumId ? track : `${sortKey('s')}, s.id`);
+  return (await pageOf(db, q, f, order(f, 's', chosen), (r) => {
     const codec = text(r.codec);
     return {
       id: String(r.id),
@@ -532,7 +538,9 @@ async function extras(db: Db, items: (Artist | Album)[]) {
     if (r.status === 'matched' && mbid) item.musicBrainzId = mbid;
   }
   for (const r of await db.all(
-    `SELECT ${uuid('ig.item_id')} AS item_id, ${uuid('g.id')} AS id, g.name, g.tmdb_id FROM genre g ` +
+    `SELECT ${uuid('ig.item_id')} AS item_id, ${uuid(
+      'g.id',
+    )} AS id, g.name, g.tmdb_id FROM genre g ` +
       'JOIN item_genre_shown ig ON ig.genre_id = g.id ' +
       "WHERE ig.item_id IN (SELECT unhex(value, '-') FROM json_each(?)) ORDER BY g.name",
     [ids],

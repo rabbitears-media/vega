@@ -61,10 +61,21 @@ export async function library(db: Db) {
         'track_number, artist_id, sort_title, added_at, explicit) VALUES ' +
         `(${sqlId(i.n)}, ${sqlId(100)}, ${i.parent ? sqlId(i.parent) : 'NULL'}, ?, ?, ?, ?, ?, ` +
         `${i.artist ? sqlId(i.artist) : 'NULL'}, ?, ?, ?)`,
-      [i.kind, i.title, i.year ?? null, i.disc ?? null, i.track ?? null, i.sort ?? null, i.added ?? 0, i.explicit ?? 0],
+      [
+        i.kind,
+        i.title,
+        i.year ?? null,
+        i.disc ?? null,
+        i.track ?? null,
+        i.sort ?? null,
+        i.added ?? 0,
+        i.explicit ?? 0,
+      ],
     );
     if (i.ms) {
-      await db.run(`INSERT INTO media_file(id, duration_ms) VALUES (${sqlId(200 + i.n)}, ?)`, [i.ms]);
+      await db.run(`INSERT INTO media_file(id, duration_ms) VALUES (${sqlId(200 + i.n)}, ?)`, [
+        i.ms,
+      ]);
       await db.run(`INSERT INTO edition(id, item_id) VALUES (${sqlId(300 + i.n)}, ${sqlId(i.n)})`);
       await db.run(`INSERT INTO edition_file VALUES (${sqlId(300 + i.n)}, ${sqlId(200 + i.n)})`);
     }

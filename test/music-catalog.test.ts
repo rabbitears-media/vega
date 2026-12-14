@@ -80,7 +80,11 @@ test('songs of an album run by disc then track and the album names its discs', a
 test('a song a guest performs shows under both artists, with the guest as its artist', async () => {
   const c = await catalog();
   const solo = (await c.songsByArtist(ids.beta)).find((s) => s.id === ids.solo)!;
-  expect(solo).toMatchObject({artistId: ids.beta, artistName: 'Beta Band', albumArtistId: ids.alpha});
+  expect(solo).toMatchObject({
+    artistId: ids.beta,
+    artistName: 'Beta Band',
+    albumArtistId: ids.alpha,
+  });
   expect((await c.songsByArtist(ids.alpha)).map((s) => s.title)).toEqual(['Solo']);
 });
 
@@ -118,7 +122,10 @@ test('Popular is the server’s when it answers in time', async () => {
 test('Popular ranks by the plays the replica holds when the server fails or is slow', async () => {
   const c = await catalog();
   // Unanswered routes are 404s, so the server has failed.
-  expect((await c.artist(ids.beta)).popular.slice(0, 2).map((s) => s.title)).toEqual(['Two', 'One']);
+  expect((await c.artist(ids.beta)).popular.slice(0, 2).map((s) => s.title)).toEqual([
+    'Two',
+    'One',
+  ]);
   server.on('GET /music/songs', () => new Promise(() => {}));
   expect((await c.artist(ids.beta)).popular[0].title).toBe('Two');
 });
@@ -145,7 +152,10 @@ test('stars show in the replica at once, queue for the server and come off again
   expect((await c.albums({favorites: true})).items.map((a) => a.title)).toEqual(['Zed']);
   server.on('POST /sync/actions', (_, body) => ({
     body: {
-      results: (body as {actions: {seq: number}[]}).actions.map((a) => ({seq: a.seq, status: 'ok'})),
+      results: (body as {actions: {seq: number}[]}).actions.map((a) => ({
+        seq: a.seq,
+        status: 'ok',
+      })),
     },
   }));
   await setFavorite(queue, ids.me, ids.zed, false);
@@ -154,8 +164,16 @@ test('stars show in the replica at once, queue for the server and come off again
   const actions = (server.sent.find((s) => s.path === '/sync/actions')!.body as {actions: any[]})
     .actions;
   expect(actions.map((a) => [a.operationId, a.method, a.path])).toEqual([
-    ['putFavorite', 'PUT', `/profiles/${ids.me}/favorites/${ids.zed}?at=2026-01-02T00%3A00%3A00.000Z`],
-    ['deleteFavorite', 'DELETE', `/profiles/${ids.me}/favorites/${ids.zed}?at=2026-01-02T00%3A00%3A00.000Z`],
+    [
+      'putFavorite',
+      'PUT',
+      `/profiles/${ids.me}/favorites/${ids.zed}?at=2026-01-02T00%3A00%3A00.000Z`,
+    ],
+    [
+      'deleteFavorite',
+      'DELETE',
+      `/profiles/${ids.me}/favorites/${ids.zed}?at=2026-01-02T00%3A00%3A00.000Z`,
+    ],
   ]);
 });
 
@@ -174,7 +192,7 @@ test('a pager reads on and refreshes as far as it had read', async () => {
 });
 
 test('reversing an order flips every term but one on a null, keeping what lacks a value last', () => {
-  expect(reversed("a COLLATE NOCASE, p IS NULL, p DESC, (SELECT x, y) DESC, id")).toBe(
+  expect(reversed('a COLLATE NOCASE, p IS NULL, p DESC, (SELECT x, y) DESC, id')).toBe(
     'a COLLATE NOCASE DESC, p IS NULL, p, (SELECT x, y), id DESC',
   );
 });

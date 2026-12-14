@@ -122,8 +122,8 @@ export class MusicPlayer {
     const start = o.shuffled
       ? Math.floor(this.random() * entries.length)
       : entries[o.start ?? 0]
-        ? (o.start ?? 0)
-        : 0;
+      ? o.start ?? 0
+      : 0;
     queue.load(entries, start, o.from, '', o.playlistId);
     if (o.shuffled) this.deal(queue);
     await this.begin(queue, true, {replacing: true});
@@ -342,7 +342,7 @@ export class MusicPlayer {
         if (this.stream === stream) this.o.output.play();
       })
       .catch((e) => {
-        if (this.stream === stream) void this.failed(String(e?.message ?? e));
+        if (this.stream === stream) this.failed(String(e?.message ?? e)).catch(() => {});
       });
     clearInterval(this.timer);
     this.timer = setInterval(() => this.report().catch(() => {}), this.o.reportEveryMs ?? 10000);
@@ -363,9 +363,11 @@ export class MusicPlayer {
         this.loading = true;
         return this.emit();
       case 'ended':
-        return void this.songEnded();
+        this.songEnded().catch(() => {});
+        return;
       case 'failed':
-        return void this.failed(s.message);
+        this.failed(s.message).catch(() => {});
+        return;
     }
   }
 

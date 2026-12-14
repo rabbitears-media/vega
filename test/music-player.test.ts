@@ -34,17 +34,17 @@ afterEach(async () => {
 });
 
 function player(o: Partial<ConstructorParameters<typeof MusicPlayer>[0]> = {}) {
-  const p = new MusicPlayer({
+  const made1 = new MusicPlayer({
     api: server.api(),
     profileId: ME,
     output: audio,
-    snapshot: async () => ({}) as never,
+    snapshot: async () => ({} as never),
     resolve: (p) => `http://server.test${p}`,
     random: () => 0,
     ...o,
   });
-  made.push(p);
-  return p;
+  made.push(made1);
+  return made1;
 }
 
 beforeEach(() => {
@@ -65,7 +65,10 @@ beforeEach(() => {
     server.on(`DELETE /playback/sessions/${uid(900 + n)}`, () => ({status: 204}));
     server.on(`PUT /playback/sessions/${uid(900 + n)}/position`, () => ({status: 204}));
     server.on(`POST /playback/sessions/${uid(900 + n)}/events`, () => ({
-      body: {action: 'restart', stream: {sessionId: uid(900 + n), streamUrl: '/stream/again', positionMs: 5000}},
+      body: {
+        action: 'restart',
+        stream: {sessionId: uid(900 + n), streamUrl: '/stream/again', positionMs: 5000},
+      },
     }));
   }
 });
@@ -96,7 +99,12 @@ test('the output’s position and length reach the state; a pause there shows as
   const p = player();
   await p.play(SONGS, {from: 'Zed'});
   audio.emit({kind: 'playing', positionMs: 1500, durationMs: 60000});
-  expect(p.state).toMatchObject({positionMs: 1500, durationMs: 60000, playing: true, loading: false});
+  expect(p.state).toMatchObject({
+    positionMs: 1500,
+    durationMs: 60000,
+    playing: true,
+    loading: false,
+  });
   audio.emit({kind: 'paused', positionMs: 2500, durationMs: 60000});
   expect(p.state).toMatchObject({positionMs: 2500, playing: false});
   audio.emit({kind: 'loading'});
@@ -112,10 +120,9 @@ test('a song that ends ends its session at its position and the next song starts
   const end = sent('DELETE', /sessions\//)[0];
   expect(end.path).toBe(`/playback/sessions/${uid(901)}`);
   expect(end.query.get('positionMs')).toBe('59000');
-  expect(sent('POST', '/playback/sessions').map((s) => (s.body as {itemId: string}).itemId)).toEqual([
-    uid(40),
-    uid(41),
-  ]);
+  expect(
+    sent('POST', '/playback/sessions').map((s) => (s.body as {itemId: string}).itemId),
+  ).toEqual([uid(40), uid(41)]);
   expect(p.state.song?.title).toBe('Two');
 });
 
@@ -263,7 +270,11 @@ test('a stream the output refuses is reported and the server’s new stream play
   audio.emit({kind: 'playing', positionMs: 3000, durationMs: 60000});
   audio.emit({kind: 'failed', message: 'codec'});
   await flush();
-  expect(sent('POST', /events$/)[0].body).toEqual({kind: 'client_failure', positionMs: 3000, reason: 'codec'});
+  expect(sent('POST', /events$/)[0].body).toEqual({
+    kind: 'client_failure',
+    positionMs: 3000,
+    reason: 'codec',
+  });
   expect(audio.loaded.at(-1)).toEqual({url: 'http://server.test/stream/again', startMs: 5000});
 });
 
@@ -328,8 +339,14 @@ test('stop ends the session and empties the queue; a start that finishes after i
   expect(p.state).toMatchObject({song: undefined, active: false, upNext: []});
   expect(sent('DELETE', /sessions\//)).toHaveLength(1);
   let release!: () => void;
-  server.on('POST /playback/sessions', () =>
-    new Promise((r) => (release = () => r({status: 201, body: {sessionId: uid(950), streamUrl: '/x', positionMs: 0}}))),
+  server.on(
+    'POST /playback/sessions',
+    () =>
+      new Promise(
+        (r) =>
+          (release = () =>
+            r({status: 201, body: {sessionId: uid(950), streamUrl: '/x', positionMs: 0}})),
+      ),
   );
   server.on(`DELETE /playback/sessions/${uid(950)}`, () => ({status: 204}));
   const starting = p.play(SONGS, {from: 'Zed'});
