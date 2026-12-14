@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-14",
-    "changes": ["Rabbit Ears comes to Fire TV."]
+    "changes": [
+      "Rabbit Ears comes to Fire TV.",
+      "Works with Rabbit Ears server 0.53.",
+      "An audio track with no language shows only its sound, like Stereo or 5.1.",
+      "The Watch together lobby names your device This device.",
+      "The progress bar sits on the poster, not below it."
+    ]
   }
 ]
