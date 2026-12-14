@@ -1,27 +1,52 @@
-// The seam playback lands in. What plays, and how, is decided elsewhere; a
-// screen drives a Player and draws its state.
-export interface PlayerSource {
-  /** Absolute. */
+// The seam playback lands in: a platform Output plays one stream at a time;
+// the session and controller decide what it plays and tell the server.
+export interface Source {
+  /** Absolute; the server's stream URLs carry their own authorization. */
   url: string;
-  headers: Record<string, string>;
+  kind: 'file' | 'hls';
+  /** Where to start; ignored for live, which starts at its edge. */
   startMs: number;
-  /** Text tracks the server offers, absolute. */
-  subtitles: {url: string; language?: string; label: string}[];
+  live?: boolean;
+  /** Seconds of stream past the playhead an HLS player aims to hold. */
+  bufferGoalSeconds?: number;
 }
 
-export type PlayerState =
-  | {kind: 'idle'}
-  | {kind: 'loading'}
-  | {kind: 'playing' | 'paused'; positionMs: number; durationMs?: number}
-  | {kind: 'ended'}
-  | {kind: 'failed'; message: string};
+export type OutputState =
+  | 'idle'
+  | 'loading'
+  | 'buffering'
+  | 'playing'
+  | 'paused'
+  | 'ended'
+  | 'failed';
 
-export interface Player {
-  load(source: PlayerSource): Promise<void>;
+export interface OutputEvent {
+  state: OutputState;
+  /** The platform's own words when state is failed. */
+  reason?: string;
+}
+
+/** What the player reports every ten seconds as throughput telemetry. */
+export interface Telemetry {
+  measuredBitrate: number;
+  bufferMs: number;
+  /** The variant playing, when an HLS player knows it. */
+  rungHeight?: number;
+  rungBitrate?: number;
+}
+
+export interface Output {
+  /** Replaces whatever played with source and plays it, unless paused is set. */
+  load(source: Source, paused?: boolean): Promise<void>;
   play(): void;
   pause(): void;
   seek(ms: number): void;
-  /** Releases the platform's player. */
+  positionMs(): number;
+  /** Undefined until known, and for live. */
+  durationMs(): number | undefined;
+  paused(): boolean;
+  telemetry(): Telemetry;
+  /** Releases the platform's player; nothing plays after. */
   stop(): Promise<void>;
-  subscribe(listener: (state: PlayerState) => void): () => void;
+  subscribe(listener: (e: OutputEvent) => void): () => void;
 }

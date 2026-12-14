@@ -1,5 +1,285 @@
-// Where playback lands: a Player from src/player/ fills this screen once the
-// playback spike settles how Vega plays the server's streams.
-import {NotPorted} from './NotPorted';
+// The video player: the picture with its subtitles, and over it, while the
+// remote is in use, the title, seek bar and buttons. Left and right skip by
+// the profile's amounts, pausing on a pending position Select plays from;
+// Back closes what is open, then the player.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
+import React, {useCallback, useEffect, useReducer, useRef, useState} from 'react';
+import {BackHandler, Text, View} from 'react-native';
+import {PlayerController, type Params} from '../../player/controller';
+import {W3cOutput, vegaEnv} from '../../player/w3c';
+import {useModel} from '../model-context';
+import {useNav} from '../nav';
+import {
+  Card,
+  ControlButton,
+  Menu,
+  SeekBar,
+  pillLabel,
+  qualityHeading,
+  qualityRows,
+  styles,
+  subtitleRows,
+} from './player/parts';
+import {VideoSurface} from './player/surface';
 
-export const PlayerScreen = NotPorted('Playback');
+/** Controls fade this long after the last press while playing. */
+const IDLE_MS = 5000;
+
+type Popup = 'quality' | 'subtitles' | undefined;
+
+export function PlayerScreen({params}: {params: Params}) {
+  const model = useModel();
+  const nav = useNav();
+  const [{c, output}] = useState(() => {
+    const out = new W3cOutput('video');
+    return {
+      output: out,
+      c: new PlayerController({
+        api: model.api,
+        base: model.base!,
+        profile: model.profile!,
+        output: out,
+        env: vegaEnv(model.base!),
+        params,
+        report: (context, e) => model.fail(context, e),
+      }),
+    };
+  });
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const [shown, setShown] = useState(true);
+  const [popup, setPopup] = useState<Popup>();
+  const [target, setTarget] = useState<number>();
+  const [leaving, setLeaving] = useState<string>();
+  const onBar = useRef(true);
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    const off = c.subscribe(redraw);
+    c.open();
+    // The picture's clock: position and cues move between the controller's changes.
+    const tick = setInterval(redraw, 250);
+    return () => {
+      off();
+      clearInterval(tick);
+      c.close();
+    };
+  }, [c]);
+
+  useEffect(() => {
+    if (!c.done) return;
+    if (c.notice) model.tell(c.notice);
+    nav.pop();
+  }, [c.done, c.notice, model, nav]);
+
+  const poke = useCallback(() => {
+    setShown(true);
+    clearTimeout(idle.current);
+    idle.current = setTimeout(() => setShown(false), IDLE_MS);
+  }, []);
+  useEffect(() => {
+    poke();
+    return () => clearTimeout(idle.current);
+  }, [poke]);
+
+  const close = useCallback(
+    (scope: 'self' | 'everyone' = 'self') => {
+      c.close(scope);
+      nav.pop();
+    },
+    [c, nav],
+  );
+
+  const scrub = (by: number) => {
+    if (c.live || c.phase !== 'playing') return;
+    if (target === undefined && !output.paused()) c.togglePlay();
+    const from = target ?? output.positionMs();
+    const end = output.durationMs() ?? from;
+    setTarget(Math.max(0, Math.min(end, from + by)));
+  };
+
+  const commit = () => {
+    if (target === undefined) c.togglePlay();
+    else c.seek(target);
+    setTarget(undefined);
+  };
+
+  const back = () => {
+    poke();
+    if (leaving) setLeaving(undefined);
+    else if (c.upNext) {
+      c.cancelUpNext();
+    } else if (popup) setPopup(undefined);
+    else if (target !== undefined) {
+      setTarget(undefined);
+      c.togglePlay();
+    } else if (c.stillWatching) setLeaving(c.stillWatching);
+    else close();
+    return true;
+  };
+  const backRef = useRef(back);
+  backRef.current = back;
+
+  // Registered after the navigator's own, so Back reaches the player first.
+  useEffect(() => {
+    let sub: {remove(): void} | undefined;
+    const t = setTimeout(() => {
+      sub = BackHandler.addEventListener('hardwareBackPress', () => backRef.current());
+    });
+    return () => {
+      clearTimeout(t);
+      sub?.remove();
+    };
+  }, []);
+
+  const profile = model.profile;
+  useTVEventHandler((e: HWEvent) => {
+    if (e.eventKeyAction === 1) return;
+    poke();
+    if (popup || leaving || c.upNext || c.error) return;
+    const behind = (profile?.skipBackSeconds ?? 10) * 1000;
+    const ahead = (profile?.skipForwardSeconds ?? 10) * 1000;
+    switch (e.eventType) {
+      case 'playpause':
+      case 'pause':
+        return commit();
+      case 'rewind':
+      case 'skip_backward':
+        return scrub(-behind);
+      case 'forward':
+      case 'skip_forward':
+        return scrub(ahead);
+      case 'left':
+        return onBar.current ? scrub(-behind) : undefined;
+      case 'right':
+        return onBar.current ? scrub(ahead) : undefined;
+    }
+  });
+
+  const position = output.positionMs();
+  const cue = c.cue(position);
+  const stream = c.stream;
+  const controls = shown || popup || target !== undefined || output.paused();
+
+  return (
+    <View style={styles.screen}>
+      <VideoSurface output={output} />
+      {cue ? (
+        <Text style={[styles.cue, controls ? styles.cueHigh : styles.cueLow]} testID="cue">
+          {cue}
+        </Text>
+      ) : null}
+      {c.phase === 'starting' ? (
+        <View style={styles.center}>
+          <Text style={styles.sub}>Loading…</Text>
+        </View>
+      ) : null}
+      {c.phase === 'off-air' ? (
+        <View style={styles.center}>
+          <Text style={styles.big}>{c.title}</Text>
+          {c.offAir.map((l) => (
+            <Text key={l} style={styles.sub}>
+              {l}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {c.phase === 'playing' && stream ? (
+        <View style={[styles.overlay, !controls && styles.hidden]}>
+          <View style={styles.head}>
+            <View style={styles.titleBox}>
+              <View style={styles.titleRow}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {c.title}
+                </Text>
+                {output.paused() || target !== undefined ? (
+                  <Text style={styles.tag}>Paused</Text>
+                ) : null}
+              </View>
+              {c.line ? (
+                <Text style={styles.line} numberOfLines={1}>
+                  {c.line}
+                </Text>
+              ) : null}
+            </View>
+            {target === undefined ? (
+              <View style={styles.buttons}>
+                {c.live ? null : (
+                  <ControlButton
+                    title={pillLabel(stream, c.adjusting)}
+                    onPress={() => setPopup('quality')}
+                    onFocus={() => (onBar.current = false)}
+                  />
+                )}
+                <ControlButton
+                  title="Subtitles"
+                  onPress={() => setPopup('subtitles')}
+                  onFocus={() => (onBar.current = false)}
+                />
+                {c.next && !c.together ? (
+                  <ControlButton
+                    title="Next"
+                    onPress={() => c.playNext()}
+                    onFocus={() => (onBar.current = false)}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+          <SeekBar
+            positionMs={position}
+            durationMs={output.durationMs()}
+            targetMs={target}
+            live={c.live}
+            onFocus={() => (onBar.current = true)}
+            onPress={commit}
+          />
+        </View>
+      ) : null}
+      {popup === 'quality' && stream ? (
+        <Menu
+          heading={qualityHeading(stream)}
+          rows={qualityRows(stream, c.pick, (p) => {
+            setPopup(undefined);
+            c.selectQuality(p);
+          })}
+        />
+      ) : null}
+      {popup === 'subtitles' ? (
+        <Menu
+          heading="Subtitles"
+          rows={subtitleRows(c.subtitleTracks, c.subtitle, (s) => {
+            setPopup(undefined);
+            c.selectSubtitles(s);
+          })}
+        />
+      ) : null}
+      {c.upNext ? (
+        <Card
+          title={`Up next: ${c.upNext.title}`}
+          lines={c.upNext.secondsLeft ? [`Playing in ${c.upNext.secondsLeft}`] : []}
+          buttons={[
+            {title: 'Play now', onPress: () => c.playNext()},
+            {title: 'Cancel', onPress: () => c.cancelUpNext()},
+          ]}
+        />
+      ) : null}
+      {c.phase === 'failed' ? (
+        <Card
+          title={c.error ?? 'Playback failed.'}
+          buttons={[{title: 'Back', onPress: () => close()}]}
+        />
+      ) : null}
+      {leaving ? (
+        <Card
+          title={leaving}
+          buttons={[
+            {title: 'Keep watching', onPress: () => setLeaving(undefined)},
+            {title: 'Leave', onPress: () => close('self')},
+            {title: 'End for everyone', onPress: () => close('everyone')},
+          ]}
+        />
+      ) : null}
+    </View>
+  );
+}
