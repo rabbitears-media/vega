@@ -4,6 +4,7 @@ const env = (supports: (c: string) => boolean, host = 'media.example.com'): Env 
   decodingInfo: async (c) => ({supported: supports(JSON.stringify(c)), smooth: true}),
   screen: {width: 3840, height: 2160},
   host,
+  hdrFormats: () => [],
 });
 
 test('each codec reports the profiles it decodes and the largest size that decodes', async () => {
@@ -52,4 +53,75 @@ test('a private address counts as home; a picked rung caps the network group', (
     maxBitrate: 3e6,
   });
   expect(display(env(() => true))).toMatchObject({width: 3840, height: 2160, hdrFormats: []});
+});
+
+test('the display reports the HDR formats the platform says it shows', () => {
+  expect(display({...env(() => true), hdrFormats: () => ['hdr10', 'dolby_vision']})).toMatchObject({
+    hdrFormats: ['hdr10', 'dolby_vision'],
+  });
+});
+
+describe('decoder HDR', () => {
+  // The 10-bit HEVC and AV1 decoders; each HDR probe names its transfer function.
+  const ten = (c: string) => c.includes('hvc1.2.4') || c.includes('av01.0.13M.10');
+  const decodes = (extra: (c: string) => boolean) =>
+    env(
+      (c) =>
+        c.includes('mp4a') ||
+        (ten(c) && (!c.includes('transferFunction') || extra(c))) ||
+        (c.includes('dvh1') && extra(c)),
+    );
+
+  test('HDR10 and HLG are what a 10-bit decoder takes when asked for them by transfer function', async () => {
+    const d = await decoder(decodes((c) => c.includes('"pq"') || c.includes('"hlg"')));
+    expect(d.videoCodecs.find((v) => v.codec === 'hevc')?.hdrFormats).toEqual(['hdr10', 'hlg']);
+    expect(d.videoCodecs.find((v) => v.codec === 'av1')?.hdrFormats).toEqual(['hdr10', 'hlg']);
+  });
+
+  test('a decoder that takes PQ but not HLG reports HDR10 alone, and one that takes neither none', async () => {
+    const pq = await decoder(decodes((c) => c.includes('"pq"')));
+    expect(pq.videoCodecs.find((v) => v.codec === 'hevc')?.hdrFormats).toEqual(['hdr10']);
+    const sdr = await decoder(decodes(() => false));
+    expect(sdr.videoCodecs.find((v) => v.codec === 'hevc')?.hdrFormats).toEqual([]);
+  });
+
+  test('the HDR10 probe asks in the wide gamut at the size the decoder reached', async () => {
+    const asked: any[] = [];
+    await decoder({
+      ...decodes(() => true),
+      decodingInfo: async (c) => {
+        if (JSON.stringify(c).includes('"pq"')) asked.push(c);
+        return {
+          supported: JSON.stringify(c).includes('hvc1.2.4') || JSON.stringify(c).includes('mp4a'),
+        };
+      },
+    });
+    expect(asked[0].video).toMatchObject({
+      contentType: 'video/mp4; codecs="hvc1.2.4.L153.B0"',
+      colorGamut: 'rec2020',
+      transferFunction: 'pq',
+      hdrMetadataType: 'smpteSt2086',
+      width: 3840,
+      height: 2160,
+    });
+  });
+
+  test('Dolby Vision is HEVC taking a profile 5 stream', async () => {
+    const d = await decoder(decodes((c) => c.includes('dvh1.05')));
+    expect(d.videoCodecs.find((v) => v.codec === 'hevc')?.hdrFormats).toEqual(['dolby_vision']);
+    expect(d.videoCodecs.find((v) => v.codec === 'av1')?.hdrFormats).toEqual([]);
+  });
+
+  test('an 8-bit decoder is asked nothing about HDR', async () => {
+    const asked: string[] = [];
+    const d = await decoder({
+      ...env(() => false),
+      decodingInfo: async (c) => {
+        asked.push(JSON.stringify(c));
+        return {supported: JSON.stringify(c).includes('avc1.640033')};
+      },
+    });
+    expect(d.videoCodecs[0].hdrFormats).toEqual([]);
+    expect(asked.some((c) => c.includes('transferFunction'))).toBe(false);
+  });
 });

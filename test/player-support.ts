@@ -64,6 +64,7 @@ export const fakeEnv: Env = {
   }),
   screen: {width: 1920, height: 1080},
   host: '192.168.1.20',
+  hdrFormats: () => [],
 };
 
 export const stream = (n: number, over: Record<string, unknown> = {}) => ({

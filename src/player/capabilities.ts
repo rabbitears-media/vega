@@ -19,6 +19,8 @@ export interface Env {
   screen: {width: number; height: number};
   /** The server's host name, as the person typed or picked it. */
   host: string;
+  /** What the display shows; empty for SDR or with HDR turned off. */
+  hdrFormats(): Schemas['HdrFormat'][];
 }
 
 // One probe per codec profile; profile is ffprobe's name, cs the RFC 6381 string.
@@ -45,6 +47,42 @@ const AUDIO: Record<string, string> = {
   flac: 'audio/mp4; codecs="flac"',
   opus: 'audio/mp4; codecs="opus"',
 };
+
+/**
+ * The HDR a decoder takes at its own ceiling: HDR10 and HLG asked by transfer
+ * function in the wide gamut, Dolby Vision as a profile 5 stream, whose base
+ * layer an HDR10 decoder cannot show. HDR10+ rides on HDR10, which the server
+ * already accepts for it.
+ */
+async function hdrFormats(env: Env, d: Schemas['VideoDecoder']): Promise<Schemas['HdrFormat'][]> {
+  const ten = PROBES.find((p) => p.codec === d.codec && p.depth === 10);
+  if (!ten || d.maxBitDepth < 10) return [];
+  const takes = (cs: string, over: object = {}) =>
+    env
+      .decodingInfo({
+        type: 'media-source',
+        video: {
+          contentType: `video/mp4; codecs="${cs}"`,
+          width: d.maxWidth,
+          height: d.maxHeight,
+          bitrate: 20_000_000,
+          framerate: d.maxFrameRate,
+          ...over,
+        },
+      })
+      .then((i) => i.supported)
+      .catch(() => false);
+  const [hdr10, hlg, dolbyVision] = await Promise.all([
+    takes(ten.cs, {colorGamut: 'rec2020', transferFunction: 'pq', hdrMetadataType: 'smpteSt2086'}),
+    takes(ten.cs, {colorGamut: 'rec2020', transferFunction: 'hlg'}),
+    d.codec === 'hevc' ? takes('dvh1.05.06') : false,
+  ]);
+  const found: Schemas['HdrFormat'][] = [];
+  if (hdr10) found.push('hdr10');
+  if (hlg) found.push('hlg');
+  if (dolbyVision) found.push('dolby_vision');
+  return found;
+}
 
 export async function decoder(env: Env): Promise<Schemas['DecoderCapabilities']> {
   const found = new Map<string, Schemas['VideoDecoder']>();
@@ -95,6 +133,7 @@ export async function decoder(env: Env): Promise<Schemas['DecoderCapabilities']>
       maxFrameRate: 30,
       maxBitDepth: 8,
     });
+  for (const d of found.values()) d.hdrFormats = await hdrFormats(env, d);
   const audioCodecs: string[] = [];
   for (const [codec, contentType] of Object.entries(AUDIO)) {
     const info = await env
@@ -120,8 +159,7 @@ export function display(env: Env): Schemas['DisplayCapabilities'] {
     width: Math.max(1, Math.round(env.screen.width)),
     height: Math.max(1, Math.round(env.screen.height)),
     refreshRate: 60,
-    // shortcut: Vega's React Native exposes no HDR query; report SDR until one is found.
-    hdrFormats: [],
+    hdrFormats: env.hdrFormats(),
   };
 }
 
