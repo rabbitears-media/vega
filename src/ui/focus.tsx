@@ -1,6 +1,6 @@
 // What the D-pad lands on. Focus is the platform's: each of these is a
 // Pressable the remote moves between, drawn lifted while it holds focus.
-import React, {useEffect, useRef, useState, type ReactNode} from 'react';
+import React, {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {
   Pressable,
   Text,
@@ -12,9 +12,16 @@ import {
 } from 'react-native';
 import {colors, type, sheet} from './theme';
 
+/**
+ * True while the tab bar holds focus: a tab's screen shown then leaves focus
+ * on the bar, its preferred controls asking only when preferred again.
+ */
+export const BarFocus = createContext(false);
+
 export interface FocusableProps {
   onPress?: () => void;
   onFocus?: () => void;
+  onBlur?: () => void;
   /** Takes focus when its screen shows. */
   preferred?: boolean;
   disabled?: boolean;
@@ -33,10 +40,12 @@ export function Focusable(p: FocusableProps) {
   // (its focused style among them), pulling focus back as the remote moves on,
   // so the prop holds only until first focus; turning preferred later asks
   // for focus outright.
-  const [held, setHeld] = useState(false);
+  const quiet = useRef(useContext(BarFocus));
+  const [held, setHeld] = useState(quiet.current);
   const ref = useRef<View & {requestTVFocus?: () => void}>(null);
   useEffect(() => {
-    if (p.preferred) ref.current?.requestTVFocus?.();
+    if (quiet.current) quiet.current = false;
+    else if (p.preferred) ref.current?.requestTVFocus?.();
   }, [p.preferred]);
   return (
     <Pressable
@@ -53,7 +62,10 @@ export function Focusable(p: FocusableProps) {
         setHeld(true);
         p.onFocus?.();
       }}
-      onBlur={() => setFocused(false)}
+      onBlur={() => {
+        setFocused(false);
+        p.onBlur?.();
+      }}
       style={[p.style, focused && (p.focusedStyle ?? styles.lift)]}>
       {p.children(focused)}
     </Pressable>

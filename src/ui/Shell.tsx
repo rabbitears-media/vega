@@ -8,7 +8,7 @@ import {audioOutput} from '../player/audio';
 import {snapshot} from '../player/capabilities';
 import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
-import {Focusable} from './focus';
+import {BarFocus, Focusable} from './focus';
 import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
@@ -83,9 +83,14 @@ function Playback({children}: {children: ReactNode}) {
 function Stack() {
   const nav = useNav();
   const [tab, setTab] = useState('home');
+  const [onBar, setOnBar] = useState(false);
   const kinds = useLibraryKinds();
   const tabs = TABS.filter((t) => !t.library || kinds?.has(t.library));
   const top = nav.stack[nav.stack.length - 1];
+  // A screen pushed from the bar leaves it; Back shows the tab with focus restored.
+  useEffect(() => {
+    if (top) setOnBar(false);
+  }, [top]);
   if (top) {
     const Screen = ROUTES[top.name];
     return (
@@ -98,14 +103,21 @@ function Stack() {
   const Current = (tabs.find((t) => t.key === tab) ?? tabs[0]).screen;
   return (
     <View style={styles.page}>
-      <Bar tabs={tabs} tab={tab} onTab={setTab} />
-      <Current params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}} />
+      <Bar tabs={tabs} tab={tab} onTab={setTab} onBar={setOnBar} />
+      <BarFocus.Provider value={onBar}>
+        <Current params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}} />
+      </BarFocus.Provider>
       <TogetherBanner />
     </View>
   );
 }
 
-function Bar(p: {tabs: typeof TABS; tab: string; onTab: (key: string) => void}) {
+function Bar(p: {
+  tabs: typeof TABS;
+  tab: string;
+  onTab: (key: string) => void;
+  onBar: (on: boolean) => void;
+}) {
   const model = useModel();
   const nav = useNav();
   return (
@@ -116,7 +128,11 @@ function Bar(p: {tabs: typeof TABS; tab: string; onTab: (key: string) => void}) 
           testID={`tab-${t.key}`}
           label={t.title}
           hint={`Shows ${t.title}`}
-          onFocus={() => p.onTab(t.key)}
+          onFocus={() => {
+            p.onBar(true);
+            p.onTab(t.key);
+          }}
+          onBlur={() => p.onBar(false)}
           style={styles.tab}
           focusedStyle={styles.tabFocused}>
           {(focused) => (
