@@ -1,0 +1,191 @@
+// Marks written to Avery's replica at once and queued as the calls the server replays.
+import {ActionQueue} from '../src/sync/queue';
+import {
+  countdown,
+  dismiss,
+  playRoute,
+  readFavorites,
+  readWatchStates,
+  setFavorite,
+  setWatched,
+  toggled,
+} from '../src/app/watch';
+import {FakeServer} from './support/fake-server';
+import {Fixture, uid} from './support/fixture';
+import {world} from './detail-world';
+
+let fixture: Fixture;
+beforeEach(() => (fixture = new Fixture()));
+afterEach(() => fixture.remove());
+
+async function setup() {
+  const replica = await fixture.v1(world);
+  replica.profile = uid(1);
+  const queue = new ActionQueue({
+    replica,
+    api: new FakeServer().api(),
+    debounce: () => new Promise(() => {}),
+  });
+  return {replica, queue};
+}
+
+const queued = (replica: Awaited<ReturnType<typeof setup>>['replica']) =>
+  replica.read((db) =>
+    db.all('SELECT operation_id, method, path, body FROM queue.action ORDER BY seq'),
+  );
+
+test('marking a movie watched counts a play, names its default edition and queues putWatchState', async () => {
+  const {replica, queue} = await setup();
+  await setWatched(queue, replica, uid(1), [uid(11)], true);
+  const state = (await readWatchStates(replica, uid(1), [uid(11)])).get(uid(11))!;
+  expect(state).toMatchObject({watched: true, playCount: 1, positionMs: 0, editionId: uid(111)});
+  const [action] = await queued(replica);
+  expect(action).toMatchObject({operation_id: 'putWatchState', method: 'PUT'});
+  expect(action.path).toBe(`/profiles/${uid(1)}/watch-state/${uid(11)}`);
+  expect(JSON.parse(String(action.body))).toMatchObject({watched: true});
+});
+
+test('marking half-watched Burn unwatched clears its position and leaves its play count', async () => {
+  const {replica, queue} = await setup();
+  await setWatched(queue, replica, uid(1), [uid(22)], false);
+  const state = (await readWatchStates(replica, uid(1), [uid(22)])).get(uid(22))!;
+  expect(state).toMatchObject({watched: false, positionMs: 0, playCount: 1});
+});
+
+test('a show is marked as each of its episodes, specials included, in one batch', async () => {
+  const {replica, queue} = await setup();
+  await setWatched(queue, replica, uid(1), [uid(20)], true);
+  const states = await readWatchStates(replica, uid(1));
+  expect([uid(22), uid(23), uid(25), uid(27)].map((i) => states.get(i)?.watched)).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+  // Launch was already watched: its play is not counted twice.
+  expect(states.get(uid(22))?.playCount).toBe(1);
+  expect(states.get(uid(23))?.playCount).toBe(1);
+  const actions = await queued(replica);
+  expect(actions.map((a) => a.operation_id)).toEqual(['putWatchStates']);
+  expect(JSON.parse(String(actions[0].body)).itemIds.sort()).toEqual([
+    uid(22),
+    uid(23),
+    uid(25),
+    uid(27),
+  ]);
+});
+
+test('a season marks only its own episodes', async () => {
+  const {replica, queue} = await setup();
+  await setWatched(queue, replica, uid(1), [uid(24)], true);
+  const states = await readWatchStates(replica, uid(1));
+  expect(states.get(uid(25))?.watched).toBe(true);
+  expect(states.get(uid(23))?.watched).toBe(false);
+});
+
+test('a title the profile may not see is refused and nothing is queued', async () => {
+  const {replica, queue} = await setup();
+  await expect(setWatched(queue, replica, uid(1), [uid(999)], true)).rejects.toThrow(
+    'no longer available',
+  );
+  expect(await queued(replica)).toEqual([]);
+});
+
+test('dismissing a title in progress keeps whether it was watched', async () => {
+  const {replica, queue} = await setup();
+  await dismiss(queue, uid(1), uid(23));
+  expect((await readWatchStates(replica, uid(1), [uid(23)])).get(uid(23))).toMatchObject({
+    positionMs: 0,
+    watched: false,
+  });
+  const [action] = await queued(replica);
+  expect(action.operation_id).toBe('dismissWatchState');
+  expect(action.method).toBe('DELETE');
+  expect(String(action.path)).toContain(`/watch-state/${uid(23)}/position?at=`);
+});
+
+test('a star lands in the table of its kind and an unstar takes it away', async () => {
+  const {replica, queue} = await setup();
+  await setFavorite(queue, replica, uid(1), uid(11), true);
+  await setFavorite(queue, replica, uid(1), uid(60), true);
+  expect([...(await readFavorites(replica, uid(1)))].sort()).toEqual([uid(11), uid(60)]);
+  expect(
+    await replica.read((db) => db.all('SELECT count(*) AS n FROM favorite_collection')),
+  ).toEqual([{n: 1}]);
+  await setFavorite(queue, replica, uid(1), uid(11), false);
+  expect([...(await readFavorites(replica, uid(1)))]).toEqual([uid(60)]);
+  expect((await queued(replica)).map((a) => a.operation_id)).toEqual([
+    'putFavorite',
+    'putFavorite',
+    'deleteFavorite',
+  ]);
+});
+
+test('a watched mark is not undone by an older write', async () => {
+  const {replica} = await setup();
+  // Burn changed on 2026-01-02; a write at an earlier instant leaves it.
+  const queueEarly = new ActionQueue({
+    replica,
+    api: new FakeServer().api(),
+    debounce: () => new Promise(() => {}),
+    now: () => Date.parse('2025-01-01T00:00:00Z'),
+  });
+  await setWatched(queueEarly, replica, uid(1), [uid(23)], true);
+  expect((await readWatchStates(replica, uid(1), [uid(23)])).get(uid(23))).toMatchObject({
+    watched: false,
+    positionMs: 600000,
+  });
+});
+
+test('the toggle marks watched from either unfinished state and unwatched from watched', () => {
+  expect([toggled('unwatched'), toggled('partial'), toggled('watched')]).toEqual([
+    true,
+    true,
+    false,
+  ]);
+});
+
+test('play names the item, its resume position and its edition as strings', () => {
+  expect(
+    playRoute({id: uid(11), positionMs: 600000, editionId: uid(112), audioTrackId: uid(301)}),
+  ).toEqual({
+    name: 'player',
+    params: {id: uid(11), startMs: '600000', edition: uid(112), audio: uid(301)},
+  });
+  expect(playRoute({id: uid(12), run: [uid(12), uid(13)], positionMs: 0}).params).toEqual({
+    id: uid(12),
+    startMs: '0',
+    run: `${uid(12)},${uid(13)}`,
+  });
+});
+
+test('the countdown runs ten seconds and plays, stops when autoplay turns off', async () => {
+  const ticks: (number | undefined)[] = [];
+  expect(
+    await countdown(
+      () => true,
+      (n) => ticks.push(n),
+      async () => {},
+    ),
+  ).toBe(true);
+  expect(ticks).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+  let on = true;
+  const seen: (number | undefined)[] = [];
+  const played = await countdown(
+    () => on,
+    (n) => {
+      seen.push(n);
+      if (n === 8) on = false;
+    },
+    async () => {},
+  );
+  expect(played).toBe(false);
+  expect(seen).toEqual([10, 9, 8]);
+  expect(
+    await countdown(
+      () => false,
+      (n) => ticks.push(n),
+      async () => {},
+    ),
+  ).toBe(false);
+});

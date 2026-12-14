@@ -1,0 +1,78 @@
+import {useEffect, useMemo, useReducer} from 'react';
+import {DetailModel} from '../../../app/detail';
+import type {AppModel} from '../../../app/model';
+import {
+  WatchRefusal,
+  dismiss,
+  setAudience,
+  setFavorite,
+  setWatched,
+  type Audience,
+} from '../../../app/watch';
+import {useModel} from '../../model-context';
+
+/** The page of one title for the active profile, read again as the replica's watch states, stars and library change. */
+export function useDetail(model: AppModel, itemId: string): DetailModel | undefined {
+  const replica = model.session?.replica;
+  const profileId = model.profile?.id;
+  const detail = useMemo(
+    () =>
+      replica && profileId
+        ? new DetailModel({api: model.api, replica, profileId, itemId})
+        : undefined,
+    [model, replica, profileId, itemId],
+  );
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!detail || !replica) return;
+    const off = detail.subscribe(redraw);
+    detail.load().catch((e) => model.fail('detail.load', e));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = replica.subscribe((group) => {
+      if (group !== 'watched' && group !== 'favorites' && group !== 'library') return;
+      clearTimeout(timer);
+      timer = setTimeout(() => detail.reload().catch((e) => model.fail('detail.load', e)), 300);
+    });
+    return () => {
+      off();
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [detail, replica, model]);
+  return detail;
+}
+
+/** The writes a page makes for the active profile; each shows at once and is queued for the server. */
+export function useMarks() {
+  const model = useModel();
+  const session = model.session;
+  const profileId = model.profile?.id;
+  const run = (context: string, write: () => Promise<void>) =>
+    write().catch((e) =>
+      e instanceof WatchRefusal
+        ? model.tell(e.message)
+        : model.fail(context, e, 'Couldn’t save that.'),
+    );
+  return {
+    watched: (ids: string[], watched: boolean) =>
+      session && profileId
+        ? run('detail.watched', () =>
+            setWatched(session.queue, session.replica, profileId, ids, watched),
+          )
+        : Promise.resolve(),
+    dismiss: (id: string) =>
+      session && profileId
+        ? run('detail.dismiss', () => dismiss(session.queue, profileId, id))
+        : Promise.resolve(),
+    favorite: (id: string, on: boolean) =>
+      session && profileId
+        ? run('detail.favorite', () =>
+            setFavorite(session.queue, session.replica, profileId, id, on),
+          )
+        : Promise.resolve(),
+    audience: (id: string, audience?: Audience) =>
+      session && profileId
+        ? run('detail.audience', () => setAudience(session.queue, profileId, id, audience))
+        : Promise.resolve(),
+  };
+}

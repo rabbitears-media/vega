@@ -1,0 +1,129 @@
+// Pages read from Avery's replica, with editions and related titles from the server.
+import {DetailModel, collectionPlace, readCollection, readPerson} from '../src/app/detail';
+import {BASE, FakeServer} from './support/fake-server';
+import {Fixture, uid} from './support/fixture';
+import {world} from './detail-world';
+
+let fixture: Fixture;
+let server: FakeServer;
+beforeEach(() => {
+  fixture = new Fixture();
+  server = new FakeServer();
+});
+afterEach(() => fixture.remove());
+
+async function model(id: number) {
+  const replica = await fixture.v1(world);
+  replica.profile = uid(1);
+  const m = new DetailModel({api: server.api(), replica, profileId: uid(1), itemId: uid(id)});
+  return {replica, m};
+}
+
+const edition = (n: number, name: string, isDefault: boolean, file: number) => ({
+  id: uid(n),
+  name,
+  isDefault,
+  runtimeMs: 6000000,
+  copies: [{mediaFileId: uid(file), quality: '1080p'}],
+});
+
+test('a movie shows its metadata, cast, crew, collections and tracks before the server answers', async () => {
+  server.on('GET /items/' + uid(11), () => ({
+    status: 503,
+    body: {code: 'unavailable', message: ''},
+  }));
+  server.on(`GET /items/${uid(11)}/related`, () => ({
+    status: 503,
+    body: {code: 'unavailable', message: ''},
+  }));
+  const {m} = await model(11);
+  await m.load();
+  expect(m.item?.parsedTitle).toBe('Antenna');
+  expect(m.item?.metadata).toMatchObject({
+    overview: 'A signal.',
+    runtimeMinutes: 100,
+    contentRating: 'PG',
+  });
+  expect(m.credits.cast.map((c) => [c.name, c.character])).toEqual([['Pat Actor', 'Lead']]);
+  expect(m.credits.crew.map((c) => [c.name, c.job])).toEqual([
+    ['Quinn Maker', 'Director'],
+    ['Quinn Maker', 'Writer'],
+  ]);
+  expect(m.collections.map((c) => [c.name, c.movieCount])).toEqual([['Trilogy', 3]]);
+  expect(m.tracksOf().map((t) => t.kind)).toEqual(['video', 'audio']);
+  expect(m.editions).toEqual([]);
+  expect(m.related).toBeUndefined();
+});
+
+test('the server’s editions and related titles join the page once asked', async () => {
+  const editions = [edition(111, 'Standard', true, 211), edition(112, 'Extended', false, 212)];
+  server.on(`GET /items/${uid(11)}`, () => ({body: {id: uid(11), editions}}));
+  server.on(`GET /items/${uid(11)}/related`, () => ({
+    body: {collections: [], next: {id: uid(12), kind: 'movie', parsedTitle: 'Bunny'}},
+  }));
+  const {m} = await model(11);
+  let draws = 0;
+  m.subscribe(() => draws++);
+  await m.load();
+  expect(m.editions.map((e) => e.name)).toEqual(['Standard', 'Extended']);
+  expect(m.related?.next?.parsedTitle).toBe('Bunny');
+  expect(draws).toBe(2);
+  await m.load();
+  expect(server.paths().filter((p) => p === `/items/${uid(11)}`)).toHaveLength(1);
+});
+
+test('a show lists its seasons with specials last and every episode in viewing order', async () => {
+  const {m} = await model(20);
+  await m.load();
+  expect(m.children.map((c) => c.parsedTitle)).toEqual(['Season 1', 'Season 2', 'Specials']);
+  expect(m.episodes.map((e) => e.parsedTitle)).toEqual(['Launch', 'Burn', 'Return', 'Outtakes']);
+  expect(m.states.get(uid(23))?.positionMs).toBe(600000);
+  expect(server.sent).toEqual([]);
+});
+
+test('a season has its show, its episodes and their states; an episode its season and show', async () => {
+  const season = await model(21);
+  await season.m.load();
+  expect(season.m.show?.parsedTitle).toBe('Orbit');
+  expect(season.m.children.map((c) => c.parsedTitle)).toEqual(['Launch', 'Burn']);
+  const ep = await model(23);
+  await ep.m.load();
+  expect([ep.m.show?.parsedTitle, ep.m.season?.parsedTitle]).toEqual(['Orbit', 'Season 1']);
+  expect(ep.m.item?.showTitle).toBe('Orbit');
+});
+
+test('a title the replica lacks is not found, and a favorite shows as one', async () => {
+  const gone = await model(999);
+  await gone.m.load();
+  expect(gone.m.item).toBeUndefined();
+  const {m, replica} = await model(11);
+  await replica.write((db) =>
+    db.run(
+      `INSERT INTO favorite VALUES (x'00000000000070008000000000000001', x'0000000000007000800000000000000b', 0)`,
+    ),
+  );
+  await m.load();
+  expect(m.favorite).toBe(true);
+});
+
+test('a person has their titles by name, and a collection its movies in release order', async () => {
+  const {replica} = await model(11);
+  const found = await readPerson(replica, uid(1), uid(71));
+  expect([found?.person.name, found?.items.map((i) => i.parsedTitle)]).toEqual([
+    'Quinn Maker',
+    ['Antenna'],
+  ]);
+  expect(await readPerson(replica, uid(1), uid(999))).toBeUndefined();
+  const page = await readCollection(replica, uid(1), uid(60));
+  expect(page?.collection).toMatchObject({name: 'Trilogy', movieCount: 3, unwatchedCount: 3});
+  expect(page?.movies.map((i) => i.parsedTitle)).toEqual(['Antenna', 'Bunny', 'Comet']);
+});
+
+test('a collection’s place comes from the server and is none out of reach', async () => {
+  server.on(`GET /profiles/${uid(1)}/collections/${uid(60)}/progress`, () => ({
+    body: {status: 'resuming', index: 1, count: 3, itemId: uid(12)},
+  }));
+  expect(await collectionPlace(server.api(), uid(1), uid(60))).toMatchObject({index: 1});
+  expect(await collectionPlace(new FakeServer().api(), uid(1), uid(60))).toBeUndefined();
+  expect(BASE).toBeTruthy();
+});

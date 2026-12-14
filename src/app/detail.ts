@@ -1,0 +1,606 @@
+// What a title's, season's, person's and collection's pages show: read from
+// the replica as the server decides it for the profile, with editions, the
+// related titles and a collection's place asked of the server. A server out
+// of reach leaves those out and is no error to the viewer.
+import {ok, type Api, type Schemas} from '@rabbit-ears/core';
+import {title as itemTitle} from '@rabbit-ears/core/data';
+import {editable} from '@rabbit-ears/core/playlists';
+import {getProgress} from '@rabbit-ears/core/progress';
+import {uuid, type Db} from '../sync/db';
+import {ReplicaEmpty, type Replica} from '../sync/replica';
+import {readFavorites, readWatchStates, type WatchState} from './watch';
+
+export type Item = Schemas['Item'];
+export type Edition = Schemas['Edition'];
+export type Credit = Schemas['Credit'];
+export type Collection = Schemas['Collection'];
+export type Person = Schemas['Person'];
+export type Related = Schemas['ItemRelated'];
+export type Track = Schemas['Track'];
+
+// The profile, bound once and named by number in every query here.
+const ME = "unhex(?1, '-')";
+const SEEN = `IN (SELECT item_id FROM profile_item_open WHERE account_id = ${ME})`;
+const BROWSED = `IN (SELECT item_id FROM profile_item WHERE account_id = ${ME})`;
+
+const art = (column: string) =>
+  `(SELECT ${column} FROM profile_art WHERE account_id = ${ME} AND item_id = i.id)`;
+
+/** Movies, shows, seasons and episodes as listItems answers them, over `item i`, its art bound to the profile at ?1. */
+const ITEM_SQL = `
+  SELECT ${art('poster_url')} AS poster_url, ${art('backdrop_url')} AS backdrop_url,
+    ${uuid('i.id')} AS id, ${uuid('i.library_id')} AS library_id, ${uuid(
+  'i.parent_id',
+)} AS parent_id,
+    i.kind, i.parsed_title, i.sort_title, i.parsed_year, i.season_number, i.episode_number, i.added_at,
+    i.audience, i.shown_audience, m.item_id IS NOT NULL AS described, m.provider, m.provider_id, m.status,
+    m.title, m.overview, m.release_date, m.runtime_minutes, m.content_rating, m.poster_path,
+    m.backdrop_path, m.fetched_at, ${uuid('sh.id')} AS show_id,
+    COALESCE(NULLIF(sm.title, ''), sh.parsed_title) AS show_title,
+    (SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM item_file ux
+      JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = i.id) AS unavailable
+  FROM item i LEFT JOIN item_shown m ON m.item_id = i.id
+    LEFT JOIN item sp ON sp.id = i.parent_id AND i.kind = 'episode'
+    LEFT JOIN item sh ON sh.id = CASE i.kind WHEN 'season' THEN i.parent_id WHEN 'episode' THEN sp.parent_id END
+    LEFT JOIN item_shown sm ON sm.item_id = sh.id
+  WHERE i.kind IN ('movie', 'show', 'season', 'episode')`;
+
+const SORT_TITLE = (alias: string) => `CASE WHEN ${alias}.kind IN ('movie', 'show')
+  THEN COALESCE(${alias}.sort_title, (SELECT st.title FROM item_shown st WHERE st.item_id = ${alias}.id),
+    ${alias}.parsed_title) ELSE ${alias}.parsed_title END`;
+
+/** collection.Order: by release date, a bare year before full dates of that year, undated last, then sort title. */
+const RELEASED = `COALESCE((SELECT md.release_date FROM item_shown md WHERE md.item_id = item.id),
+  CAST(item.parsed_year AS TEXT))`;
+const COLLECTION_ORDER = `${RELEASED} IS NULL, ${RELEASED}, ${SORT_TITLE(
+  'item',
+)} COLLATE NOCASE, item.id`;
+
+const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+const num = (v: unknown) => (v === null || v === undefined ? undefined : Number(v));
+const iso = (ms: unknown) => new Date(Number(ms)).toISOString();
+
+/** An image path as the server shows it to all but an admin: TMDB's whole, a stored one by its file name. */
+const shown = (path?: string) => (path && !path.startsWith('/') ? path.split('/').pop() : path);
+
+function toItem(r: Record<string, unknown>, genres: Schemas['Genre'][]): Item {
+  const added = iso(r.added_at);
+  const item: Item = {
+    id: String(r.id),
+    libraryId: String(r.library_id),
+    kind: r.kind as Item['kind'],
+    parsedTitle: String(r.parsed_title),
+    addedAt: added,
+    createdAt: added,
+    modifiedAt: added,
+    genres,
+    ...(r.parent_id !== null && {parentId: String(r.parent_id)}),
+    ...(r.show_id !== null && {showId: String(r.show_id)}),
+    ...(r.show_title !== null && {showTitle: String(r.show_title)}),
+    ...(r.parsed_year !== null && {parsedYear: Number(r.parsed_year)}),
+    ...(r.season_number !== null && {seasonNumber: Number(r.season_number)}),
+    ...(r.episode_number !== null && {episodeNumber: Number(r.episode_number)}),
+    ...(r.poster_url !== null && {posterUrl: String(r.poster_url)}),
+    ...(r.backdrop_url !== null && {backdropUrl: String(r.backdrop_url)}),
+    ...(r.sort_title !== null && {sortTitle: String(r.sort_title)}),
+    ...(r.audience !== null && {audience: String(r.audience) as Item['audience']}),
+    ...(r.shown_audience !== null && {
+      shownAudience: String(r.shown_audience) as Item['shownAudience'],
+    }),
+    ...(Number(r.unavailable) === 1 && {unavailable: true}),
+  };
+  if (Number(r.described) === 1)
+    item.metadata = {
+      provider: text(r.provider) as 'tmdb',
+      status: (r.status as 'matched' | 'unmatched') ?? 'unmatched',
+      providerId: num(r.provider_id),
+      title: text(r.title),
+      overview: text(r.overview),
+      releaseDate: text(r.release_date),
+      runtimeMinutes: num(r.runtime_minutes),
+      contentRating: text(r.content_rating),
+      posterPath: shown(text(r.poster_path)),
+      backdropPath: shown(text(r.backdrop_path)),
+    };
+  return item;
+}
+
+/** The catalog items `condition` keeps over `item i`, with the genres and the art the profile is shown. */
+export async function readItems(
+  db: Db,
+  profileId: string,
+  condition: string,
+  args: (string | number)[] = [],
+): Promise<Item[]> {
+  const rows = await db.all(`${ITEM_SQL} AND ${condition}`, [profileId, ...args]);
+  const genres = new Map<string, Schemas['Genre'][]>();
+  if (rows.length) {
+    const found = await db.all(
+      `SELECT ${uuid('ig.item_id')} AS item_id, ${uuid('g.id')} AS id, g.name, g.tmdb_id
+       FROM genre g JOIN item_genre_shown ig ON ig.genre_id = g.id
+       WHERE ig.item_id IN (SELECT unhex(value, '-') FROM json_each(?1)) ORDER BY g.name`,
+      [JSON.stringify(rows.map((r) => String(r.id)))],
+    );
+    for (const g of found) {
+      const list = genres.get(String(g.item_id)) ?? [];
+      list.push({
+        id: String(g.id),
+        name: String(g.name),
+        ...(g.tmdb_id !== null && {tmdbId: Number(g.tmdb_id)}),
+      });
+      genres.set(String(g.item_id), list);
+    }
+  }
+  return rows.map((r) => toItem(r, genres.get(String(r.id)) ?? []));
+}
+
+const IDS = `i.id IN (SELECT unhex(value, '-') FROM json_each(?2))`;
+
+/** The items ids name, in that order, each once. */
+export async function itemsByIds(db: Db, profileId: string, ids: string[]): Promise<Item[]> {
+  const found = new Map(
+    (await readItems(db, profileId, IDS, [JSON.stringify(ids)])).map((i) => [i.id, i]),
+  );
+  return ids.flatMap((id) => (found.has(id) ? [found.get(id)!] : []));
+}
+
+/** Seasons and episodes by number, specials (season 0) last. */
+export const numberOrder = (a: Item, b: Item) => {
+  const key = (i: Item) =>
+    i.kind === 'season' && i.seasonNumber === 0 ? Infinity : i.seasonNumber ?? 0;
+  if (a.kind === 'episode' && b.kind === 'episode' && a.seasonNumber !== b.seasonNumber)
+    return (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0);
+  return (
+    key(a) - key(b) ||
+    (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0) ||
+    itemTitle(a).localeCompare(itemTitle(b))
+  );
+};
+
+/** `Season 2`; a season without a number (Specials) keeps its own name. */
+export const seasonTitle = (s: Item) =>
+  s.seasonNumber && s.seasonNumber > 0 ? `Season ${s.seasonNumber}` : itemTitle(s);
+
+/** The episode's title, or undefined when it is only the code the server gives an untitled episode (S01E05). */
+export function episodeTitle(e: Item): string | undefined {
+  const t = itemTitle(e);
+  const m = /^\s*s\s*(\d+)\s*e\s*(\d+)\s*$/i.exec(t);
+  return m && Number(m[1]) === (e.seasonNumber ?? 0) && Number(m[2]) === (e.episodeNumber ?? 0)
+    ? undefined
+    : t;
+}
+
+export const episodeCode = (e: Item) => `S${e.seasonNumber ?? 0} E${e.episodeNumber ?? 0}`;
+
+export const year = (i: Item) =>
+  i.parsedYear ??
+  (i.metadata?.releaseDate ? Number(i.metadata.releaseDate.slice(0, 4)) || undefined : undefined);
+
+export interface Credits {
+  cast: Credit[];
+  crew: Credit[];
+}
+
+async function readCredits(db: Db, profileId: string, id: string): Promise<Credits> {
+  const credits: Credits = {cast: [], crew: []};
+  const [seen] = await db.all(
+    `SELECT 1 AS x FROM item i WHERE i.id = unhex(?2, '-') AND i.id ${SEEN}`,
+    [profileId, id],
+  );
+  if (!seen) return credits;
+  const rows = await db.all(
+    `SELECT ${uuid('c.person_id')} AS person_id, p.name, p.profile_path, p.headshot_url, c.kind,
+       c.character, c.job, c.department
+     FROM credit_shown c JOIN person p ON p.id = c.person_id
+     WHERE c.item_id = unhex(?1, '-') ORDER BY c.kind, c.position`,
+    [id],
+  );
+  for (const r of rows) {
+    const credit: Credit = {
+      personId: String(r.person_id),
+      name: String(r.name),
+      profilePath: text(r.profile_path),
+      headshotUrl: text(r.headshot_url),
+      character: text(r.character),
+      job: text(r.job),
+      department: text(r.department),
+    };
+    (r.kind === 'cast' ? credits.cast : credits.crew).push(credit);
+  }
+  return credits;
+}
+
+const toCollection = (r: Record<string, unknown>): Collection => ({
+  id: String(r.id),
+  name: String(r.name),
+  tmdbId: Number(r.tmdb_id),
+  movieCount: Number(r.movie_count ?? 0),
+  unwatchedCount: Number(r.unwatched_count ?? 0),
+  inProgress: Number(r.in_progress ?? 0) === 1,
+  ...(text(r.overview) && {overview: String(r.overview)}),
+  ...(r.poster_url !== null && r.poster_url !== undefined && {posterUrl: String(r.poster_url)}),
+  ...(r.backdrop_url !== null &&
+    r.backdrop_url !== undefined && {backdropUrl: String(r.backdrop_url)}),
+  createdAt: iso(r.created_at),
+  modifiedAt: iso(r.modified_at),
+});
+
+const cArt = (column: string) =>
+  `(SELECT ${column} FROM profile_collection_art WHERE account_id = ${ME} AND collection_id = c.id)`;
+
+/**
+ * The collections the profile browses that hold two or more movies while
+ * metadata comes from TMDB, as listCollections answers; `only` keeps one,
+ * `holding` those holding that movie.
+ */
+async function readCollections(
+  db: Db,
+  profileId: string,
+  only?: string,
+  holding?: string,
+): Promise<Collection[]> {
+  const seen = `(SELECT COUNT(*) FROM collection_movie cm WHERE cm.collection_id = c.id AND cm.item_id ${BROWSED})`;
+  const rows = await db.all(
+    `SELECT ${uuid('c.id')} AS id, c.tmdb_id, c.name, c.overview, c.created_at, c.modified_at,
+       ${seen} AS movie_count,
+       (SELECT COUNT(*) FROM collection_movie cm WHERE cm.collection_id = c.id AND cm.item_id ${BROWSED}
+         AND NOT EXISTS (SELECT 1 FROM watch_state w WHERE w.account_id = ${ME} AND w.item_id = cm.item_id
+           AND w.watched)) AS unwatched_count,
+       EXISTS (SELECT 1 FROM collection_movie cm JOIN watch_state w ON w.item_id = cm.item_id
+         AND w.account_id = ${ME} WHERE cm.collection_id = c.id AND cm.item_id ${BROWSED}
+         AND w.position_ms > 0) AS in_progress,
+       ${cArt('poster_url')} AS poster_url, ${cArt('backdrop_url')} AS backdrop_url
+     FROM collection c, (SELECT browse_mode AS mode FROM profile_audience WHERE account_id = ${ME}) a
+     WHERE (SELECT use_remote FROM metadata_setting)
+       AND (SELECT COUNT(*) FROM collection_movie n WHERE n.collection_id = c.id) >= 2
+       AND (a.mode = 0 OR ${seen} > 0)
+       AND (?2 IS NULL OR c.id = unhex(?2, '-'))
+       AND (?3 IS NULL OR EXISTS (SELECT 1 FROM collection_movie x WHERE x.collection_id = c.id
+             AND x.item_id = unhex(?3, '-'))
+         AND EXISTS (SELECT 1 FROM profile_item_open o JOIN item om ON om.id = o.item_id
+           WHERE o.account_id = ${ME} AND o.item_id = unhex(?3, '-') AND om.kind = 'movie'))
+     ORDER BY c.name COLLATE NOCASE, c.id`,
+    [profileId, only ?? null, holding ?? null],
+  );
+  return rows.map(toCollection);
+}
+
+/** The tracks of a media file, in stream order. */
+async function readTracks(db: Db, mediaFileId: string): Promise<Track[]> {
+  const rows = await db.all(
+    `SELECT ${uuid(
+      'id',
+    )} AS id, stream_index, kind, codec, profile, language, title, is_default, is_forced,
+       width, height, hdr_format, channels FROM track WHERE media_file_id = unhex(?1, '-') ORDER BY stream_index`,
+    [mediaFileId],
+  );
+  return rows.map(
+    (r) =>
+      ({
+        id: String(r.id),
+        streamIndex: Number(r.stream_index),
+        kind: r.kind,
+        codec: String(r.codec ?? ''),
+        isDefault: Number(r.is_default) === 1,
+        isForced: Number(r.is_forced) === 1,
+        ...(text(r.profile) && {profile: String(r.profile)}),
+        ...(text(r.language) && {language: String(r.language)}),
+        ...(text(r.title) && {title: String(r.title)}),
+        ...(r.width !== null && {width: Number(r.width)}),
+        ...(r.height !== null && {height: Number(r.height)}),
+        ...(r.channels !== null && {channels: Number(r.channels)}),
+        ...(text(r.hdr_format) && {hdrFormat: String(r.hdr_format)}),
+      } as unknown as Track),
+  );
+}
+
+/** The item's largest file, which Play uses when its editions are not known. */
+async function firstFile(db: Db, itemId: string): Promise<string | undefined> {
+  const [row] = await db.all(
+    `SELECT ${uuid('f.id')} AS id FROM item_file x JOIN media_file f ON f.id = x.media_file_id
+     WHERE x.item_id = unhex(?1, '-') ORDER BY f.size_bytes DESC, f.id LIMIT 1`,
+    [itemId],
+  );
+  return row ? String(row.id) : undefined;
+}
+
+export interface DetailOptions {
+  api: Api;
+  replica: Replica;
+  profileId: string;
+  itemId: string;
+}
+
+/**
+ * One title's page. The replica's reads arrive first and show at once; the
+ * editions and the related titles follow from the server.
+ */
+export class DetailModel {
+  loaded = false;
+  item: Item | undefined;
+  /** A season's or episode's parents, for the eyebrow. */
+  show: Item | undefined;
+  season: Item | undefined;
+  /** A show's seasons; a season's episodes. */
+  children: Item[] = [];
+  /** Every episode under a show or season, in viewing order. */
+  episodes: Item[] = [];
+  states = new Map<string, WatchState>();
+  credits: Credits = {cast: [], crew: []};
+  /** The collections holding a movie. */
+  collections: Collection[] = [];
+  favorite = false;
+  /** The item's editions, default first; empty until the server answers. */
+  editions: Edition[] = [];
+  related: Related | undefined;
+  /** The tracks of the file Play uses, by media file id; the edition's first copy, else the item's first file. */
+  private tracks = new Map<string, Track[]>();
+  private fileOf = new Map<string, string>();
+  private listeners = new Set<() => void>();
+  private asked = false;
+
+  constructor(private o: DetailOptions) {}
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** The tracks of an edition's first copy, or of the item's first file where editions are not known. */
+  tracksOf(editionId?: string): Track[] {
+    const copy = this.editions.find((e) => e.id === editionId)?.copies[0]?.mediaFileId;
+    return this.tracks.get(copy ?? this.fileOf.get(this.o.itemId) ?? '') ?? [];
+  }
+
+  /** Reads the replica, then asks the server once for the editions and related titles. */
+  async load(): Promise<void> {
+    await this.read();
+    if (!this.item) return;
+    this.set();
+    if (this.asked) return;
+    this.asked = true;
+    await this.ask();
+  }
+
+  /** Reads the replica again, as after its watch states or favorites change. */
+  async reload(): Promise<void> {
+    await this.read();
+    this.set();
+  }
+
+  private set() {
+    this.loaded = true;
+    this.listeners.forEach((l) => l());
+  }
+
+  private async read() {
+    const {replica, profileId, itemId} = this.o;
+    try {
+      const got = await replica.read(async (db) => {
+        const [item] = await itemsByIds(db, profileId, [itemId]);
+        if (!item) return undefined;
+        const out = {
+          item,
+          show: undefined as Item | undefined,
+          season: undefined as Item | undefined,
+          children: [] as Item[],
+          episodes: [] as Item[],
+          credits: {cast: [], crew: []} as Credits,
+          collections: [] as Collection[],
+          file: undefined as string | undefined,
+          tracks: [] as Track[],
+        };
+        const seen = `i.id ${SEEN}`;
+        if (item.kind === 'show') {
+          out.children = (
+            await readItems(db, profileId, `i.parent_id = unhex(?2, '-') AND ${seen}`, [itemId])
+          ).sort(numberOrder);
+          const all = await readItems(
+            db,
+            profileId,
+            `i.kind = 'episode' AND i.parent_id IN (SELECT id FROM item WHERE parent_id = unhex(?2, '-')) AND ${seen}`,
+            [itemId],
+          );
+          // Season by season, so specials come last.
+          out.episodes = out.children.flatMap((s) =>
+            all.filter((e) => e.parentId === s.id).sort(numberOrder),
+          );
+        } else if (item.kind === 'season') {
+          out.children = (
+            await readItems(db, profileId, `i.parent_id = unhex(?2, '-') AND ${seen}`, [itemId])
+          ).sort(numberOrder);
+          out.episodes = out.children.filter((c) => c.kind === 'episode');
+          [out.show] = item.parentId ? await itemsByIds(db, profileId, [item.parentId]) : [];
+        } else if (item.kind === 'episode') {
+          [out.season] = item.parentId ? await itemsByIds(db, profileId, [item.parentId]) : [];
+          [out.show] = item.showId ? await itemsByIds(db, profileId, [item.showId]) : [];
+        }
+        out.credits = await readCredits(db, profileId, itemId);
+        if (item.kind === 'movie')
+          out.collections = await readCollections(db, profileId, undefined, itemId);
+        if (item.kind === 'movie' || item.kind === 'episode') {
+          out.file = await firstFile(db, itemId);
+          if (out.file) out.tracks = await readTracks(db, out.file);
+        }
+        return out;
+      });
+      if (!got) {
+        this.item = undefined;
+        return;
+      }
+      Object.assign(this, {
+        item: got.item,
+        show: got.show,
+        season: got.season,
+        children: got.children,
+        episodes: got.episodes,
+        credits: got.credits,
+        collections: got.collections,
+      });
+      if (got.file) {
+        this.fileOf.set(itemId, got.file);
+        this.tracks.set(got.file, got.tracks);
+      }
+      const ids = [itemId, ...got.episodes.map((e) => e.id), ...got.children.map((c) => c.id)];
+      this.states = await readWatchStates(replica, profileId, ids);
+      this.favorite = (await readFavorites(replica, profileId)).has(itemId);
+    } catch (e) {
+      if (!(e instanceof ReplicaEmpty)) throw e;
+    }
+  }
+
+  private async ask() {
+    const {api, itemId, replica} = this.o;
+    const kind = this.item?.kind;
+    if (kind !== 'movie' && kind !== 'episode') return;
+    const [item, related] = await Promise.allSettled([
+      ok(api.GET('/items/{itemId}', {params: {path: {itemId}}})),
+      ok(api.GET('/items/{itemId}/related', {params: {path: {itemId}}})),
+    ]);
+    if (item.status === 'fulfilled') this.editions = item.value.editions ?? [];
+    if (related.status === 'fulfilled') this.related = related.value;
+    const copy = this.editions.find((e) => e.isDefault)?.copies[0]?.mediaFileId;
+    const files = this.editions.flatMap((e) => e.copies.slice(0, 1).map((c) => c.mediaFileId));
+    for (const id of new Set(copy ? [copy, ...files] : files))
+      if (!this.tracks.has(id))
+        this.tracks.set(id, await replica.read((db) => readTracks(db, id)).catch(() => []));
+    this.set();
+  }
+}
+
+/** A person and the titles crediting them that the profile browses, by title. */
+export async function readPerson(
+  replica: Replica,
+  profileId: string,
+  personId: string,
+): Promise<{person: Person; items: Item[]} | undefined> {
+  return replica
+    .read(async (db) => {
+      // As the server's person.seen: an adult meets whom TMDB names, anyone those credited on what they browse.
+      const [row] = await db.all(
+        `SELECT ${uuid(
+          'p.id',
+        )} AS id, p.name, p.tmdb_id, p.profile_path, p.headshot_url FROM person p
+           CROSS JOIN metadata_setting z JOIN profile_audience a ON a.account_id = ${ME}
+         WHERE p.id = unhex(?2, '-') AND (a.browse_mode = 0 AND (p.tmdb_id IS NULL OR z.use_remote)
+           OR EXISTS (SELECT 1 FROM credit_shown c JOIN profile_item v ON v.item_id = c.item_id
+             AND v.account_id = a.account_id WHERE c.person_id = p.id))`,
+        [profileId, personId],
+      );
+      if (!row) return undefined;
+      const items = await readItems(
+        db,
+        profileId,
+        `EXISTS (SELECT 1 FROM credit_shown c WHERE c.item_id = i.id AND c.person_id = unhex(?2, '-'))
+         AND i.id ${BROWSED} ORDER BY ${SORT_TITLE(
+          'i',
+        )} COLLATE NOCASE, i.season_number, i.episode_number, i.id`,
+        [personId],
+      );
+      return {
+        person: {
+          id: String(row.id),
+          name: String(row.name),
+          ...(row.tmdb_id !== null && {tmdbId: Number(row.tmdb_id)}),
+          ...(text(row.profile_path) && {profilePath: String(row.profile_path)}),
+          ...(text(row.headshot_url) && {headshotUrl: String(row.headshot_url)}),
+        },
+        items,
+      };
+    })
+    .catch((e) => {
+      if (e instanceof ReplicaEmpty) return undefined;
+      throw e;
+    });
+}
+
+export interface CollectionPage {
+  collection: Collection;
+  movies: Item[];
+}
+
+/** A collection and its movies the profile browses, in release order, as listCollectionMovies answers. */
+export async function readCollection(
+  replica: Replica,
+  profileId: string,
+  collectionId: string,
+): Promise<CollectionPage | undefined> {
+  return replica
+    .read(async (db) => {
+      const [collection] = await readCollections(db, profileId, collectionId);
+      if (!collection) return undefined;
+      const rows = await db.all(
+        `SELECT ${uuid('item.id')} AS id FROM collection_movie cm JOIN item ON item.id = cm.item_id
+         WHERE cm.collection_id = unhex(?2, '-') AND item.id ${BROWSED} ORDER BY ${COLLECTION_ORDER}`,
+        [profileId, collectionId],
+      );
+      return {
+        collection,
+        movies: await itemsByIds(
+          db,
+          profileId,
+          rows.map((r) => String(r.id)),
+        ),
+      };
+    })
+    .catch((e) => {
+      if (e instanceof ReplicaEmpty) return undefined;
+      throw e;
+    });
+}
+
+/** The profile's place in a collection, which only the server keeps; undefined for none or out of reach. */
+export async function collectionPlace(
+  api: Api,
+  profileId: string,
+  collectionId: string,
+): Promise<Schemas['CollectionProgress'] | undefined> {
+  return getProgress({api, profile: {id: profileId}}, {kind: 'collection', id: collectionId}).catch(
+    () => undefined,
+  ) as Promise<Schemas['CollectionProgress'] | undefined>;
+}
+
+export type PlaylistKind = Schemas['PlaylistKind'];
+export type Playlist = Schemas['Playlist'];
+
+/** The playlist kind a title goes in. */
+export const playlistKind = (kind: Item['kind'] | 'collection'): PlaylistKind =>
+  kind === 'movie' || kind === 'collection' ? 'movies' : 'tv';
+
+/** The profile's playlists of kind that an adult may add to: their own and those shared for write. */
+export async function editablePlaylists(
+  api: Api,
+  profile: {id: string; kind: string},
+  kind: PlaylistKind,
+) {
+  const page = await ok(
+    api.GET('/profiles/{profileId}/playlists', {
+      params: {path: {profileId: profile.id}, query: {kind, limit: 200}},
+    }),
+  );
+  return page.items.filter((p) => editable(profile, p));
+}
+
+/** A new playlist of the profile's, which the server names under the id it is given. */
+export const createPlaylist = (api: Api, profileId: string, name: string, kind: PlaylistKind) =>
+  ok(
+    api.POST('/profiles/{profileId}/playlists', {params: {path: {profileId}}, body: {name, kind}}),
+  );
+
+/**
+ * Adds a title, or a collection, last in a playlist. A title of several
+ * editions added with none named answers `needsEdition`, for the caller to ask.
+ */
+export async function addToPlaylist(
+  api: Api,
+  profileId: string,
+  playlistId: string,
+  entry: {itemId?: string; collectionId?: string; editionId?: string},
+): Promise<void> {
+  await ok(
+    api.POST('/profiles/{profileId}/playlists/{playlistId}/entries', {
+      params: {path: {profileId, playlistId}},
+      body: entry,
+    }),
+  );
+}
