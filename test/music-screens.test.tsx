@@ -1,0 +1,230 @@
+// The music screens over a replica holding Beta Band's Zed (two discs), Abe and
+// the Alpha's Moon, played through a fake output against a fake server.
+import {act, configure, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import React from 'react';
+import type {AppModel} from '../src/app/model';
+import {MusicPlayer} from '../src/app/music-player';
+import {ActionQueue} from '../src/sync/queue';
+import {ModelContext} from '../src/ui/model-context';
+import {NavProvider, useNav} from '../src/ui/nav';
+import {Album, Artist, Music, NowPlaying} from '../src/ui/screens/music';
+import {MusicPlayerContext} from '../src/ui/screens/music/context';
+import {BASE, FakeServer} from './support/fake-server';
+import {Fixture, uid} from './support/fixture';
+import {FakeAudio, ids, musicReplica} from './music-support';
+
+jest.setTimeout(60000);
+// A cold transform cache spends most of the first render on React Native.
+configure({asyncUtilTimeout: 15000});
+
+let fixture: Fixture;
+let server: FakeServer;
+let audio: FakeAudio;
+let player: MusicPlayer;
+beforeEach(() => {
+  fixture = new Fixture();
+  server = new FakeServer();
+  audio = new FakeAudio();
+  let n = 0;
+  server.on('POST /playback/sessions', (_, body) => ({
+    status: 201,
+    body: {
+      sessionId: uid(900 + ++n),
+      streamUrl: `/stream/${(body as {itemId: string}).itemId}`,
+      positionMs: 0,
+    },
+  }));
+  for (let i = 1; i < 30; i++) {
+    server.on(`DELETE /playback/sessions/${uid(900 + i)}`, () => ({status: 204}));
+    server.on(`PUT /playback/sessions/${uid(900 + i)}/position`, () => ({status: 204}));
+  }
+  player = new MusicPlayer({
+    api: server.api(),
+    profileId: ids.me,
+    output: audio,
+    snapshot: async () => ({} as never),
+    resolve: (p) => BASE + p,
+    random: () => 0,
+  });
+});
+afterEach(async () => {
+  await player.stop();
+  await fixture.remove();
+});
+
+const SCREENS: Record<string, React.ComponentType<{params: Record<string, string>}>> = {
+  album: Album,
+  artist: Artist,
+  'now-playing': NowPlaying,
+};
+
+/** The top pushed screen over Music, as the shell shows them. */
+function Stack({open}: {open?: {name: string; params?: Record<string, string>}}) {
+  const nav = useNav();
+  const opened = React.useRef(false);
+  React.useEffect(() => {
+    if (open && !opened.current) {
+      opened.current = true;
+      nav.push(open);
+    }
+  });
+  const top = nav.stack[nav.stack.length - 1];
+  const Screen = top && SCREENS[top.name];
+  return Screen ? <Screen params={top.params ?? {}} /> : <Music />;
+}
+
+async function show(open?: {name: string; params?: Record<string, string>}) {
+  const replica = await musicReplica(fixture);
+  replica.profile = ids.me;
+  const queue = new ActionQueue({
+    replica,
+    api: server.api(),
+    debounce: () => new Promise(() => {}),
+  });
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: ids.me, kind: 'adult'},
+    session: {replica, queue},
+    auth: {},
+    url: (p: string) => BASE + p,
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <MusicPlayerContext.Provider value={player}>
+        <NavProvider>
+          <Stack open={open} />
+        </NavProvider>
+      </MusicPlayerContext.Provider>
+    </ModelContext.Provider>,
+  );
+}
+
+const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
+const sentIds = () =>
+  server.sent
+    .filter((s) => s.path === '/playback/sessions')
+    .map((s) => (s.body as {itemId: string}).itemId);
+
+test('Albums lists the albums, a sort reorders them and an album opens', async () => {
+  await show();
+  expect(await screen.findByLabelText('Abe, Beta Band')).toBeTruthy();
+  expect(screen.getByText('3 albums')).toBeTruthy();
+  const order = () =>
+    screen.getAllByLabelText(/, (Beta Band|The Alpha)$/).map((n) => n.props.accessibilityLabel);
+  expect(order()).toEqual(['Abe, Beta Band', 'Moon, The Alpha', 'Zed, Beta Band']);
+  press('Sort: Title');
+  await waitFor(() =>
+    expect(order()).toEqual(['Moon, The Alpha', 'Abe, Beta Band', 'Zed, Beta Band']),
+  );
+  press('Order: Normal');
+  await waitFor(() =>
+    expect(order()).toEqual(['Zed, Beta Band', 'Abe, Beta Band', 'Moon, The Alpha']),
+  );
+  fireEvent.press(screen.getByLabelText('Moon, The Alpha'));
+  expect(await screen.findByText('Disc', {exact: false}).catch(() => null)).toBeNull();
+  expect(await screen.findByText('Solo')).toBeTruthy();
+});
+
+test('Genre and Starred narrow the list and say how many of the whole', async () => {
+  await show();
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Genre: All');
+  expect(await screen.findByText('1 of 3 albums')).toBeTruthy();
+  expect(screen.queryByLabelText('Abe, Beta Band')).toBeNull();
+  press('Genre: Rock');
+  press('All');
+  expect(await screen.findByText('Nothing matches.')).toBeTruthy();
+});
+
+test('Artists list each with its albums, and Songs play from the one pressed', async () => {
+  await show();
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Artists');
+  expect(await screen.findByLabelText('Beta Band')).toBeTruthy();
+  expect(screen.getByText('2 albums')).toBeTruthy();
+  press('Songs');
+  fireEvent.press(await screen.findByLabelText('Two, Beta Band'));
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  expect(sentIds()).toEqual([ids.two]);
+  expect(player.state.from).toBe('Songs');
+  // Songs sort by title: Disc Two Opener, One, Rude, Solo, Two.
+  expect(player.state.upNext).toHaveLength(0);
+});
+
+test('an album shows its discs, plays from the top, from a song, and stars', async () => {
+  await show({name: 'album', params: {id: ids.zed}});
+  expect(await screen.findByText('Disc 1')).toBeTruthy();
+  expect(screen.getByText('Disc 2')).toBeTruthy();
+  expect(screen.getByText('2001 · 3 songs · 4m')).toBeTruthy();
+  press('Play');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  expect(sentIds()).toEqual([ids.one]);
+  expect(player.state.upNext.map((s) => s.title)).toEqual(['Two', 'Disc Two Opener']);
+  fireEvent.press(screen.getByLabelText('Two, Beta Band'));
+  await waitFor(() => expect(sentIds()).toEqual([ids.one, ids.two]));
+  press('☆ Star');
+  expect(await screen.findByLabelText('★ Starred')).toBeTruthy();
+});
+
+test('a song’s More goes to its artist', async () => {
+  await show({name: 'album', params: {id: ids.moon}});
+  await screen.findByText('Solo');
+  press('More');
+  press('Go to artist');
+  expect(await screen.findByText('2 albums · 5 songs')).toBeTruthy();
+});
+
+test('an artist shows Popular and its albums newest first and plays every song', async () => {
+  await show({name: 'artist', params: {id: ids.beta}});
+  expect(await screen.findByText('Popular')).toBeTruthy();
+  expect(screen.getByText('Albums')).toBeTruthy();
+  expect(screen.getByLabelText('Two, Beta Band')).toBeTruthy();
+  press('Play');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  // Album by album, each in its disc and track order.
+  expect(player.state.from).toBe('Beta Band');
+  expect(player.state.upNext.length).toBe(4);
+});
+
+test('a page for something not heard says so', async () => {
+  await show({name: 'album', params: {id: ids.beta}});
+  expect(await screen.findByText('Not available')).toBeTruthy();
+});
+
+test('Now playing follows the song, pauses, jumps, removes and stops', async () => {
+  await show({name: 'album', params: {id: ids.zed}});
+  await screen.findByText('Disc 1');
+  press('Play');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  act(() => audio.emit({kind: 'playing', positionMs: 30000, durationMs: 60000}));
+  fireEvent.press(await screen.findByLabelText('Now playing: One, Beta Band'));
+  expect(await screen.findByText('Playing from Zed')).toBeTruthy();
+  // The position, and Disc Two Opener's length in Up next.
+  expect(screen.getAllByText('0:30')).toHaveLength(2);
+  expect(screen.getByText('-0:30')).toBeTruthy();
+  press('Pause');
+  await waitFor(() => expect(audio.calls).toContain('pause'));
+  expect(await screen.findByLabelText('Play')).toBeTruthy();
+  press('Shuffle: Off');
+  expect(await screen.findByLabelText('Shuffle: On')).toBeTruthy();
+  press('Repeat: Off');
+  expect(await screen.findByLabelText('Repeat: All')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Remove Disc Two Opener from Up next'));
+  await waitFor(() => expect(player.state.upNext).toHaveLength(1));
+  fireEvent.press(screen.getByLabelText('Two'));
+  await waitFor(() => expect(player.state.song?.title).toBe('Two'));
+  press('Stop');
+  // Back to the album it was opened over.
+  expect(await screen.findByText('Disc 1')).toBeTruthy();
+  expect(player.state.song).toBeUndefined();
+});
+
+test('with nothing playing, Now playing says so', async () => {
+  await show({name: 'now-playing'});
+  expect(await screen.findByText('Nothing is playing')).toBeTruthy();
+});
