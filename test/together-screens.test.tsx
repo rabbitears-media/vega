@@ -4,6 +4,7 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-na
 import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
+import {PLATFORM} from '../src/app/link';
 import type {Together} from '../src/app/together';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
@@ -29,7 +30,7 @@ const member = (
   name,
   role: 'guest',
   deviceName: `${name}’s TV`,
-  platform: 'android',
+  platform: PLATFORM,
   present: true,
   joinedAt: `2026-12-14T10:0${n}:00Z`,
   ...extra,

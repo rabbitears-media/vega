@@ -74,7 +74,10 @@ export function linkAddress(base: string, publicUrl?: string): string {
 }
 
 /**
- * The server has no platform of Vega's own; Android is its nearest.
- * shortcut: report "android" until the server's Platform enum gains one for Vega.
+ * The platform this device reports to the server, the only place the app names
+ * one. The server's shared Platform enum has no `vega`, and released Apple and
+ * Android apps cannot decode an enum value they do not know; Android is the
+ * nearest value. Switch this to `'vega'` once the server's enum has it and the
+ * Apple and Android releases that decode unknown values are out.
  */
 export const PLATFORM: Schemas['Platform'] = 'android';
