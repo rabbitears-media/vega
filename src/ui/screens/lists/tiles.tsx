@@ -8,14 +8,18 @@ import {
   stationKey,
   type Station,
 } from '@rabbit-ears/core/stations';
+import {plural} from '@rabbit-ears/core/format';
+import {watchStatus} from '@rabbit-ears/core/watched';
 import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
+import {listCollections} from '../../../app/detail';
 import {readPlaylists, summary, type PlaylistKind, type PlaylistSummary} from '../../../app/lists';
 import {readStations} from '../../../app/lists-stations';
 import {Focusable} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
+import {Tile} from '../library/Tile';
 import {Art, px} from './art';
 import {useLive} from './use-live';
 
@@ -89,6 +93,34 @@ export function PlaylistTiles(p: {kind: PlaylistKind}) {
     <View style={styles.grid}>
       {value.map((playlist) => (
         <PlaylistTile key={playlist.id} playlist={playlist} />
+      ))}
+    </View>
+  );
+}
+
+/** The movie collections the profile may see, each a poster with its watch dot that opens it. */
+export function CollectionTiles() {
+  const model = useModel();
+  const nav = useNav();
+  const {value} = useLive(model, listCollections, ['library', 'watched'], 'collections');
+  if (!value) return <Text style={styles.empty}>Loading…</Text>;
+  if (!value.length) return <Text style={styles.empty}>No collections yet.</Text>;
+  return (
+    <View style={styles.grid}>
+      {value.map((c) => (
+        <View key={c.id} style={styles.cell}>
+          <Tile
+            title={c.name}
+            line={plural(c.movieCount, 'movie')}
+            art={c.posterUrl}
+            status={watchStatus({
+              total: c.movieCount,
+              watched: c.movieCount - c.unwatchedCount,
+              started: c.inProgress,
+            })}
+            onPress={() => nav.push({name: 'collection', params: {id: c.id}})}
+          />
+        </View>
       ))}
     </View>
   );
@@ -198,6 +230,7 @@ const styles = sheet({
   grid: {flexDirection: 'row', flexWrap: 'wrap', paddingLeft: gutter, paddingTop: 20},
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
   tile: {marginRight: 28, marginBottom: 40},
+  cell: {marginBottom: 40},
   tileFocused: {},
   // The art's border shows focus; a lift would clip at the grid's edge.
   art: {borderWidth: 4, borderColor: 'transparent'},
@@ -244,13 +277,17 @@ const styles = sheet({
   viewTextFocused: {color: colors.ground},
 });
 
-export type ListView = 'playlists' | 'stations';
+export type ListView = 'collections' | 'playlists' | 'stations';
 export const LIST_VIEW_TITLE: Record<ListView, string> = {
+  collections: 'Collections',
   playlists: 'Playlists',
   stations: 'Stations',
 };
 
-/** The list views a tab of kind offers after its own: Playlists to an adult, or a kid once one is shared with them. */
+/**
+ * The list views a tab of kind offers after its own: Collections on Movies,
+ * Playlists to an adult or a kid once one is shared with them, then Stations.
+ */
 export function useListViews(kind: PlaylistKind): ListView[] {
   const model = useModel();
   const adult = model.profile?.kind === 'adult';
@@ -260,11 +297,16 @@ export function useListViews(kind: PlaylistKind): ListView[] {
     ['playlists', 'library'],
     `offers-${kind}-${adult}`,
   );
-  return adult || value?.length ? ['playlists', 'stations'] : ['stations'];
+  return [
+    ...(kind === 'movies' ? (['collections'] as const) : []),
+    ...(adult || value?.length ? (['playlists'] as const) : []),
+    'stations',
+  ];
 }
 
-/** A tab's Playlists or Stations view. */
+/** A tab's Collections, Playlists or Stations view. */
 export function ListViewTiles(p: {view: ListView; kind: PlaylistKind}) {
+  if (p.view === 'collections') return <CollectionTiles />;
   return p.view === 'playlists' ? <PlaylistTiles kind={p.kind} /> : <StationTiles kind={p.kind} />;
 }
 

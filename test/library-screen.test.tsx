@@ -52,7 +52,7 @@ const names = () =>
   screen
     .getAllByRole('button')
     .map((b) => String(b.props.accessibilityLabel))
-    .filter((n) => !/^(Filter|Sort):|^(Movies|Shows|Playlists|Stations)$/.test(n));
+    .filter((n) => !/^(Filter|Sort):|^(Movies|Shows|Collections|Playlists|Stations)$/.test(n));
 
 const seeded = () => fixture.v1(undefined, true);
 
@@ -113,4 +113,28 @@ test('TV lists shows, and For is offered to an adult alone', async () => {
   fireEvent.press(screen.getByTestId('library-filter'));
   expect(screen.getByLabelText('In progress')).toBeTruthy();
   expect(screen.queryByText('For')).toBeNull();
+});
+
+test('Movies offers Collections after its own view, as Apple TV does, and a collection opens', async () => {
+  draw(await seeded());
+  await screen.findByText('9 movies', {}, {timeout: 20000});
+  const views = screen
+    .getAllByRole('button')
+    .map((b) => String(b.props.accessibilityLabel))
+    .filter((n) => /^(Movies|Collections|Playlists|Stations)$/.test(n));
+  expect(views).toEqual(['Movies', 'Collections', 'Playlists', 'Stations']);
+  fireEvent.press(screen.getByLabelText('Collections'));
+  expect(await screen.findByLabelText('Lent', {}, {timeout: 20000})).toBeTruthy();
+  expect(screen.getByText('2 movies')).toBeTruthy();
+  expect(screen.getByText('3 movies')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Picks'));
+  expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([
+    {name: 'collection', params: {id: uid(0x191)}},
+  ]);
+});
+
+test('TV has no Collections view', async () => {
+  draw(await seeded(), 'tv');
+  await screen.findByText('5 shows', {}, {timeout: 20000});
+  expect(screen.queryByLabelText('Collections')).toBeNull();
 });

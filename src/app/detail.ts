@@ -265,6 +265,16 @@ async function readCollections(
   return rows.map(toCollection);
 }
 
+/** The Movies tab's Collections view, by name; none before the first snapshot. */
+export function listCollections(replica: Replica, profileId: string): Promise<Collection[]> {
+  return replica
+    .read((db) => readCollections(db, profileId))
+    .catch((e) => {
+      if (e instanceof ReplicaEmpty) return [];
+      throw e;
+    });
+}
+
 /** The tracks of a media file, in stream order. */
 async function readTracks(db: Db, mediaFileId: string): Promise<Track[]> {
   const rows = await db.all(
