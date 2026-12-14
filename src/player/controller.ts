@@ -2,6 +2,7 @@
 // It drives an Output, keeps one playback session with the server, follows a
 // station's schedule or a Watch together's shared state, and at the end
 // offers what plays next. It knows no screen.
+import './intl';
 import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle, epTitle} from '@rabbit-ears/core/data';
 import {join} from '@rabbit-ears/core/format';

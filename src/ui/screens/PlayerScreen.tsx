@@ -77,10 +77,11 @@ export function PlayerScreen({params}: {params: Params}) {
     clearTimeout(idle.current);
     idle.current = setTimeout(() => setShown(false), IDLE_MS);
   }, []);
+  // Counted from when the picture starts, not from while it loads.
   useEffect(() => {
-    poke();
+    if (c.phase === 'playing') poke();
     return () => clearTimeout(idle.current);
-  }, [poke]);
+  }, [poke, c.phase]);
 
   const close = useCallback(
     (scope: 'self' | 'everyone' = 'self') => {
@@ -231,6 +232,7 @@ export function PlayerScreen({params}: {params: Params}) {
             durationMs={output.durationMs()}
             targetMs={target}
             live={c.live}
+            preferred={!!controls && !popup}
             onFocus={() => (onBar.current = true)}
             onPress={commit}
           />

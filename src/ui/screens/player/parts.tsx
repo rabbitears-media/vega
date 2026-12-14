@@ -1,10 +1,11 @@
 // The player's overlays: the seek bar and its buttons, the track and quality
 // menus, and the cards that take the screen (Up next, errors, leaving).
+import '../../../player/intl';
 import {clock, language} from '@rabbit-ears/core/format';
 import {pillText, qualityMenu, type Pick, type Stream} from '@rabbit-ears/core/quality';
 import type {Schemas} from '@rabbit-ears/core';
 import React from 'react';
-import {Text, View} from 'react-native';
+import {ScrollView, Text, View} from 'react-native';
 import type {SubtitleChoice} from '../../../player/controller';
 import {Button, Focusable} from '../../focus';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -15,6 +16,8 @@ export function SeekBar(p: {
   /** The pending position while scrubbing. */
   targetMs?: number;
   live: boolean;
+  /** Takes focus as it turns true: Vega drops focus from faded controls. */
+  preferred: boolean;
   onFocus: () => void;
   onPress: () => void;
 }) {
@@ -26,7 +29,7 @@ export function SeekBar(p: {
   return (
     <>
       <Focusable
-        preferred
+        preferred={p.preferred}
         testID="seek-bar"
         label={p.live ? 'Live' : `${clock(shown / 1000)} of ${clock(total / 1000)}`}
         hint={p.live ? 'Live' : 'Plays or pauses; left and right skip'}
@@ -94,28 +97,30 @@ export function Menu(p: {heading: string; rows: Row[]}) {
   return (
     <View style={styles.menu}>
       <Text style={styles.menuHeading}>{p.heading}</Text>
-      {p.rows.map((r) => (
-        <Focusable
-          key={r.key}
-          preferred={r.checked}
-          disabled={r.disabled}
-          label={r.title}
-          hint={r.detail}
-          onPress={r.onPress}
-          style={styles.row}
-          focusedStyle={styles.rowFocused}>
-          {(focused) => (
-            <View>
-              <Text style={[styles.rowTitle, focused && styles.dark, r.disabled && styles.dim]}>
-                {`${r.checked ? '✓ ' : '   '}${r.title}`}
-              </Text>
-              {r.detail ? (
-                <Text style={[styles.rowDetail, focused && styles.dark]}>{r.detail}</Text>
-              ) : null}
-            </View>
-          )}
-        </Focusable>
-      ))}
+      <ScrollView>
+        {p.rows.map((r) => (
+          <Focusable
+            key={r.key}
+            preferred={r.checked}
+            disabled={r.disabled}
+            label={r.title}
+            hint={r.detail}
+            onPress={r.onPress}
+            style={styles.row}
+            focusedStyle={styles.rowFocused}>
+            {(focused) => (
+              <View>
+                <Text style={[styles.rowTitle, focused && styles.dark, r.disabled && styles.dim]}>
+                  {`${r.checked ? '✓ ' : '   '}${r.title}`}
+                </Text>
+                {r.detail ? (
+                  <Text style={[styles.rowDetail, focused && styles.dark]}>{r.detail}</Text>
+                ) : null}
+              </View>
+            )}
+          </Focusable>
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -245,6 +250,7 @@ export const styles = sheet({
     right: gutter,
     bottom: 300,
     width: 720,
+    maxHeight: 700,
     backgroundColor: 'rgba(28,28,36,0.96)',
     borderRadius: 24,
     padding: 24,
