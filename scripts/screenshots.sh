@@ -5,12 +5,15 @@
 #
 #   scripts/screenshots.sh [shots, e.g. 01,05]
 #
-# The app is reinstalled with its data wiped, so every run starts from the server screen; it links by
-# the code it shows, which this script approves as SCREENSHOTS_EMAIL, so no password is ever typed on
-# the device. That device and its link are deleted again at the end, and this script's own API sign-ins
-# are kept between runs. The server is left as found: the movie's resume position at 2:48 and no Watch
-# Together this run opened. Passwords and tokens reach curl and jq on standard input, a descriptor or
-# the environment, never on a command line, where any local user's `ps` would show them.
+# The new build is installed over the app, keeping its sign-in, so runs add no devices to the server.
+# Only when the app shows the server screen, or was last signed in by this script to another server,
+# does it sign in again: the server, then the code the app shows, which this script approves as
+# SCREENSHOTS_EMAIL, so no password is ever typed on the device. That adds one device, kept for later
+# runs; the link is deleted at the end, and this script's own API sign-ins are kept between runs too.
+# An app signed in by hand to another server since is not noticed; wipe it first with `make run`.
+# The server is left as found: the movie's resume position at 2:48 and no Watch Together this run
+# opened. Passwords and tokens reach curl and jq on standard input, a descriptor or the environment,
+# never on a command line, where any local user's `ps` would show them.
 #
 # Vega has no UI tree to read, so the app writes `[rabbit-ears-ready] <marker>` to the device log as
 # each screen's content is in place (src/ui/ready.ts), and each step waits for the marker it expects;
@@ -102,14 +105,16 @@ ready_lines() {
         sed -n 's/.*\[rabbit-ears-ready\] //p' | tr -d '\r'
 }
 seen=0 matched=""
-# Waits up to seconds for the marker, or with `prefix` for one starting with it, newer than the last
-# one waited for, and leaves it in `matched`.
+# Waits up to seconds for the marker, any of several split by `|`, or with `prefix` for one starting
+# with it, newer than the last one waited for, and leaves it in `matched`.
 wait_for() { # marker [seconds] [prefix]
     local lines n deadline=$((SECONDS + ${2:-30}))
     while :; do
         lines="$(ready_lines || true)"
         n="$(tail -n "+$((seen + 1))" <<<"$lines" |
-            awk -v m="$1" -v p="${3:-}" 'index($0, m) == 1 && (p || $0 == m) { print NR; exit }' || true)"
+            awk -v m="$1" -v p="${3:-}" 'BEGIN { n = split(m, ms, "|") }
+            { for (i = 1; i <= n; i++) if (index($0, ms[i]) == 1 && (p || $0 == ms[i])) { print NR; exit } }' ||
+            true)"
         if [ -n "$n" ]; then
             seen=$((seen + n))
             matched="$(sed -n "${seen}p" <<<"$lines")"
@@ -149,9 +154,8 @@ shoot() { # name [wait]: waits for the art to load, then writes screenshots/tv/<
     echo "screenshots/tv/$name.png"
 }
 
-host_token="" guest_token="" link_id="" profile_id="" movie_id="" edition_id="" opened_before="" devices_before=""
+host_token="" guest_token="" link_id="" profile_id="" movie_id="" edition_id="" opened_before=""
 open_togethers() { call "$host_token" GET "/watch-together?itemId=$movie_id" | jq -r '.items[].id' | sort; }
-fire_tvs() { call "$host_token" GET /devices | jq -r '.items[] | select(.name == "Fire TV") | .id' | sort; }
 put_position() {
     call "$host_token" PUT "/profiles/$profile_id/watch-state/$movie_id" \
         "{\"watched\":false,\"positionMs\":$resume_ms,\"editionId\":\"$edition_id\"}" >/dev/null
@@ -166,9 +170,6 @@ restore() {
         done
         put_position || echo "screenshots: could not restore the resume position" >&2
     fi
-    for id in $(comm -13 <(printf '%s\n' "$devices_before") <(fire_tvs || true)); do
-        call "$host_token" DELETE "/devices/$id" >/dev/null || true
-    done
     [ -z "$link_id" ] || call "$host_token" DELETE "/household/device-links/$link_id" >/dev/null || true
 }
 trap restore EXIT
@@ -188,7 +189,6 @@ song_id="$(search "$song_title" | jq -r --arg t "$song_title" 'first(.songs[] | 
 [ -n "$movie_id" ] && [ -n "$song_id" ] || { echo "screenshots: the server lacks $movie_title or $song_title" >&2; exit 1; }
 edition_id="$(call "$host_token" GET "/items/$movie_id" | jq -r '.editions[0].id')"
 opened_before="$(open_togethers)"
-devices_before="$(fire_tvs)"
 put_position
 
 make --no-print-directory -C "$root" sims-up >/dev/null
@@ -199,25 +199,36 @@ follow_log
 # The follower begins with the journal's last lines, from before this run.
 sleep 2
 seen="$(ready_lines | wc -l)"
+# The server the app was last signed in to by this script; git-ignored.
+signed="$root/build/screenshots/signed-in.server"
 echo "Installing on the Virtual Device"
-timeout 180 vega run-app "$vpkg" "$component" -d VirtualDevice >/dev/null
-wait_for server 60
-
-# Sign in: the server, past the warning an unencrypted one brings, then the code it shows, approved here.
-server="$SCREENSHOTS_SERVER"
-# The Virtual Device reaches this Mac's loopback at 10.0.2.2.
-server="${server/\/\/127.0.0.1/\/\/10.0.2.2}"
-server="${server/\/\/localhost/\/\/10.0.2.2}"
-type_text "$server"
-press DOWN ENTER
-if [[ "$server" == http://* ]]; then
-    wait_for unencrypted
-    press LEFT ENTER
+timeout 180 vega device install-app -d VirtualDevice -p "$vpkg" >/dev/null
+timeout 60 vega device launch-app -d VirtualDevice --appName "$component" >/dev/null
+wait_for 'server|who' 60
+if [ "$matched" = who ] && [ "$(cat "$signed" 2>/dev/null)" != "$SCREENSHOTS_SERVER" ]; then
+    echo "Signed in elsewhere; reinstalling with the app's data wiped"
+    rm -f "$signed"
+    timeout 180 vega run-app "$vpkg" "$component" -d VirtualDevice >/dev/null
+    wait_for server 60
 fi
-wait_for 'link ' 30 prefix
-link_id="$(call "$host_token" POST "/link/${matched#link }/approve" | jq -r .id)"
-# The app polls its link every 5 seconds.
-wait_for who
+if [ "$matched" = server ]; then
+    # Sign in: the server, past the warning an unencrypted one brings, then the code it shows, approved here.
+    server="$SCREENSHOTS_SERVER"
+    # The Virtual Device reaches this Mac's loopback at 10.0.2.2.
+    server="${server/\/\/127.0.0.1/\/\/10.0.2.2}"
+    server="${server/\/\/localhost/\/\/10.0.2.2}"
+    type_text "$server"
+    press DOWN ENTER
+    if [[ "$server" == http://* ]]; then
+        wait_for unencrypted
+        press LEFT ENTER
+    fi
+    wait_for 'link ' 30 prefix
+    link_id="$(call "$host_token" POST "/link/${matched#link }/approve" | jq -r .id)"
+    # The app polls its link every 5 seconds.
+    wait_for who
+    printf '%s\n' "$SCREENSHOTS_SERVER" >"$signed"
+fi
 
 # Home from anywhere: a relaunch asks who is watching, and the first profile is the signed-in one.
 relaunch() {
@@ -228,7 +239,7 @@ relaunch() {
     wait_for home
 }
 
-# 05 Who's watching: Remember profile starts off, so a new sign-in asks.
+# 05 Who's watching: Remember profile is off, as a new sign-in leaves it, so a launch asks.
 shoot 05-whos-watching
 press ENTER
 
