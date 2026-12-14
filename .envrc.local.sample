@@ -6,3 +6,15 @@ source ~/vega/env
 # The device make run installs on: VirtualDevice, or a Fire TV's serial from
 # `vega device list`.
 export DEVICE=VirtualDevice
+
+# make screenshots-tv: the demo server, the adult whose profile the shots show,
+# and the adult who joins their Watch Together.
+export SCREENSHOTS_SERVER=https://rabbit-ears-demo.legitimate.enterprises
+export SCREENSHOTS_EMAIL=replace-me
+export SCREENSHOTS_PASSWORD=replace-me
+export SCREENSHOTS_GUEST_EMAIL=replace-me
+export SCREENSHOTS_GUEST_PASSWORD=replace-me
+# Another server names a movie, a song and a resume point within the movie.
+# export SCREENSHOTS_MOVIE="Sprite Fright"
+# export SCREENSHOTS_SONG="Monkeys Spinning Monkeys"
+# export SCREENSHOTS_RESUME_MS=168000

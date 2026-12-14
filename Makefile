@@ -13,7 +13,7 @@ CORE_URL      = https://github.com/legitimate-enterprises/rabbit-ears/releases/d
 SHOTS        ?= build/screenshots
 
 .DEFAULT_GOAL := help
-.PHONY: help deps core generate build run sim sims-up sims-down screenshot test test-unit style lint drift format clean
+.PHONY: help deps core generate build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -41,7 +41,7 @@ run: ## Install the release build on DEVICE and launch it
 	$(VEGA) timeout 180 vega run-app $(VPKG) $(COMPONENT) -d $(DEVICE)
 
 sims-up: ## Start the Vega Virtual Device with a window, leaving a running one alone
-	$(VEGA) timeout 30 vega virtual-device status | grep -q 'is running' || { $(VEGA) timeout 420 vega virtual-device start --timeout 360; }
+	$(VEGA) timeout 30 vega virtual-device status | grep -q '"running":true' || { $(VEGA) timeout 420 vega virtual-device start --timeout 360; }
 
 sims-down: ## Stop the Vega Virtual Device
 	$(VEGA) timeout 120 vega virtual-device stop
@@ -51,9 +51,17 @@ sim: build sims-up ## Build, start the Virtual Device and run the app on it
 
 screenshot: ## Capture the Virtual Device's screen into SHOTS (build/screenshots by default)
 	@mkdir -p "$(SHOTS)"
-	@( echo "auth $$(cat ~/.emulator_console_auth_token)"; sleep 0.5; echo "screenrecord screenshot $(abspath $(SHOTS))"; sleep 2; echo quit ) \
-		| timeout 10 nc 127.0.0.1 5554 >/dev/null
+	@# The console port is the Virtual Device's own, from its qemu's -ports flag.
+	@port="$$($(VEGA) timeout 30 vega virtual-device status 2>/dev/null | jq -r '.process_ids.qemu // empty' \
+		| xargs ps -o command= -p 2>/dev/null | sed -nE 's/.* -ports ([0-9]+),.*/\1/p')"; \
+	[ -n "$$port" ] || { echo "the Virtual Device is not running" >&2; exit 1; }; \
+	( echo "auth $$(cat ~/.emulator_console_auth_token)"; sleep 0.5; echo "screenrecord screenshot $(abspath $(SHOTS))"; sleep 2; echo quit ) \
+		| timeout 10 nc 127.0.0.1 "$$port" >/dev/null
 	@ls -t "$(SHOTS)" | head -1
+
+# The store set under screenshots/tv, from the server .envrc.local names.
+screenshots-tv: build ## TV store screenshots on the Virtual Device (ONLY=01,05 for some)
+	scripts/screenshots.sh $(ONLY)
 
 test: style lint test-unit build ## Every gate CI enforces
 
