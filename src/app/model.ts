@@ -66,6 +66,16 @@ export class AppModel {
     return (this.me?.profiles ?? []).filter((p) => !p.pending && !p.revokedAt);
   }
 
+  /** What this device keeps across launches, for the settings that are its own. */
+  get storage(): Storage {
+    return this.o.storage;
+  }
+
+  /** The app's error reporter, whose recent errors Troubleshooting lists. */
+  get reporter(): Reporter {
+    return this.o.reporter;
+  }
+
   /** An image or stream URL path the server gives, made absolute. */
   url(path: string): string {
     return this.base + path;
@@ -165,6 +175,17 @@ export class AppModel {
     this.me = undefined;
     this.profile = undefined;
     this.go({kind: 'server'});
+  }
+
+  /** Drops the replica and what it has not sent, then loads the snapshot again, signed in as before. */
+  async clearLocalData() {
+    await this.session?.end(true);
+    await this.openSession();
+    if (this.profile && this.session) {
+      this.session.replica.profile = this.profile.id;
+      this.session.follow();
+    }
+    this.changed();
   }
 
   /** Reports e, and shows message when given. */

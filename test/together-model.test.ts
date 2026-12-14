@@ -1,0 +1,360 @@
+// Avery (1) opens Watch Together on a title (20); Helga (2) and Jason (3) are
+// other profiles the server lets Avery see, and it names no one else.
+import {TogetherBannerModel, TogetherModel, type Together} from '../src/app/together';
+import {FakeServer} from './support/fake-server';
+import {uid} from './support/fixture';
+
+let server: FakeServer;
+beforeEach(() => {
+  jest.useFakeTimers({doNotFake: ['nextTick', 'setImmediate']});
+  server = new FakeServer();
+});
+afterEach(() => jest.useRealTimers());
+
+const member = (
+  n: number,
+  name: string,
+  extra: Partial<Together['members'][number]> = {},
+): Together['members'][number] => ({
+  accountId: uid(n),
+  name,
+  role: 'guest',
+  deviceName: `${name}’s TV`,
+  platform: 'android',
+  present: true,
+  joinedAt: `2026-12-14T10:0${n}:00Z`,
+  ...extra,
+});
+
+const together = (extra: Partial<Together> = {}): Together =>
+  ({
+    id: uid(50),
+    itemId: uid(20),
+    kind: 'movie',
+    title: 'Dune',
+    status: 'open',
+    started: false,
+    members: [member(2, 'Helga')],
+    joinBy: '2026-12-14T11:00:00Z',
+    joinMsLeft: 1000,
+    playing: false,
+    positionMs: 0,
+    version: 1,
+    serverTime: '2026-12-14T10:00:00Z',
+    openedAt: '2026-12-14T10:00:00Z',
+    serverTimeMs: 1000,
+    effectiveAtMs: 0,
+    effectivePositionMs: 0,
+    ...extra,
+  } as Together);
+
+const mine = (n = 1) => member(n, 'Avery', {thisDevice: true});
+
+const model = () => new TogetherModel({api: server.api(), itemId: uid(20), profileId: uid(1)});
+
+test('an open one this device is not in is an invite that says whom to join', async () => {
+  server.on('GET /watch-together', () => ({body: {items: [together()]}}));
+  const t = model();
+  await t.refresh();
+  expect(server.sent[0].query.get('itemId')).toBe(uid(20));
+  expect(t.current).toBeUndefined();
+  expect(t.joinLabel).toBe('Join Helga');
+  expect(t.canOpen).toBe(false);
+});
+
+test('an ended one is not offered', async () => {
+  server.on('GET /watch-together', () => ({body: {items: [together({status: 'ended'})]}}));
+  const t = model();
+  await t.refresh();
+  expect(t.joinLabel).toBeUndefined();
+  expect(t.canOpen).toBe(true);
+});
+
+test('joining takes this device into the lobby, named as You beside the others', async () => {
+  const joined = together({members: [member(2, 'Helga'), mine()], version: 2});
+  server.on('GET /watch-together', () => ({body: {items: [together()]}}));
+  server.on(`POST /watch-together/${uid(50)}/join`, () => ({body: joined}));
+  const t = model();
+  await t.refresh();
+  await t.join();
+  expect(server.sent[1].query.get('waits')).toBe('true');
+  expect(t.inLobby).toBe(true);
+  expect(t.lobbyHeading).toBe('Watch Together · 2 here');
+  expect(t.lobbyMembers.map((m) => m.name)).toEqual(['Helga', 'You']);
+  expect(t.syncLabel).toBe('In sync with Helga');
+  expect(t.joinLabel).toBeUndefined();
+  expect(t.error).toBeUndefined();
+});
+
+test('opening one makes a lobby of one, which is Watch Together alone', async () => {
+  server.on('POST /watch-together', () => ({
+    status: 201,
+    body: together({members: [mine()]}),
+  }));
+  const t = model();
+  await t.open();
+  expect(server.sent[0].body).toEqual({itemId: uid(20)});
+  expect(t.syncLabel).toBe('Watch Together');
+  expect(t.stillWatching).toBeUndefined();
+});
+
+test('a refused action shows the server’s words and changes nothing', async () => {
+  server.on('POST /watch-together', () => ({
+    status: 404,
+    body: {code: 'not_found', message: 'That title isn’t for you.'},
+  }));
+  const t = model();
+  await t.open();
+  expect(t.error).toBe('That title isn’t for you.');
+  expect(t.current).toBeUndefined();
+});
+
+test('Play Together plays for every member from the shared position and the start opens the player once', async () => {
+  const lobby = together({members: [mine(), member(2, 'Helga')], positionMs: 5000});
+  const playing = {...lobby, playing: true, started: true, version: 2, effectivePositionMs: 5000};
+  server.on('POST /watch-together', () => ({status: 201, body: lobby}));
+  server.on(`PUT /watch-together/${uid(50)}/state`, () => ({body: playing}));
+  const t = model();
+  const starts: number[] = [];
+  t.onStart = (ms) => starts.push(ms);
+  await t.open();
+  await t.playTogether();
+  const put = server.sent[1];
+  expect(put.body).toEqual({playing: true, positionMs: 5000});
+  expect(starts).toEqual([5000]);
+  expect(t.inLobby).toBe(false);
+  // The same start, heard again, opens no second player.
+  await t.playTogether();
+  expect(starts).toEqual([5000]);
+});
+
+test('an answer older than one applied is dropped', async () => {
+  const t = model();
+  server.on('POST /watch-together', () => ({
+    status: 201,
+    body: together({members: [mine()], version: 5}),
+  }));
+  await t.open();
+  server.on('POST /watch-together', () => ({
+    status: 201,
+    body: together({members: [mine(), member(2, 'Helga')], version: 4}),
+  }));
+  await t.open();
+  expect(t.current?.version).toBe(5);
+  expect(t.lobbyMembers).toHaveLength(1);
+});
+
+test('leaving takes this device out at once, and a later answer for it is ignored', async () => {
+  server.on('POST /watch-together', () => ({status: 201, body: together({members: [mine()]})}));
+  server.on(`DELETE /watch-together/${uid(50)}`, () => ({status: 204}));
+  const t = model();
+  await t.open();
+  await t.leave();
+  expect(t.current).toBeUndefined();
+  const del = server.sent.at(-1)!;
+  expect([del.method, del.query.get('scope')]).toEqual(['DELETE', 'self']);
+  server.on('GET /watch-together', () => ({body: {items: [together({members: [mine()]})]}}));
+  await t.refresh();
+  expect(t.current).toBeUndefined();
+  expect(t.joinLabel).toBeUndefined();
+});
+
+test('End for All says everyone, and another’s ending closes it with who did it', async () => {
+  server.on('POST /watch-together', () => ({status: 201, body: together({members: [mine()]})}));
+  server.on(`DELETE /watch-together/${uid(50)}`, () => ({status: 204}));
+  const a = model();
+  await a.open();
+  await a.endForAll();
+  expect(server.sent.at(-1)!.query.get('scope')).toBe('everyone');
+
+  const b = model();
+  server.on('POST /watch-together', () => ({
+    status: 201,
+    body: together({id: uid(51), members: [mine(), member(2, 'Helga')]}),
+  }));
+  await b.open();
+  server.on(`GET /watch-together/${uid(51)}`, () => ({
+    body: together({
+      id: uid(51),
+      status: 'ended',
+      version: 9,
+      endedById: uid(2),
+      endedByName: 'Helga',
+    }),
+  }));
+  expect(await (b as unknown as {read(h: boolean): Promise<boolean>}).read(true)).toBe(true);
+  expect(b.current).toBeUndefined();
+  expect(b.ending).toEqual({notice: 'Helga ended Watch Together'});
+});
+
+test('members who leave a Watch Together that goes on are named for a few seconds', async () => {
+  const t = model();
+  server.on('POST /watch-together', () => ({
+    status: 201,
+    body: together({members: [mine(), member(2, 'Helga'), member(3, 'Jason')]}),
+  }));
+  await t.open();
+  server.on('POST /watch-together', () => ({
+    status: 201,
+    body: together({members: [mine()], version: 2}),
+  }));
+  await t.open();
+  expect(t.leftNotice).toBe('Helga and Jason left');
+  jest.advanceTimersByTime(4000);
+  expect(t.leftNotice).toBeUndefined();
+});
+
+test('what the player says while others watch', async () => {
+  server.on('POST /watch-together', () => ({
+    status: 201,
+    body: together({
+      members: [mine(), member(2, 'Helga'), member(3, 'Jason')],
+      pausedById: uid(2),
+      pausedByName: 'Helga',
+    }),
+  }));
+  const t = model();
+  await t.open();
+  expect(t.stillWatching).toBe('Helga and Jason are still watching Dune.');
+  expect(t.pausedNotice).toBe('Helga paused');
+});
+
+test('the profile’s own other device is named by its device, and lists beside this one', async () => {
+  const other = member(1, 'Avery', {thisDevice: false, deviceName: 'Bedroom'});
+  server.on('POST /watch-together', () => ({
+    status: 201,
+    body: together({members: [mine(), other]}),
+  }));
+  const t = model();
+  await t.open();
+  expect(t.lobbyMembers.map((m) => m.name)).toEqual(['You', 'Bedroom']);
+  expect(t.others).toEqual(['Bedroom']);
+});
+
+test('a screen that shows it keeps it current, and the last to close leaves after a moment', async () => {
+  server.on('GET /watch-together', () => ({body: {items: [together()]}}));
+  server.on('POST /watch-together', () => ({status: 201, body: together({members: [mine()]})}));
+  server.on(`DELETE /watch-together/${uid(50)}`, () => ({status: 204}));
+  const t = new TogetherModel({
+    api: server.api(),
+    itemId: uid(20),
+    profileId: uid(1),
+    sleep: () => new Promise(() => {}),
+  });
+  const release = t.acquire();
+  const second = t.acquire();
+  await Promise.resolve();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(t.joinLabel).toBe('Join Helga');
+  await t.open();
+  release();
+  jest.advanceTimersByTime(1000);
+  expect(t.current).toBeDefined();
+  second();
+  jest.advanceTimersByTime(1000);
+  await jest.advanceTimersByTimeAsync(0);
+  expect(t.current).toBeUndefined();
+  expect(server.sent.at(-1)!.method).toBe('DELETE');
+});
+
+test('an attached player follows the shared state through the core sync and leaves with the model', async () => {
+  jest.useRealTimers();
+  const lobby = together({members: [mine()], serverTimeMs: Date.now()});
+  server.on('POST /watch-together', () => ({status: 201, body: lobby}));
+  server.on(`GET /watch-together/${uid(50)}`, () => ({
+    body: {
+      ...lobby,
+      playing: true,
+      started: true,
+      version: 2,
+      serverTimeMs: Date.now(),
+      effectiveAtMs: Date.now() - 10,
+      effectivePositionMs: 60000,
+    },
+  }));
+  const t = model();
+  await t.open();
+  const port = {
+    paused: jest.fn(() => true),
+    ms: jest.fn(() => 0),
+    play: jest.fn(),
+    pause: jest.fn(),
+    seek: jest.fn(),
+  };
+  const sync = t.attach(port);
+  expect(sync).toBe(t.player);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(port.play).toHaveBeenCalled();
+  expect(port.seek).toHaveBeenCalledWith(expect.any(Number));
+  expect(port.seek.mock.calls[0][0]).toBeGreaterThanOrEqual(60000);
+  expect(t.current?.version).toBe(2);
+  t.detach();
+  expect(t.player).toBeUndefined();
+  expect(sync?.stopped).toBe(true);
+});
+
+// The banner
+
+const banner = () => new TogetherBannerModel({api: server.api(), profileId: uid(1)});
+
+test('the banner names each person once and offers the newest this device is not in', async () => {
+  const twoDevices = [
+    member(2, 'Helga'),
+    member(2, 'Helga', {deviceName: 'Kitchen'}),
+    member(3, 'Jason'),
+  ];
+  server.on('GET /watch-together', () => ({
+    body: {
+      items: [
+        together({id: uid(51), members: [mine()], title: 'Mine'}),
+        together({id: uid(52), members: twoDevices, title: 'Dune'}),
+        together({id: uid(53), title: 'Older'}),
+      ],
+    },
+  }));
+  const b = banner();
+  await b.refresh();
+  expect(b.shown?.id).toBe(uid(52));
+  expect(b.text).toBe('Helga and Jason are in a Watch Together for Dune.');
+  expect(b.faces.map((m) => m.name)).toEqual(['Helga', 'Jason']);
+});
+
+test('dismissing a banner moves to the next, and none left hides it', async () => {
+  server.on('GET /watch-together', () => ({
+    body: {
+      items: [together({id: uid(52), title: 'Dune'}), together({id: uid(53), title: 'Arrival'})],
+    },
+  }));
+  const b = banner();
+  await b.refresh();
+  expect(b.text).toBe('Helga is in a Watch Together for Dune.');
+  b.dismiss();
+  expect(b.text).toBe('Helga is in a Watch Together for Arrival.');
+  b.dismiss();
+  expect(b.text).toBeUndefined();
+  // Asked again, a dismissed one stays hidden.
+  await b.refresh();
+  expect(b.text).toBeUndefined();
+});
+
+test('joining from the banner says which title to open, and a refusal stays shown', async () => {
+  server.on('GET /watch-together', () => ({body: {items: [together({id: uid(52)})]}}));
+  server.on(`POST /watch-together/${uid(52)}/join`, () => ({
+    body: together({id: uid(52), members: [member(2, 'Helga'), mine()], version: 2}),
+  }));
+  const b = banner();
+  await b.refresh();
+  const joined = await b.join();
+  expect(joined?.itemId).toBe(uid(20));
+  expect(b.text).toBeUndefined();
+
+  server.on('GET /watch-together', () => ({body: {items: [together({id: uid(54)})]}}));
+  server.on(`POST /watch-together/${uid(54)}/join`, () => ({
+    status: 404,
+    body: {code: 'not_found', message: 'Gone.'},
+  }));
+  await b.refresh();
+  expect(await b.join()).toBeUndefined();
+  expect(b.error).toBe('Gone.');
+  expect(b.text).toBeDefined();
+});

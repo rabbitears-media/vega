@@ -1,0 +1,297 @@
+// The account screens drawn for Avery (1), an adult of household 7 with Sam
+// (3), a kid; Fran (9) of another household is only visiting.
+import type {Schemas} from '@rabbit-ears/core';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import React from 'react';
+import {Text} from 'react-native';
+import type {AppModel, Profile} from '../src/app/model';
+import {ActionQueue} from '../src/sync/queue';
+import type {SyncSession} from '../src/sync/session';
+import {ModelContext} from '../src/ui/model-context';
+import {NavProvider, useNav} from '../src/ui/nav';
+import {changelog} from '../src/app/account';
+import * as account from '../src/ui/screens/account';
+import entries from '../changelog-vega.json';
+import {BASE, FakeServer} from './support/fake-server';
+import {Fixture, account as insertAccount, uid} from './support/fixture';
+
+let fixture: Fixture;
+let server: FakeServer;
+beforeEach(() => {
+  fixture = new Fixture();
+  server = new FakeServer();
+});
+afterEach(() => fixture.remove());
+
+const person = (n: number, name: string, extra: object = {}) =>
+  ({id: uid(n), name, kind: 'adult', pending: false, hasPin: false, ...extra} as Profile);
+
+const avery = person(1, 'Avery');
+const profiles = [avery, person(3, 'Sam', {kind: 'kid'}), person(9, 'Fran', {present: true})];
+
+async function appModel(active: Profile = avery, extra: object = {}) {
+  const replica = await fixture.v1(async (db) => {
+    await insertAccount(db, 1, 'Avery');
+    await insertAccount(db, 3, 'Sam', 'kid');
+  });
+  const queue = new ActionQueue({
+    replica,
+    api: server.api(),
+    debounce: () => new Promise(() => {}),
+  });
+  const kept = new Map<string, string>();
+  const calls: string[] = [];
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: active,
+    me: {
+      device: {id: uid(30), name: 'Living room'},
+      household: {id: uid(7), name: 'Avery’s'},
+      activeProfileId: active.id,
+      profiles,
+    } as unknown as Schemas['Me'],
+    session: {replica, queue, engine: {}} as unknown as SyncSession,
+    auth: {},
+    url: (p: string) => BASE + p,
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    reporter: {recent: [], version: '0.51.0'},
+    storage: {
+      get: (k: string) => kept.get(k),
+      set: (k: string, v?: string) => (v === undefined ? kept.delete(k) : kept.set(k, v)),
+    },
+    switchProfile: async () => {
+      calls.push('switch');
+    },
+    signOut: async () => {
+      calls.push('signOut');
+    },
+    clearLocalData: async () => {
+      calls.push('clear');
+    },
+    ...extra,
+  } as unknown as AppModel;
+  return {model, replica, calls, kept};
+}
+
+function Pushed() {
+  const nav = useNav();
+  return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
+}
+
+const mount = (model: AppModel, ui: React.ReactNode) =>
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        {ui}
+        <Pushed />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+
+const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
+
+test('Preferences lists an adult’s sections with what each is set to, and opens What’s new', async () => {
+  const {model} = await appModel();
+  mount(model, <account.Preferences />);
+  expect(await screen.findByText('Browsing')).toBeTruthy();
+  for (const t of ['Playback', 'This Fire TV', 'Household', 'What’s new', 'Troubleshooting'])
+    expect(screen.getByText(t)).toBeTruthy();
+  await waitFor(() => expect(screen.getByText('Kids’ content shown')).toBeTruthy());
+  expect(screen.getByText('10 s ahead, 10 s back')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('section-whats-new'));
+  expect(pushed()).toEqual([{name: 'whats-new'}]);
+});
+
+test('Preferences offers a kid Playback alone, and switching profile and signing out', async () => {
+  const {model, calls} = await appModel(profiles[1]);
+  mount(model, <account.Preferences />);
+  expect(await screen.findByText('Playback')).toBeTruthy();
+  for (const t of ['Browsing', 'This Fire TV', 'Household', 'Troubleshooting'])
+    expect(screen.queryByText(t)).toBeNull();
+  fireEvent.press(screen.getByText('Switch profile'));
+  fireEvent.press(screen.getByText('Sign out'));
+  expect(calls).toEqual(['switch', 'signOut']);
+});
+
+test('a Playback setting saves at once, in the replica and in the queue, and the page shows it', async () => {
+  const {model, replica} = await appModel();
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-playback'));
+  expect(await screen.findByText('Autoplay')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('autoplay'));
+  await waitFor(() => expect(screen.getByLabelText('Autoplay, Off')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('skip-forward'));
+  await waitFor(() => expect(screen.getByLabelText('Skip forward, 20 seconds')).toBeTruthy());
+  const [row] = await replica.read((db) =>
+    db.all('SELECT no_autoplay, skip_forward_seconds FROM account WHERE name = ?', ['Avery']),
+  );
+  expect(row).toEqual({no_autoplay: 1, skip_forward_seconds: 20});
+  const queued = await replica.read((db) =>
+    db.all('SELECT operation_id FROM queue.action ORDER BY seq'),
+  );
+  expect(queued.map((q) => q.operation_id)).toEqual([
+    'setProfilePreferences',
+    'setProfilePreferences',
+  ]);
+});
+
+test('a refused save is shown under the settings', async () => {
+  const {model} = await appModel(avery, {session: undefined});
+  server.on(`PUT /profiles/${uid(1)}/preferences`, () => ({
+    status: 403,
+    body: {code: 'forbidden', message: 'Not yours.'},
+  }));
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-playback'));
+  fireEvent.press(await screen.findByTestId('autoplay'));
+  expect(await screen.findByText('Not yours.')).toBeTruthy();
+});
+
+test('the language picker lists the library’s languages and saves the one chosen', async () => {
+  const {model, replica} = await appModel();
+  server.on('GET /track-languages', () => ({body: {audio: ['eng', 'jpn'], subtitle: []}}));
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-playback'));
+  fireEvent.press(await screen.findByTestId('audio-language'));
+  expect(await screen.findByTestId('language-jpn')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('language-jpn'));
+  await waitFor(async () =>
+    expect(
+      await replica.read((db) =>
+        db.all('SELECT audio_language FROM account WHERE name = ?', ['Avery']),
+      ),
+    ).toEqual([{audio_language: 'jpn'}]),
+  );
+  expect(await screen.findByLabelText('Audio language, Japanese')).toBeTruthy();
+});
+
+test('Home rows turn off and move, and Continue watching is not among them', async () => {
+  const {model, replica} = await appModel();
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-browsing'));
+  expect(await screen.findByText('Continue watching is always first.')).toBeTruthy();
+  expect(screen.queryByTestId('home-continue_watching')).toBeNull();
+  fireEvent.press(screen.getByTestId('home-next_up'));
+  await waitFor(() => expect(screen.getByLabelText('Next up, Off')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('home-on_now-up'));
+  await waitFor(async () =>
+    expect(
+      (
+        await replica.read((db) => db.all('SELECT kind FROM home_row ORDER BY position'))
+      ).map((r) => r.kind),
+    ).toEqual(['on_now', 'next_up', 'occasion', 'recently_added', 'new_videos']),
+  );
+  expect(screen.getByTestId('home-next_up-up')).toBeTruthy();
+});
+
+test('This Fire TV remembers the profile and then offers to skip its PIN', async () => {
+  const {model, kept} = await appModel();
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-device'));
+  expect(screen.queryByTestId('skip-pin')).toBeNull();
+  fireEvent.press(await screen.findByTestId('remember'));
+  expect(kept.get('remember')).toBe('1');
+  fireEvent.press(await screen.findByTestId('skip-pin'));
+  expect(kept.get('skip-pin')).toBe('1');
+  fireEvent.press(screen.getByTestId('remember'));
+  expect(kept.has('skip-pin')).toBe(false);
+  expect(screen.queryByTestId('skip-pin')).toBeNull();
+});
+
+test('Household lists the device household’s adults and kids, and not an adult who only visits', async () => {
+  const {model} = await appModel();
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-household'));
+  expect(await screen.findByText('Avery’s')).toBeTruthy();
+  expect(screen.getByText('Avery')).toBeTruthy();
+  expect(screen.getByText('Sam')).toBeTruthy();
+  expect(screen.queryByText('Fran')).toBeNull();
+});
+
+test('What’s new shows the bundled changelog', () => {
+  render(<account.WhatsNew />);
+  expect(screen.getByText('What’s new')).toBeTruthy();
+  const [newest] = changelog(entries);
+  expect(screen.getByText(newest.date)).toBeTruthy();
+  expect(screen.getByText(`•  ${newest.changes[0]}`)).toBeTruthy();
+});
+
+test('Troubleshooting shows the details, sends them, and asks before it clears', async () => {
+  const {model, calls, kept} = await appModel();
+  kept.set('remember', '1');
+  server.on('GET /health', () => ({
+    body: {status: 'ok', version: '0.51.0', setupRequired: false, passwordReset: false},
+  }));
+  server.on('POST /client-errors', () => ({status: 204}));
+  mount(model, <account.Troubleshooting />);
+  expect(await screen.findByText('Server version')).toBeTruthy();
+  expect(screen.getByText('Living room · ' + uid(30))).toBeTruthy();
+  fireEvent.press(screen.getByTestId('send'));
+  expect(await screen.findByText('Sent to your server')).toBeTruthy();
+  expect(server.paths('POST')).toEqual(['/client-errors']);
+
+  fireEvent.press(screen.getByTestId('clear-reset'));
+  expect(await screen.findByText('Reset this Fire TV?')).toBeTruthy();
+  fireEvent.press(screen.getByText('Cancel'));
+  expect(await screen.findByText('Send to server log')).toBeTruthy();
+  expect(calls).toEqual([]);
+
+  fireEvent.press(screen.getByTestId('clear-reset'));
+  fireEvent.press(await screen.findByText('Reset'));
+  await waitFor(() => expect(calls).toEqual(['signOut']));
+  expect(kept.has('remember')).toBe(false);
+});
+
+test('Clear cached data waits for the server and, once confirmed, loads the library again', async () => {
+  const {model, calls} = await appModel();
+  server.on('GET /health', () => ({
+    body: {status: 'ok', version: '0.51.0', setupRequired: false, passwordReset: false},
+  }));
+  mount(model, <account.Troubleshooting />);
+  fireEvent.press(await screen.findByTestId('clear-cache'));
+  fireEvent.press(await screen.findByText('Clear'));
+  await waitFor(() => expect(calls).toEqual(['clear']));
+});
+
+test('household choice asks which household, their own first, and sends the one picked', async () => {
+  const choose = jest.fn(() => Promise.resolve());
+  render(
+    <account.HouseholdChoiceScreen
+      households={[
+        {id: uid(7), name: 'Avery'},
+        {id: uid(8), name: 'Fran'},
+      ]}
+      choose={choose}
+    />,
+  );
+  expect(screen.getByText('Which household is this Fire TV in?')).toBeTruthy();
+  expect(screen.getByLabelText('Avery’s household, yours')).toBeTruthy();
+  expect(screen.getByLabelText('Fran’s household, visiting')).toBeTruthy();
+  fireEvent.press(screen.getByTestId(`household-${uid(8)}`));
+  expect(choose).toHaveBeenCalledWith({id: uid(8), name: 'Fran'});
+});
+
+test('a household choice that fails stays on screen with the reason, ready to try again', async () => {
+  const choose = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('Changes made here haven’t reached the server yet.'))
+    .mockResolvedValue(undefined);
+  render(
+    <account.HouseholdChoiceScreen
+      households={[
+        {id: uid(7), name: 'Avery'},
+        {id: uid(8), name: 'Fran'},
+      ]}
+      choose={choose}
+    />,
+  );
+  await act(async () => fireEvent.press(screen.getByTestId(`household-${uid(8)}`)));
+  expect(await screen.findByText('Changes made here haven’t reached the server yet.')).toBeTruthy();
+  await act(async () => fireEvent.press(screen.getByTestId(`household-${uid(8)}`)));
+  expect(choose).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText('Changes made here haven’t reached the server yet.')).toBeNull();
+});
