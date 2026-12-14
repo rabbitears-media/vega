@@ -113,7 +113,7 @@ test('details offers Join naming the earliest member, under the usual actions', 
   expect(takeMarkers()).toContain('together lobby');
   // The lobby takes the place of the actions.
   expect(screen.queryByText('Play')).toBeNull();
-  expect(screen.getByText('You')).toBeTruthy();
+  expect(screen.getByText('This device')).toBeTruthy();
   expect(screen.getByText('Helga')).toBeTruthy();
   expect(screen.getByText('The lobby will stay open until someone presses play.')).toBeTruthy();
 });

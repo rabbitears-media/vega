@@ -24,6 +24,9 @@ export type {Member, Port, Together};
 const isOpen = (wt: Together) => wt.status !== 'ended';
 const inIt = (wt: Together, me: string) => wt.members.some((m) => mine(m, me));
 
+/** A member as the lobby names them: this device as This device, else as core names them. */
+const called = (m: Member, me: string) => (mine(m, me) ? 'This device' : named(m, me));
+
 /** A held read stays open this long at most before the server answers unchanged. */
 const POLL_MS = 5000;
 /** A viewer that closes and comes back within this keeps its place, as a player rebuilt in place does. */
@@ -94,10 +97,10 @@ export class TogetherModel {
     return this.current && `${WATCH_TOGETHER} · ${this.current.members.length} here`;
   }
 
-  /** Each member, earliest first, this device's as "You". */
+  /** Each member, earliest first, this device's as "This device". */
   get lobbyMembers(): {name: string; member: Member}[] {
     return (this.current?.members ?? []).map((member) => ({
-      name: named(member, this.o.profileId),
+      name: called(member, this.o.profileId),
       member,
     }));
   }
@@ -328,7 +331,7 @@ export class TogetherModel {
         !after.members.some((a) => a.accountId === m.accountId && a.joinedAt === m.joinedAt),
     );
     if (!gone.length) return;
-    this.leftNotice = `${listed(gone.map((m) => named(m, me)))} left`;
+    this.leftNotice = `${listed(gone.map((m) => called(m, me)))} left`;
     clearTimeout(this.noticeTimer);
     this.noticeTimer = setTimeout(() => {
       this.leftNotice = undefined;
