@@ -53,7 +53,8 @@ export function Album({params}: {params: Params}) {
             <Text style={styles.line}>
               {join(
                 album.year,
-                `${plural(album.songCount, 'song')} · ${minutes(album.durationMs)}`,
+                plural(album.songCount, 'song'),
+                minutes(album.durationMs),
                 album.lossless && 'Lossless',
               )}
             </Text>
