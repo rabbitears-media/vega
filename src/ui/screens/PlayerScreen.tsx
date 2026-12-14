@@ -361,6 +361,16 @@ export function PlayerScreen({params}: {params: Params}) {
           />
         </View>
       ) : null}
+      {c.phase === 'asking' ? (
+        <Card
+          title={c.asking!}
+          buttons={[
+            {title: 'Move here', onPress: () => c.answer('move')},
+            {title: 'Watch together', onPress: () => c.answer('together')},
+            {title: 'Cancel', onPress: () => c.answer(undefined)},
+          ]}
+        />
+      ) : null}
       {c.phase === 'failed' ? (
         <Card
           title={c.error ?? 'Playback failed.'}

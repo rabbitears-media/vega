@@ -5,7 +5,8 @@
 import './intl';
 import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle, epTitle} from '@rabbit-ears/core/data';
-import {join} from '@rabbit-ears/core/format';
+import {clock, join} from '@rabbit-ears/core/format';
+import {follow as followLive, type LiveEvent} from '@rabbit-ears/core/live';
 import {
   AUTO,
   initialPick,
@@ -22,7 +23,13 @@ import {
   type OnAir,
   type Tuned,
 } from '@rabbit-ears/core/stations';
-import {Sync, quit, type Port, type Together} from '@rabbit-ears/core/together';
+import {
+  Sync,
+  join as joinTogether,
+  quit,
+  type Port,
+  type Together,
+} from '@rabbit-ears/core/together';
 import {network, snapshot, type Env} from './capabilities';
 import {cueAt, parseCues, type Cue} from './cues';
 import type {Output, OutputState} from './player';
@@ -33,6 +40,8 @@ import {PlaybackSession, type ItemStart, type Start} from './session';
 export type SubtitleChoice = 'off' | 'forced' | string;
 
 export type Phase =
+  /** The title plays on another device of the profile: Move here, Watch together or Cancel. */
+  | 'asking'
   | 'starting'
   | 'playing'
   /** A station with nothing on; lines say what and when. */
@@ -46,6 +55,14 @@ export interface UpNextCard {
   title: string;
   start: ItemStart;
 }
+
+/** An answer to the handoff question; undefined is Cancel. */
+export type Handoff = 'move' | 'together' | undefined;
+
+type Session = Schemas['PlaybackSession'];
+
+/** How long the handoff question waits for the server; a later answer plays unasked. */
+const ASK_LIMIT_MS = 3000;
 
 /** What the route was given; every value a string. */
 export type Params = Record<string, string | undefined>;
@@ -105,8 +122,10 @@ export class PlayerController {
   together: Together | undefined;
   /** Set when the player should close: the screen pops itself. */
   done = false;
-  /** A word for the viewer after a Watch together ends. */
+  /** A word for the viewer after a Watch together ends, or a session moves. */
   notice: string | undefined;
+  /** The handoff question, as "Playing on Living Room at 41:12". */
+  asking: string | undefined;
 
   private session: PlaybackSession | undefined;
   private start: Start;
@@ -116,6 +135,8 @@ export class PlayerController {
   private wake: ReturnType<typeof setTimeout> | undefined;
   private sync: Sync | undefined;
   private offShared: (() => void) | undefined;
+  private offLive: (() => void) | undefined;
+  private answered: ((h: Handoff) => void) | undefined;
   private played = false;
   private buffering = false;
   private stopped = false;
@@ -148,6 +169,8 @@ export class PlayerController {
     try {
       if ('stationId' in this.start) return await this.tune();
       if (this.o.params.together) await this.join(this.o.params.together);
+      else if (this.o.params.startMs === undefined && !(await this.handOff(this.start))) return;
+      this.offLive = followLive(this.o.api, {onEvents: (es) => this.heardLive(es)});
       await Promise.all([this.name(this.start.itemId), this.begin(this.start)]);
       this.bg(this.findNext());
     } catch (e) {
@@ -215,6 +238,11 @@ export class PlayerController {
     }
   }
 
+  /** Answers the handoff question. */
+  answer(h: Handoff) {
+    this.answered?.(h);
+  }
+
   /** Cancel on the Up next card: the player closes. */
   cancelUpNext() {
     this.upNext = undefined;
@@ -236,6 +264,8 @@ export class PlayerController {
     this.stopped = true;
     this.phase = 'closed';
     clearTimeout(this.wake);
+    this.offLive?.();
+    this.answered?.(undefined);
     const shared = this.o.shared;
     if (this.offShared && shared) {
       this.offShared();
@@ -559,6 +589,102 @@ export class PlayerController {
       ).catch(() => undefined);
       if (st && !this.stopped && this.phase === 'playing') this.onAir(st.onAir);
     }, at);
+  }
+
+  // Handoff ----------------------------------------------------------------
+
+  /**
+   * Asks first when the title plays on another device of the profile; false
+   * when Cancel closed the player. Move here starts where it was there;
+   * Watch together opens one from that session, which that device joins.
+   */
+  private async handOff(start: ItemStart): Promise<boolean> {
+    const there = await this.elsewhere(start.itemId);
+    if (!there || this.stopped) return !this.stopped;
+    this.asking = `Playing on ${there.deviceName} at ${clock(there.positionMs / 1000)}`;
+    this.phase = 'asking';
+    this.changed();
+    const h = await new Promise<Handoff>((r) => (this.answered = r));
+    this.answered = undefined;
+    this.asking = undefined;
+    if (!h || this.stopped) {
+      this.finish();
+      return false;
+    }
+    this.phase = 'starting';
+    this.changed();
+    if (h === 'move') {
+      const moved = await ok(
+        this.o.api.POST('/playback/sessions/{sessionId}/move', {
+          params: {path: {sessionId: there.id}},
+        }),
+      );
+      start.positionMs = moved.positionMs;
+    } else {
+      const wt = await ok(
+        this.o.api.POST('/watch-together', {body: {itemId: start.itemId, fromSessionId: there.id}}),
+      );
+      await this.join(wt.id);
+    }
+    return true;
+  }
+
+  /** The profile's session on itemId on another device; none when the server can't say in time. */
+  private async elsewhere(itemId: string): Promise<Session | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<undefined>(
+      (r) => (timer = setTimeout(() => r(undefined), ASK_LIMIT_MS)),
+    );
+    const asked = ok(this.o.api.GET('/playback/sessions', {params: {query: {itemId}}})).then(
+      (p) => p.items.find((s) => !s.thisDevice),
+      () => undefined,
+    );
+    try {
+      return await Promise.race([asked, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Another device took this session, or opened a Watch together from it. */
+  private heardLive(events: LiveEvent[]) {
+    const id = this.session?.stream?.sessionId;
+    for (const e of events) {
+      if (this.stopped || !id || e.sessionId !== id) continue;
+      if (e.kind === 'playback' && e.change === 'moved') this.bg(this.moved(id));
+      if (e.kind === 'watch_together' && e.change === 'opened' && e.watchTogetherId)
+        this.bg(this.asked(e.watchTogetherId));
+    }
+  }
+
+  /** The session ended there: the player closes and says where it went. */
+  private async moved(sessionId: string) {
+    clearInterval(this.reporter);
+    this.reporter = undefined;
+    this.session = undefined;
+    const to = await ok(
+      this.o.api.GET('/playback/sessions/{sessionId}', {params: {path: {sessionId}}}),
+    ).then(
+      (s) => s.movedToDeviceName,
+      () => undefined,
+    );
+    this.notice = `Moved to ${to ?? 'another device'}`;
+    this.finish();
+  }
+
+  /** Joins it and plays for both from here; nothing follows in a Watch together. */
+  private async asked(id: string) {
+    if (this.together) return;
+    await joinTogether(this.o.api, id);
+    this.together = await ok(
+      this.o.api.PUT('/watch-together/{watchTogetherId}/state', {
+        params: {path: {watchTogetherId: id}, query: {waits: true}},
+        body: {playing: true, positionMs: Math.round(this.o.output.positionMs())},
+      }),
+    );
+    this.next = undefined;
+    this.follow();
+    this.changed();
   }
 
   // Watch together ---------------------------------------------------------

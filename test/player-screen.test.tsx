@@ -36,7 +36,7 @@ function Stack() {
   return <Text testID="stack">{nav.stack.map((r) => r.name).join(',')}</Text>;
 }
 
-function Push() {
+function Push({params = {id: uid(11), startMs: '0'}}: {params?: Record<string, string>}) {
   const nav = useNav();
   const pushed = React.useRef(false);
   React.useEffect(() => {
@@ -44,7 +44,7 @@ function Push() {
     pushed.current = true;
   }, [nav]);
   const top = nav.stack[nav.stack.length - 1];
-  return top ? <PlayerScreen params={{id: uid(11), startMs: '0'}} /> : null;
+  return top ? <PlayerScreen params={params} /> : null;
 }
 
 /** A press and its release, as the remote sends them. */
@@ -220,3 +220,43 @@ test('scrubbing shows the frame and chapter there; a held key scans; Down opens 
   view.unmount();
   await act(settle);
 }, 30000);
+
+test('a title playing on another device asks first, and Move here plays it here from there', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  server.on('GET /playback/sessions', () => ({
+    body: {
+      items: [{id: uid(301), deviceName: 'Living Room', thisDevice: false, positionMs: 2_472_000}],
+    },
+  }));
+  server.on(`POST /playback/sessions/${uid(301)}/move`, () => ({body: {positionMs: 2_472_000}}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Push params={{id: uid(11)}} />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Playing on Living Room at 41:12')).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Watch together'})).toBeTruthy();
+  expect(server.paths('POST')).toEqual([]);
+  fireEvent.press(screen.getByRole('button', {name: 'Move here'}));
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  await act(settle);
+  expect(
+    server.sent.find((x) => x.path === '/playback/sessions' && x.method === 'POST')?.body,
+  ).toMatchObject({positionMs: 2_472_000});
+});

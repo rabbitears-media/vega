@@ -460,3 +460,162 @@ test('the details’ Watch together keeps the player in step: its end closes it 
   expect(left).toEqual(['everyone', 'detach']);
   expect(listeners.size).toBe(0);
 });
+
+// Handoff -----------------------------------------------------------------
+
+const there = {
+  id: uid(301),
+  itemId: uid(11),
+  deviceId: uid(77),
+  deviceName: 'Living Room',
+  platform: 'web',
+  thisDevice: false,
+  positionMs: 2_472_000,
+  createdAt: '2026-12-14T20:00:00Z',
+  modifiedAt: '2026-12-14T20:41:12Z',
+};
+const together = (over: Record<string, unknown> = {}) => ({
+  id: uid(90),
+  itemId: uid(11),
+  status: 'started',
+  started: true,
+  members: [],
+  playing: true,
+  positionMs: 2_472_000,
+  effectivePositionMs: 2_472_000,
+  version: 3,
+  serverTimeMs: Date.now(),
+  effectiveAtMs: Date.now(),
+  ...over,
+});
+
+/** The open player stops at the handoff question; answers the question. */
+async function asked(c: PlayerController) {
+  for (let i = 0; i < 50 && c.phase !== 'asking'; i++) await settle();
+  return c.asking;
+}
+
+function playing(server: FakeServer) {
+  server.on('GET /playback/sessions', () => ({
+    body: {items: [{...there, id: uid(300), thisDevice: true}, there]},
+  }));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+}
+
+test('a title playing on another device asks first; Move here plays it here from where it was', async () => {
+  const {server, output, c} = setup({});
+  playing(server);
+  server.on(`POST /playback/sessions/${uid(301)}/move`, () => ({
+    body: {...there, positionMs: 2_473_000, endedAt: '2026-12-14T20:41:13Z'},
+  }));
+  const opening = c.open();
+  expect(await asked(c)).toBe('Playing on Living Room at 41:12');
+  expect(server.paths('POST')).toEqual([]);
+  expect(output.loads).toEqual([]);
+  c.answer('move');
+  await opening;
+  expect(server.sent.find((s) => s.path === '/playback/sessions')?.query.get('itemId')).toBe(
+    uid(11),
+  );
+  expect(body(server, 'POST', '/playback/sessions')[0].positionMs).toBe(2_473_000);
+  expect(c.phase).toBe('playing');
+  await c.close();
+});
+
+test('Cancel on the handoff question closes the player without playing', async () => {
+  const {server, c} = setup({});
+  playing(server);
+  const opening = c.open();
+  await asked(c);
+  c.answer(undefined);
+  await opening;
+  expect(c.done).toBe(true);
+  expect(server.paths('POST')).toEqual([]);
+  await c.close();
+});
+
+test('Watch together on the handoff question opens one from that session and plays in it', async () => {
+  const {server, output, c} = setup({});
+  playing(server);
+  server.on('POST /watch-together', () => ({status: 201, body: together()}));
+  server.on(`GET /watch-together/${uid(90)}`, () => ({body: together()}));
+  const opening = c.open();
+  await asked(c);
+  c.answer('together');
+  await opening;
+  expect(body(server, 'POST', '/watch-together')).toEqual([
+    {itemId: uid(11), fromSessionId: uid(301)},
+  ]);
+  expect(c.together?.id).toBe(uid(90));
+  expect(body(server, 'POST', '/playback/sessions')[0].positionMs).toBe(2_472_000);
+  expect(output.loads[0].paused).toBe(true);
+  await c.close();
+});
+
+test('a route that says where to start, and a Watch together, never ask', async () => {
+  const {server, c} = setup({startMs: '0'});
+  playing(server);
+  await c.open();
+  expect(server.paths('GET')).not.toContain('/playback/sessions');
+  expect(c.phase).toBe('playing');
+  await c.close();
+});
+
+test('a session another device moved closes the player saying where it went', async () => {
+  const {server, output, c} = setup({startMs: '0'});
+  playing(server);
+  let tell: (a: {status?: number; body?: unknown}) => void = () => {};
+  server.queue('GET /events', {body: {cursor: '1', resync: false, events: []}});
+  server.on('GET /events', () => new Promise((r) => (tell = r)));
+  server.on(`GET /playback/sessions/${uid(201)}`, () => ({
+    body: {...there, id: uid(201), movedToDeviceName: 'Kitchen iPad'},
+  }));
+  await c.open();
+  await settle();
+  tell({
+    body: {
+      cursor: '2',
+      resync: false,
+      events: [
+        {kind: 'playback', change: 'moved', sessionId: uid(999)},
+        {kind: 'playback', change: 'moved', sessionId: uid(201)},
+      ],
+    },
+  });
+  for (let i = 0; i < 20 && !c.done; i++) await settle();
+  expect(c.done).toBe(true);
+  expect(c.notice).toBe('Moved to Kitchen iPad');
+  await c.close();
+  // Its session already ended there; closing never ends it again at this position.
+  expect(server.paths('DELETE')).toEqual([]);
+  expect(output.stopped).toBe(true);
+});
+
+test('a Watch together another device opened from this session is joined, playing from here', async () => {
+  const {server, output, c} = setup({startMs: '0'});
+  playing(server);
+  let tell: (a: {status?: number; body?: unknown}) => void = () => {};
+  server.on('GET /events', () => new Promise((r) => (tell = r)));
+  server.on(`POST /watch-together/${uid(90)}/join`, () => ({body: together()}));
+  server.on(`PUT /watch-together/${uid(90)}/state`, () => ({body: together({version: 4})}));
+  await c.open();
+  await settle();
+  output.position = 61_000;
+  tell({
+    body: {
+      cursor: '2',
+      resync: false,
+      events: [
+        {kind: 'watch_together', change: 'opened', sessionId: uid(201), watchTogetherId: uid(90)},
+      ],
+    },
+  });
+  for (let i = 0; i < 20 && !c.together; i++) await settle();
+  expect(c.together?.version).toBe(4);
+  expect(body(server, 'PUT', `/watch-together/${uid(90)}/state`)).toEqual([
+    {playing: true, positionMs: 61_000},
+  ]);
+  expect(c.next).toBeUndefined();
+  await c.close();
+});
