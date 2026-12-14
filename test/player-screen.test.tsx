@@ -216,6 +216,8 @@ test('scrubbing shows the frame and chapter there; a held key scans; Down opens 
   fireEvent.press(screen.getByTestId('seek-bar'));
   send('down');
   expect(screen.getByTestId('chapter-strip')).toBeTruthy();
+  // Below the seek bar, as on Apple TV, in place of the buttons.
+  expect(screen.queryByText('Subtitles')).toBeNull();
   fireEvent.press(screen.getAllByLabelText('1 · Opening')[0]);
   expect(out.seeks.at(-1)).toBe(0);
   expect(screen.queryByTestId('chapter-strip')).toBeNull();

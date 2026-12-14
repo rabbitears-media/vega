@@ -267,27 +267,29 @@ export function PlayerScreen({params}: {params: Params}) {
                   </Text>
                 ) : null}
               </View>
-              <View style={styles.buttons}>
-                {c.live ? null : (
+              {strip ? null : (
+                <View style={styles.buttons}>
+                  {c.live ? null : (
+                    <ControlButton
+                      title={pillLabel(stream, c.adjusting)}
+                      onPress={() => setPopup('quality')}
+                      onFocus={() => (onBar.current = false)}
+                    />
+                  )}
                   <ControlButton
-                    title={pillLabel(stream, c.adjusting)}
-                    onPress={() => setPopup('quality')}
+                    title="Subtitles"
+                    onPress={() => setPopup('subtitles')}
                     onFocus={() => (onBar.current = false)}
                   />
-                )}
-                <ControlButton
-                  title="Subtitles"
-                  onPress={() => setPopup('subtitles')}
-                  onFocus={() => (onBar.current = false)}
-                />
-                {c.next && !c.together ? (
-                  <ControlButton
-                    title="Next"
-                    onPress={() => c.playNext()}
-                    onFocus={() => (onBar.current = false)}
-                  />
-                ) : null}
-              </View>
+                  {c.next && !c.together ? (
+                    <ControlButton
+                      title="Next"
+                      onPress={() => c.playNext()}
+                      onFocus={() => (onBar.current = false)}
+                    />
+                  ) : null}
+                </View>
+              )}
             </View>
           ) : null}
           <SeekBar
@@ -308,18 +310,18 @@ export function PlayerScreen({params}: {params: Params}) {
             onFocus={() => (onBar.current = true)}
             onPress={commit}
           />
+          {strip ? (
+            <ChapterStrip
+              chapters={chapters}
+              playing={chapterAt(chapters, position)}
+              frame={(ms) => frame(ms + 1000)}
+              play={(ms) => {
+                setStrip(false);
+                c.seek(ms);
+              }}
+            />
+          ) : null}
         </View>
-      ) : null}
-      {strip && c.phase === 'playing' ? (
-        <ChapterStrip
-          chapters={chapters}
-          playing={chapterAt(chapters, position)}
-          frame={(ms) => frame(ms + 1000)}
-          play={(ms) => {
-            setStrip(false);
-            c.seek(ms);
-          }}
-        />
       ) : null}
       {popup === 'quality' && stream ? (
         <Menu

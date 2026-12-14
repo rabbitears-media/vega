@@ -288,7 +288,7 @@ export const styles = sheet({
   },
   previewImage: {width: 316, height: 178, borderRadius: 8},
   previewFrame: {width: '100%', height: '100%'},
-  strip: {position: 'absolute', left: 0, right: 0, bottom: 40, paddingLeft: gutter},
+  strip: {marginTop: 28},
   chapter: {width: 360, marginRight: 28, padding: 8, borderRadius: 16},
   chapterFocused: {backgroundColor: colors.raised},
   chapterFrame: {
