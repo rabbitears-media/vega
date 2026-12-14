@@ -119,7 +119,6 @@ export class W3cOutput implements Output {
         bufferingGoal: source.bufferGoalSeconds ?? 10,
         bufferBehind: 10,
         retryParameters: {maxAttempts: 3},
-        infiniteLiveStreamDuration: true,
       },
       manifest: {
         hls: {useSafariBehaviorForLive: false, disableClosedCaptionsDetection: true},
