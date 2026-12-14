@@ -1,0 +1,65 @@
+name: ci
+
+# Each job is one `make` target on Linux. The Vega SDK installs only through
+# Amazon's own installer, so `make build` and the Virtual Device run on the
+# owner's Mac, not here.
+#
+# `branches` is spelled out: a bare `push:` also matches tags.
+#
+# One run at a time per branch, so a burst of pushes does not stack runs; a
+# push that arrives while another waits takes its place.
+on:
+  push:
+    branches: ['**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Each job keeps its own: a cache holds only what the job that first
+      # saved it downloaded.
+      - &npm-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ github.job }}-${{ hashFiles('package-lock.json') }}
+      - run: make deps
+      - run: make style
+
+  lint:
+    needs: style
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - *npm-cache
+      - run: make deps
+      - run: make lint
+
+  test-unit:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - *npm-cache
+      - run: make deps
+      - run: make test-unit
