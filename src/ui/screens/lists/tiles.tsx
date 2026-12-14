@@ -8,7 +8,7 @@ import {
   stationKey,
   type Station,
 } from '@rabbit-ears/core/stations';
-import React, {useEffect, useState} from 'react';
+import React, {useEffect} from 'react';
 import {Text, View} from 'react-native';
 import {readPlaylists, summary, type PlaylistKind, type PlaylistSummary} from '../../../app/lists';
 import {readStations} from '../../../app/lists-stations';
@@ -180,18 +180,6 @@ export function StationTiles(p: {kind: PlaylistKind}) {
       ))}
     </View>
   );
-}
-
-/** Home's On now row: the stations that are on the air or about to be. */
-export function useOnNow(): Station[] | undefined {
-  const model = useModel();
-  const [now] = useState(() => new Date());
-  return useLive(
-    model,
-    (replica, profileId) => readStations(replica, profileId, {now}),
-    ['stations', 'library', 'playlists'],
-    'on-now',
-  ).value;
 }
 
 const styles = sheet({
