@@ -1,0 +1,360 @@
+// A music queue played through a fake output against a fake server: each song
+// its own playback session, started when it starts, reported every 10
+// seconds and ended when it stops.
+import type {Song} from '../src/app/music';
+import {MusicPlayer} from '../src/app/music-player';
+import {FakeServer} from './support/fake-server';
+import {uid} from './support/fixture';
+import {FakeAudio} from './music-support';
+
+const song = (n: number, title: string): Song => ({
+  id: uid(n),
+  libraryId: uid(100),
+  albumId: uid(30),
+  albumTitle: 'Zed',
+  albumArtistId: uid(20),
+  artistId: uid(20),
+  artistName: 'Beta Band',
+  title,
+  durationMs: 60000,
+  lossless: false,
+});
+const SONGS = [song(40, 'One'), song(41, 'Two'), song(42, 'Three')];
+const ME = uid(1);
+
+let server: FakeServer;
+let audio: FakeAudio;
+let sessions: number;
+/** Songs the server cannot start, by id. */
+let refuse: Set<string>;
+
+const made: MusicPlayer[] = [];
+afterEach(async () => {
+  for (const p of made.splice(0)) await p.stop();
+});
+
+function player(o: Partial<ConstructorParameters<typeof MusicPlayer>[0]> = {}) {
+  const p = new MusicPlayer({
+    api: server.api(),
+    profileId: ME,
+    output: audio,
+    snapshot: async () => ({}) as never,
+    resolve: (p) => `http://server.test${p}`,
+    random: () => 0,
+    ...o,
+  });
+  made.push(p);
+  return p;
+}
+
+beforeEach(() => {
+  server = new FakeServer();
+  audio = new FakeAudio();
+  sessions = 0;
+  refuse = new Set();
+  server.on('POST /playback/sessions', (_, body) => {
+    const itemId = (body as {itemId: string}).itemId;
+    if (refuse.has(itemId)) return {status: 409, body: {code: 'conflict', message: 'no'}};
+    const n = ++sessions;
+    return {
+      status: 201,
+      body: {sessionId: uid(900 + n), streamUrl: `/stream/${itemId}`, positionMs: 0},
+    };
+  });
+  for (let n = 1; n < 30; n++) {
+    server.on(`DELETE /playback/sessions/${uid(900 + n)}`, () => ({status: 204}));
+    server.on(`PUT /playback/sessions/${uid(900 + n)}/position`, () => ({status: 204}));
+    server.on(`POST /playback/sessions/${uid(900 + n)}/events`, () => ({
+      body: {action: 'restart', stream: {sessionId: uid(900 + n), streamUrl: '/stream/again', positionMs: 5000}},
+    }));
+  }
+});
+
+const titles = (p: MusicPlayer) => [p.state.song?.title, ...p.state.upNext.map((s) => s.title)];
+const sent = (method: string, path: RegExp | string) =>
+  server.sent.filter(
+    (s) => s.method === method && (typeof path === 'string' ? s.path === path : path.test(s.path)),
+  );
+
+test('play starts a session for the song and plays its stream from where it says', async () => {
+  const p = player();
+  await p.play(SONGS, {start: 1, from: 'Zed', playlistId: uid(77)});
+  expect(sent('POST', '/playback/sessions')[0].body).toMatchObject({
+    profileId: ME,
+    itemId: uid(41),
+    positionMs: 0,
+    playlistId: uid(77),
+    snapshot: {},
+  });
+  expect(audio.loaded).toEqual([{url: `http://server.test/stream/${uid(41)}`, startMs: 0}]);
+  expect(audio.calls).toEqual(['load', 'play']);
+  expect(p.state).toMatchObject({active: true, playing: true, from: 'Zed'});
+  expect(titles(p)).toEqual(['Two', 'Three']);
+});
+
+test('the output’s position and length reach the state; a pause there shows as paused', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  audio.emit({kind: 'playing', positionMs: 1500, durationMs: 60000});
+  expect(p.state).toMatchObject({positionMs: 1500, durationMs: 60000, playing: true, loading: false});
+  audio.emit({kind: 'paused', positionMs: 2500, durationMs: 60000});
+  expect(p.state).toMatchObject({positionMs: 2500, playing: false});
+  audio.emit({kind: 'loading'});
+  expect(p.state.loading).toBe(true);
+});
+
+test('a song that ends ends its session at its position and the next song starts', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  audio.emit({kind: 'playing', positionMs: 59000, durationMs: 60000});
+  audio.emit({kind: 'ended'});
+  await flush();
+  const end = sent('DELETE', /sessions\//)[0];
+  expect(end.path).toBe(`/playback/sessions/${uid(901)}`);
+  expect(end.query.get('positionMs')).toBe('59000');
+  expect(sent('POST', '/playback/sessions').map((s) => (s.body as {itemId: string}).itemId)).toEqual([
+    uid(40),
+    uid(41),
+  ]);
+  expect(p.state.song?.title).toBe('Two');
+});
+
+test('the queue running out stops it and empties the queue', async () => {
+  const p = player();
+  await p.play(SONGS, {start: 2, from: 'Zed'});
+  audio.emit({kind: 'ended'});
+  await flush();
+  expect(p.state).toMatchObject({song: undefined, active: false, playing: false, upNext: []});
+  expect(audio.calls).toContain('stop');
+  expect(sent('DELETE', /sessions\//)).toHaveLength(1);
+});
+
+test('repeat all wraps to the first song; repeat one holds the song when it ends but not on next', async () => {
+  const p = player();
+  p.setRepeat('all');
+  await p.play(SONGS, {start: 2, from: 'Zed'});
+  audio.emit({kind: 'ended'});
+  await flush();
+  expect(p.state.song?.title).toBe('One');
+  p.setRepeat('one');
+  audio.emit({kind: 'ended'});
+  await flush();
+  expect(p.state.song?.title).toBe('One');
+  expect(sent('POST', '/playback/sessions')).toHaveLength(3);
+  await p.next();
+  expect(p.state.song?.title).toBe('Two');
+  expect(p.state.repeat).toBe('one');
+});
+
+test('repeat cycles off, all, one and keeps its mode across a new play', async () => {
+  const p = player();
+  expect(p.cycleRepeat()).toBe('all');
+  expect(p.cycleRepeat()).toBe('one');
+  expect(p.cycleRepeat()).toBe('off');
+  p.setRepeat('all');
+  await p.play(SONGS, {from: 'Zed'});
+  expect(p.state.repeat).toBe('all');
+});
+
+test('previous restarts a song past three seconds, else steps back, wrapping only on repeat', async () => {
+  const p = player();
+  await p.play(SONGS, {start: 1, from: 'Zed'});
+  audio.emit({kind: 'playing', positionMs: 4000, durationMs: 60000});
+  await p.previous();
+  expect(audio.calls).toContain('seek 0');
+  expect(p.state.song?.title).toBe('Two');
+  audio.emit({kind: 'playing', positionMs: 1000, durationMs: 60000});
+  await p.previous();
+  expect(p.state.song?.title).toBe('One');
+  audio.emit({kind: 'playing', positionMs: 1000, durationMs: 60000});
+  audio.calls.length = 0;
+  await p.previous();
+  expect(audio.calls).toEqual(['seek 0']);
+  expect(p.state.song?.title).toBe('One');
+  p.setRepeat('all');
+  await p.previous();
+  expect(p.state.song?.title).toBe('Three');
+});
+
+test('next at the end of a queue that does not repeat stops', async () => {
+  const p = player();
+  await p.play(SONGS, {start: 2, from: 'Zed'});
+  await p.next();
+  expect(p.state.song).toBeUndefined();
+});
+
+test('shuffle keeps the playing song first and deals the rest; off restores the order around it', async () => {
+  let r = 0.99;
+  const p = player({random: () => r});
+  await p.play([...SONGS, song(43, 'Four')], {start: 2, from: 'Zed'});
+  p.setShuffle(true);
+  expect(p.state.shuffle).toBe(true);
+  expect(p.state.song?.title).toBe('Three');
+  expect(new Set(p.state.upNext.map((s) => s.title))).toEqual(new Set(['One', 'Two', 'Four']));
+  // r near 1 never swaps, so the deal keeps the order it started from: nothing is lost.
+  r = 0;
+  p.setShuffle(true);
+  expect(titles(p)).not.toEqual(['Three', 'One', 'Two', 'Four']);
+  p.setShuffle(false);
+  expect(p.state.shuffle).toBe(false);
+  expect(titles(p)).toEqual(['Three', 'Four']);
+});
+
+test('Shuffle on a play starts at a random song and every song stays in the queue', async () => {
+  const p = player({random: () => 0.5});
+  await p.play([...SONGS, song(43, 'Four')], {from: 'Zed', shuffled: true});
+  expect(p.state.song?.title).toBe('Three');
+  expect(p.state.shuffle).toBe(true);
+  expect([...titles(p)].sort()).toEqual(['Four', 'One', 'Three', 'Two']);
+});
+
+test('a plain play after a shuffled one is not shuffled', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed', shuffled: true});
+  await p.play(SONGS, {from: 'Zed'});
+  expect(p.state.shuffle).toBe(false);
+  expect(titles(p)).toEqual(['One', 'Two', 'Three']);
+});
+
+test('Up next plays an entry, removes one or clears them, and the same song can queue twice', async () => {
+  const p = player();
+  await p.play([...SONGS, SONGS[0]], {from: 'Zed'});
+  expect(titles(p)).toEqual(['One', 'Two', 'Three', 'One']);
+  p.removeFromUpNext(p.state.upNext[0]);
+  expect(titles(p)).toEqual(['One', 'Three', 'One']);
+  await p.jump(p.state.upNext[1]);
+  expect(titles(p)).toEqual(['One']);
+  expect(p.state.upNext).toEqual([]);
+  await p.play(SONGS, {from: 'Zed'});
+  p.clearUpNext();
+  expect(titles(p)).toEqual(['One']);
+});
+
+test('a chosen song that cannot start is told once and leaves the one playing', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  refuse.add(uid(41));
+  await p.jump(p.state.upNext[0]);
+  expect(p.state.alert).toBe('“Two” can’t be played');
+  expect(p.state.song?.title).toBe('One');
+  expect(p.state.active).toBe(true);
+  p.dismissAlert();
+  expect(p.state.alert).toBeUndefined();
+});
+
+test('a queued song that cannot start is skipped, and three in a row stop it with one alert', async () => {
+  const p = player();
+  await p.play([...SONGS, song(43, 'Four'), song(44, 'Five'), song(45, 'Six')], {from: 'Zed'});
+  refuse.add(uid(41));
+  audio.emit({kind: 'ended'});
+  await flush();
+  expect(p.state.song?.title).toBe('Three');
+  expect(p.state.alert).toBeUndefined();
+  refuse.add(uid(43)).add(uid(44)).add(uid(45));
+  audio.emit({kind: 'ended'});
+  await flush();
+  expect(p.state.alert).toBe('These songs can’t be played');
+  expect(p.state.active).toBe(false);
+});
+
+test('a stream the output refuses is reported and the server’s new stream plays', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  audio.emit({kind: 'playing', positionMs: 3000, durationMs: 60000});
+  audio.emit({kind: 'failed', message: 'codec'});
+  await flush();
+  expect(sent('POST', /events$/)[0].body).toEqual({kind: 'client_failure', positionMs: 3000, reason: 'codec'});
+  expect(audio.loaded.at(-1)).toEqual({url: 'http://server.test/stream/again', startMs: 5000});
+});
+
+test('a failure the server has no answer to ends the session and tells the person', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  server.on(`POST /playback/sessions/${uid(901)}/events`, () => ({
+    status: 409,
+    body: {code: 'conflict', message: 'none left'},
+  }));
+  audio.emit({kind: 'failed', message: 'codec'});
+  await flush();
+  expect(p.state.alert).toBe('“One” can’t be played');
+  expect(p.state.active).toBe(false);
+  expect(p.state.song?.title).toBe('One');
+});
+
+test('pausing reports the position; resuming plays on, or starts a new session where the server ended it', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  audio.emit({kind: 'playing', positionMs: 8000, durationMs: 60000});
+  await p.pause();
+  expect(p.state.playing).toBe(false);
+  expect(sent('PUT', /position$/).at(-1)!.body).toEqual({positionMs: 8000, paused: true});
+  await p.resume();
+  expect(p.state.playing).toBe(true);
+  expect(sent('PUT', /position$/).at(-1)!.body).toEqual({positionMs: 8000, paused: false});
+  expect(sent('POST', '/playback/sessions')).toHaveLength(1);
+  await p.pause();
+  server.on(`PUT /playback/sessions/${uid(901)}/position`, () => ({
+    status: 404,
+    body: {code: 'not_found', message: 'gone'},
+  }));
+  await p.resume();
+  const starts = sent('POST', '/playback/sessions');
+  expect(starts).toHaveLength(2);
+  expect(starts[1].body).toMatchObject({itemId: uid(40), positionMs: 8000});
+});
+
+test('every ten seconds the position goes to the server', async () => {
+  jest.useFakeTimers();
+  try {
+    const p = player();
+    await p.play(SONGS, {from: 'Zed'});
+    audio.emit({kind: 'playing', positionMs: 10000, durationMs: 60000});
+    await jest.advanceTimersByTimeAsync(10000);
+    expect(sent('PUT', /position$/)).toHaveLength(1);
+    await jest.advanceTimersByTimeAsync(10000);
+    expect(sent('PUT', /position$/)).toHaveLength(2);
+    await p.stop();
+    await jest.advanceTimersByTimeAsync(30000);
+    expect(sent('PUT', /position$/)).toHaveLength(2);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('stop ends the session and empties the queue; a start that finishes after it is ended unplayed', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  await p.stop();
+  expect(p.state).toMatchObject({song: undefined, active: false, upNext: []});
+  expect(sent('DELETE', /sessions\//)).toHaveLength(1);
+  let release!: () => void;
+  server.on('POST /playback/sessions', () =>
+    new Promise((r) => (release = () => r({status: 201, body: {sessionId: uid(950), streamUrl: '/x', positionMs: 0}}))),
+  );
+  server.on(`DELETE /playback/sessions/${uid(950)}`, () => ({status: 204}));
+  const starting = p.play(SONGS, {from: 'Zed'});
+  await flush();
+  await p.stop();
+  release();
+  await starting;
+  await flush();
+  expect(audio.loaded).toHaveLength(1);
+  expect(sent('DELETE', `/playback/sessions/${uid(950)}`)).toHaveLength(1);
+});
+
+test('subscribers hear each change until they let go', async () => {
+  const p = player();
+  const heard: string[] = [];
+  const off = p.subscribe(() => heard.push(p.state.song?.title ?? '-'));
+  await p.play(SONGS, {from: 'Zed'});
+  expect(heard).toContain('One');
+  off();
+  const count = heard.length;
+  await p.stop();
+  expect(heard).toHaveLength(count);
+});
+
+/** Lets the promises a player has in flight settle. */
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+};
