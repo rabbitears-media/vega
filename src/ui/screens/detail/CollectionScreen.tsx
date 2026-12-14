@@ -1,0 +1,206 @@
+// A movie collection: its art, name and overview, then its movies in release
+// order; Play plays on through it from the profile's place.
+import {itemLine, join} from '@rabbit-ears/core/format';
+import {clearProgress, continues, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
+import {shuffled} from '@rabbit-ears/core/shuffle';
+import {countsOf, watchStatus} from '@rabbit-ears/core/watched';
+import React, {useCallback, useEffect, useState} from 'react';
+import {FlatList, Text, View} from 'react-native';
+import {collectionPlace, readCollection, type CollectionPage, type Item} from '../../../app/detail';
+import {moreMenu, title as entryTitle, type Entry} from '../../../app/menu';
+import {playRoute, readFavorites, readWatchStates, type WatchState} from '../../../app/watch';
+import {Button} from '../../focus';
+import {useModel} from '../../model-context';
+import {useNav} from '../../nav';
+import type {Params} from '../../routes';
+import {AddToPlaylist} from './AddToPlaylist';
+import {Art, Choices, FavoriteButton, Message, Tile, WatchedButton, layout as L} from './parts';
+import {useMarks} from './use-detail';
+
+type Place = Awaited<ReturnType<typeof collectionPlace>>;
+
+export function Collection({params}: {params: Params}) {
+  const model = useModel();
+  const nav = useNav();
+  const marks = useMarks();
+  const replica = model.session?.replica;
+  const profileId = model.profile?.id;
+  const [page, setPage] = useState<CollectionPage | null>();
+  const [place, setPlace] = useState<Place>();
+  const [states, setStates] = useState(new Map<string, WatchState>());
+  const [favorite, setFavorite] = useState(false);
+  const [overlay, setOverlay] = useState<'more' | 'add'>();
+  const id = params.id;
+
+  const load = useCallback(async () => {
+    if (!replica || !profileId) return;
+    const read = await readCollection(replica, profileId, id);
+    setPage(read ?? null);
+    if (!read) return;
+    setStates(
+      await readWatchStates(
+        replica,
+        profileId,
+        read.movies.map((m) => m.id),
+      ),
+    );
+    setFavorite((await readFavorites(replica, profileId)).has(id));
+    setPlace(await collectionPlace(model.api, profileId, id));
+  }, [model, replica, profileId, id]);
+
+  useEffect(() => {
+    load().catch((e) => {
+      model.fail('collection.load', e);
+      setPage(null);
+    });
+    if (!replica) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = replica.subscribe((g) => {
+      if (g !== 'watched' && g !== 'favorites' && g !== 'library') return;
+      clearTimeout(timer);
+      timer = setTimeout(() => load().catch((e) => model.fail('collection.load', e)), 300);
+    });
+    return () => {
+      off();
+      clearTimeout(timer);
+    };
+  }, [load, model, replica]);
+
+  if (page === undefined) return <Message text="Loading…" />;
+  if (page === null) return <Message text="Not available" />;
+  const {collection, movies} = page;
+  const ctx = {api: model.api, profile: {id: profileId!}};
+  const container = {kind: 'collection' as const, id};
+  const resumes = continues(place);
+  const index = resumes && place ? Math.min(place.index, Math.max(0, movies.length - 1)) : 0;
+  const status = watchStatus(countsOf(movies, states));
+  const play = (at: number, from?: number) => {
+    const movie = movies[at];
+    if (!movie) return;
+    nav.push(
+      playRoute({
+        id: movie.id,
+        collectionId: id,
+        index: at,
+        positionMs: from ?? (at === index && resumes ? states.get(movie.id)?.positionMs ?? 0 : 0),
+      }),
+    );
+  };
+  const sections = moreMenu({
+    subject: 'collection',
+    adult: model.profile?.kind === 'adult',
+    hasProgress: resumes,
+  });
+  const perform = async (e: Entry) => {
+    setOverlay(undefined);
+    try {
+      if (e.kind === 'addToPlaylist') return setOverlay('add');
+      if (e.kind === 'startOverProgress' && movies[0]) {
+        await moveProgress(ctx, container, {index: 0, itemId: movies[0].id, restart: true});
+        play(0, 0);
+      } else if (e.kind === 'skipToNext' && place && movies[place.index])
+        await moveProgress(ctx, container, {
+          index: place.index,
+          itemId: movies[place.index].id,
+          skip: true,
+        });
+      else if (e.kind === 'clearProgress') await clearProgress(ctx, container);
+      await load();
+    } catch (err) {
+      model.fail('collection.progress', err, 'Couldn’t reach your server.');
+    }
+  };
+  if (overlay === 'more')
+    return (
+      <Choices
+        title="More"
+        onClose={() => setOverlay(undefined)}
+        rows={sections
+          .flat()
+          .map((e, i) => ({key: String(i), title: entryTitle(e), onPress: () => perform(e)}))}
+      />
+    );
+  if (overlay === 'add')
+    return (
+      <AddToPlaylist
+        target={{kind: 'movies', collectionId: id}}
+        onClose={() => setOverlay(undefined)}
+      />
+    );
+  const run = shuffled(movies.filter((m) => !m.unavailable));
+  return (
+    <FlatList
+      style={L.page}
+      contentContainerStyle={L.content}
+      numColumns={6}
+      initialNumToRender={12}
+      windowSize={5}
+      removeClippedSubviews
+      maxToRenderPerBatch={8}
+      updateCellsBatchingPeriod={50}
+      data={movies}
+      keyExtractor={(m: Item) => m.id}
+      ListHeaderComponent={
+        <View style={[L.head, L.headGap]}>
+          <Art path={collection.posterUrl} label={collection.name} style={L.posterCollection} />
+          <View style={L.info}>
+            <Text numberOfLines={2} style={L.title}>
+              {collection.name}
+            </Text>
+            <Text style={L.facts}>
+              {join(`${collection.movieCount} ${collection.movieCount === 1 ? 'movie' : 'movies'}`)}
+            </Text>
+            {collection.overview ? (
+              <Text numberOfLines={4} style={L.overview}>
+                {collection.overview}
+              </Text>
+            ) : null}
+            <View style={L.controls}>
+              {movies.length ? (
+                <>
+                  <Button title={resumes ? 'Resume' : 'Play'} onPress={() => play(index)} />
+                  <Text numberOfLines={1} style={L.span}>
+                    {`${index + 1} of ${movies.length} · ${
+                      movies[index].metadata?.title ?? movies[index].parsedTitle
+                    }`}
+                  </Text>
+                </>
+              ) : null}
+              {run.length ? (
+                <Button
+                  title="Shuffle"
+                  onPress={() =>
+                    nav.push(playRoute({id: run[0].id, positionMs: 0, run: run.map((m) => m.id)}))
+                  }
+                />
+              ) : null}
+              <WatchedButton
+                status={status}
+                onPress={(w) =>
+                  marks.watched(
+                    movies.map((m) => m.id),
+                    w,
+                  )
+                }
+              />
+              <FavoriteButton on={favorite} onPress={(on) => marks.favorite(id, on)} />
+              {sections.length ? <Button title="More" onPress={() => setOverlay('more')} /> : null}
+            </View>
+            {resumes && place ? <Text style={L.facts}>{placeOf(place)}</Text> : null}
+          </View>
+        </View>
+      }
+      renderItem={({item, index: i}) => (
+        <View style={L.gapBottom}>
+          <Tile
+            item={item}
+            preferred={i === index}
+            line={join(itemLine(item), resumes && i === index && 'Up next')}
+            status={watchStatus(states.get(item.id))}
+            onPress={() => play(i, 0)}
+          />
+        </View>
+      )}
+    />
+  );
+}

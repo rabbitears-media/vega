@@ -1,0 +1,721 @@
+// Movie, show, season or episode details, by the item's kind, as on Apple TV:
+// the poster and header with the controls beneath, then what the title is
+// related to, its cast and its crew. Back pops the page.
+import {title as itemTitle, playTarget, inProgress, playFraction} from '@rabbit-ears/core/data';
+import {editionLabel, preselect, resumes} from '@rabbit-ears/core/editions';
+import {
+  SEP,
+  airDate,
+  episodeSub,
+  formatParts,
+  join,
+  language,
+  left,
+  mergeCrew,
+  plural,
+  runtime,
+  seasonSub,
+  subtitles,
+} from '@rabbit-ears/core/format';
+import {shuffled} from '@rabbit-ears/core/shuffle';
+import {countsOf, watchStatus} from '@rabbit-ears/core/watched';
+import React, {useState} from 'react';
+import {ScrollView, Text, View} from 'react-native';
+import {
+  episodeCode,
+  episodeTitle,
+  playlistKind,
+  seasonTitle,
+  year,
+  type DetailModel,
+  type Item,
+} from '../../../app/detail';
+import {
+  CHOICES,
+  CHOICE_TITLE,
+  audienceOf,
+  moreMenu,
+  title as entryTitle,
+  type Entry,
+  type Subject,
+} from '../../../app/menu';
+import {playRoute, type PlayRequest} from '../../../app/watch';
+import {Button, Focusable} from '../../focus';
+import {useModel} from '../../model-context';
+import {useNav} from '../../nav';
+import type {Params} from '../../routes';
+import {AddToPlaylist, type AddTarget} from './AddToPlaylist';
+import {
+  Art,
+  Bar,
+  Choices,
+  Circle,
+  Dot,
+  FavoriteButton,
+  KeyValue,
+  Message,
+  Shelf,
+  Tile,
+  WatchedButton,
+  layout as L,
+  type ChoiceRow,
+} from './parts';
+import {useDetail, useMarks} from './use-detail';
+
+export function Detail({params}: {params: Params}) {
+  const model = useModel();
+  const d = useDetail(model, params.id);
+  if (!d?.loaded) return <Message text="Loading…" />;
+  if (!d.item) return <Message text="Not available" />;
+  switch (d.item.kind) {
+    case 'show':
+      return <ShowDetail d={d} item={d.item} />;
+    case 'season':
+      return <SeasonDetail d={d} item={d.item} />;
+    default:
+      return <PlayableDetail d={d} item={d.item} />;
+  }
+}
+
+/** A season opened by its own route is a Detail of that season. */
+export const Season = Detail;
+
+type Overlay =
+  | {kind: 'more'}
+  | {kind: 'edition'}
+  | {kind: 'audio'}
+  | {kind: 'add'; target: AddTarget};
+
+/** What each page does with the More menu, the pick of an edition and the Add to playlist list. */
+function useOverlay() {
+  const [overlay, setOverlay] = useState<Overlay>();
+  return {overlay, open: setOverlay, close: () => setOverlay(undefined)};
+}
+
+function useOpen() {
+  const nav = useNav();
+  return {
+    open: (item: {id: string; kind: Item['kind']}) =>
+      nav.push({name: item.kind === 'season' ? 'season' : 'detail', params: {id: item.id}}),
+    /** In place of this page, so Back returns to where it was opened from. */
+    replace: (item: {id: string; kind: Item['kind']}) => {
+      nav.pop();
+      nav.push({name: item.kind === 'season' ? 'season' : 'detail', params: {id: item.id}});
+    },
+    person: (id: string) => nav.push({name: 'person', params: {id}}),
+    collection: (id: string) => nav.push({name: 'collection', params: {id}}),
+    play: (r: PlayRequest) => nav.push(playRoute(r)),
+  };
+}
+
+function Header(p: {
+  eyebrow?: {text: string; item: Item}[];
+  title: string;
+  rating?: string;
+  facts: string;
+  left?: string;
+  format?: string;
+}) {
+  const go = useOpen();
+  return (
+    <View>
+      {p.eyebrow?.length ? (
+        <View style={L.eyebrow}>
+          {p.eyebrow.map((e, i) => (
+            <Focusable
+              key={e.item.id}
+              label={e.text}
+              hint="Opens it"
+              focusedStyle={{}}
+              style={L.linkPad}
+              onPress={() => go.open(e.item)}>
+              {(focused) => (
+                <Text style={[L.link, focused && L.linkOn]}>
+                  {i > 0 ? '· ' : ''}
+                  {e.text}
+                </Text>
+              )}
+            </Focusable>
+          ))}
+        </View>
+      ) : null}
+      <Text numberOfLines={2} style={L.title}>
+        {p.title}
+      </Text>
+      {p.rating ? <Text style={L.rating}>{`Rated ${p.rating}`}</Text> : null}
+      {p.facts || p.left ? (
+        <Text style={L.facts}>
+          {p.facts}
+          {p.left ? <Text style={L.amber}>{p.facts ? `${SEP}${p.left}` : p.left}</Text> : null}
+        </Text>
+      ) : null}
+      {p.format ? <Text style={L.facts}>{p.format}</Text> : null}
+    </View>
+  );
+}
+
+const genres = (i: Item) => i.genres?.map((g) => g.name).join(', ');
+const text = (i: Item) => itemTitle(i);
+
+/** The show's rating, which a season and an episode take. */
+const ratingOf = (i: Item, show?: Item) =>
+  (i.kind === 'movie' ? i : show)?.metadata?.contentRating || undefined;
+
+/** The More menu as rows: For is a heading with its choices beneath and the current one checked. */
+function MoreList(p: {
+  sections: Entry[][];
+  onEntry: (e: Entry) => void;
+  onChoice: (c: (typeof CHOICES)[number]) => void;
+  onClose: () => void;
+}) {
+  const rows: ChoiceRow[] = p.sections.flatMap((section, s) =>
+    section.flatMap((e, i): ChoiceRow[] =>
+      e.kind === 'for'
+        ? [
+            {key: `${s}-${i}`, title: entryTitle(e), heading: true},
+            ...CHOICES.map((c) => ({
+              key: `for-${c}`,
+              title: CHOICE_TITLE[c],
+              selected: c === e.checked,
+              indent: true,
+              onPress: () => p.onChoice(c),
+            })),
+          ]
+        : [{key: `${s}-${i}`, title: entryTitle(e), onPress: () => p.onEntry(e)}],
+    ),
+  );
+  return <Choices title="More" rows={rows} onClose={p.onClose} />;
+}
+
+function Cast(p: {d: DetailModel; episode?: boolean}) {
+  const go = useOpen();
+  const cast = p.episode ? [] : p.d.credits.cast;
+  const crew = mergeCrew(p.d.credits.crew);
+  return (
+    <>
+      <Shelf
+        title="Cast"
+        data={cast}
+        idOf={(c, i) => `${c.personId}-${i}`}
+        render={(c) => (
+          <Circle
+            id={c.personId}
+            name={c.name}
+            detail={c.character}
+            headshot={c.headshotUrl}
+            onPress={() => go.person(c.personId)}
+          />
+        )}
+      />
+      <Shelf
+        title="Crew"
+        data={crew}
+        idOf={(c) => c.personId}
+        render={(c) => (
+          <Circle
+            id={c.personId}
+            name={c.name}
+            detail={c.job}
+            headshot={c.headshotUrl}
+            onPress={() => go.person(c.personId)}
+          />
+        )}
+      />
+    </>
+  );
+}
+
+/** A movie or an episode: the things that play. */
+function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
+  const model = useModel();
+  const go = useOpen();
+  const marks = useMarks();
+  const {overlay, open, close} = useOverlay();
+  const [pickedEdition, pickEdition] = useState<string>();
+  const [audioPick, pickAudio] = useState<string>();
+  const episode = item.kind === 'episode';
+  const state = d.states.get(item.id);
+  const {editions} = d;
+  const chosen =
+    editions.find((e) => e.id === pickedEdition) ??
+    (editions.length ? preselect(editions, state) : undefined);
+  const resuming = !!state && resumes(editions, state, chosen?.id);
+  const tracks = d.tracksOf(chosen?.id);
+  const audio = tracks.filter((t) => t.kind === 'audio');
+  const minutes = item.metadata?.runtimeMinutes;
+  const adult = model.profile?.kind === 'adult';
+  const status = watchStatus(state);
+
+  const play = (positionMs: number) =>
+    go.play({
+      id: item.id,
+      positionMs,
+      // Several editions name the chosen one; with none known, a resume names the position's own.
+      editionId:
+        editions.length > 1
+          ? chosen?.id
+          : editions.length
+          ? undefined
+          : resuming
+          ? state?.editionId
+          : undefined,
+      audioTrackId: audioPick,
+    });
+
+  const holder = episode ? d.show : item;
+  const sections = moreMenu({
+    subject: item.kind as Subject,
+    adult,
+    inProgress: inProgress(state),
+    audience: holder?.audience,
+  });
+  const perform = (e: Entry) => {
+    close();
+    if (e.kind === 'startOver') play(0);
+    else if (e.kind === 'dismiss') marks.dismiss(item.id);
+    else if (e.kind === 'goToShow' && d.show) go.open(d.show);
+    else if (e.kind === 'goToSeason' && d.season) go.open(d.season);
+    else if (e.kind === 'addToPlaylist')
+      open({
+        kind: 'add',
+        target: {
+          kind: playlistKind(item.kind),
+          itemId: item.id,
+          editionId: editions.length > 1 ? chosen?.id : undefined,
+          editions,
+        },
+      });
+  };
+
+  if (overlay?.kind === 'more')
+    return (
+      <MoreList
+        sections={sections}
+        onEntry={perform}
+        onChoice={(c) => {
+          close();
+          if (holder) marks.audience(holder.id, audienceOf(c));
+        }}
+        onClose={close}
+      />
+    );
+  if (overlay?.kind === 'edition')
+    return (
+      <Choices
+        title="Edition"
+        onClose={close}
+        rows={editions.map((e) => ({
+          key: e.id,
+          title: editionLabel(e),
+          selected: e.id === chosen?.id,
+          onPress: () => {
+            pickEdition(e.id);
+            pickAudio(undefined);
+            close();
+          },
+        }))}
+      />
+    );
+  if (overlay?.kind === 'audio')
+    return (
+      <Choices
+        title="Audio"
+        onClose={close}
+        rows={audio.map((t) => ({
+          key: t.id,
+          title: `${language(t.language)} · ${CHANNELS[t.channels ?? 0] ?? t.codec.toUpperCase()}`,
+          selected: t.id === (audioPick ?? (audio.find((a) => a.isDefault) ?? audio[0])?.id),
+          onPress: () => {
+            pickAudio(t.id);
+            close();
+          },
+        }))}
+      />
+    );
+  if (overlay?.kind === 'add') return <AddToPlaylist target={overlay.target} onClose={close} />;
+
+  const subs = tracks.filter((t) => t.kind === 'subtitle');
+  const guests = episode
+    ? d.credits.cast
+        .slice(0, 3)
+        .map((c) => c.name)
+        .join(', ')
+    : '';
+  const fraction = playFraction(item, d.states);
+  const heading = episode
+    ? {
+        eyebrow: [
+          ...(d.show ? [{text: text(d.show), item: d.show}] : []),
+          ...(d.season ? [{text: seasonTitle(d.season), item: d.season}] : []),
+        ],
+        title: [item.episodeNumber ? `${item.episodeNumber}.` : undefined, text(item)]
+          .filter(Boolean)
+          .join(' '),
+        facts: join(runtime(minutes), airDate(item.metadata?.releaseDate)),
+      }
+    : {
+        eyebrow: [],
+        title: `${text(item)}${year(item) ? ` (${year(item)})` : ''}`,
+        facts: join(runtime(minutes), genres(item)),
+      };
+  return (
+    <ScrollView style={L.page} contentContainerStyle={L.content}>
+      <View style={L.head}>
+        <View>
+          <Art
+            path={episode ? item.backdropUrl ?? item.posterUrl : item.posterUrl}
+            label={text(item)}
+            style={episode ? L.still : L.poster}
+          />
+          {resuming ? <Bar value={fraction} /> : null}
+        </View>
+        <View style={L.info}>
+          <Header
+            {...heading}
+            rating={ratingOf(item, d.show)}
+            left={resuming && minutes && state ? left(minutes, state.positionMs) : undefined}
+            format={join(...formatParts(tracks).map((p) => p.text))}
+          />
+          <View style={L.controls}>
+            <Button
+              preferred
+              title={resuming ? 'Resume' : 'Play'}
+              onPress={() => play(resuming && state ? state.positionMs : 0)}
+            />
+            <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
+            <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
+            {sections.length ? <Button title="More" onPress={() => open({kind: 'more'})} /> : null}
+            {editions.length > 1 ? (
+              <Button
+                title={`Edition: ${chosen?.name ?? ''}`}
+                onPress={() => open({kind: 'edition'})}
+              />
+            ) : null}
+            {audio.length > 1 ? (
+              <Button title="Audio" onPress={() => open({kind: 'audio'})} />
+            ) : null}
+          </View>
+          {item.metadata?.overview ? (
+            <Text numberOfLines={4} style={L.overview}>
+              {item.metadata.overview}
+            </Text>
+          ) : null}
+          <View style={L.gapTop}>
+            {guests ? <KeyValue name="Guest stars" value={guests} /> : null}
+            {subs.length ? <KeyValue name="Subtitles" value={subtitles(subs)} /> : null}
+            {d.collections.length ? (
+              <View style={L.controls}>
+                <Text style={L.span}>Collections</Text>
+                {d.collections.map((c) => (
+                  <Button key={c.id} title={c.name} onPress={() => go.collection(c.id)} />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </View>
+      {!episode
+        ? (d.related?.collections ?? []).map((r) => (
+            <Shelf
+              key={r.collection.id}
+              title={r.collection.name}
+              data={r.items}
+              idOf={(i) => i.id}
+              render={(i) => (
+                <Tile
+                  item={i}
+                  line={join(runtime(i.metadata?.runtimeMinutes), year(i))}
+                  onPress={() => go.open(i)}
+                />
+              )}
+            />
+          ))
+        : null}
+      <Cast d={d} episode={episode} />
+      <Neighbors d={d} />
+    </ScrollView>
+  );
+}
+
+const CHANNELS: Record<number, string> = {1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1'};
+
+/** Next, then Previous, side by side, each only when there is one, each opening in place of this page. */
+function Neighbors({d}: {d: DetailModel}) {
+  const go = useOpen();
+  const episode = d.item?.kind === 'episode';
+  const sides = [
+    d.related?.next && {heading: `Next ${episode ? 'episode' : 'film'}`, item: d.related.next},
+    d.related?.previous && {
+      heading: `Previous ${episode ? 'episode' : 'film'}`,
+      item: d.related.previous,
+    },
+  ].filter((x): x is {heading: string; item: Item} => !!x);
+  return (
+    <View style={L.row}>
+      {sides.map((s) => (
+        <View key={s.heading} style={L.side}>
+          <Shelf
+            title={s.heading}
+            data={[s.item]}
+            idOf={(i) => i.id}
+            render={(i) => (
+              <Tile
+                wide
+                item={i}
+                caption={`${
+                  i.kind === 'episode' && i.episodeNumber ? `${i.episodeNumber}. ` : ''
+                }${text(i)}`}
+                line={
+                  i.kind === 'episode'
+                    ? episodeSub(i)
+                    : join(runtime(i.metadata?.runtimeMinutes), year(i))
+                }
+                onPress={() => go.replace(i)}
+              />
+            )}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A show's or season's controls: Play or Resume with the episode it plays, Shuffle, Watched, Favorite and More. */
+function ContainerControls(p: {
+  d: DetailModel;
+  item: Item;
+  preferred?: boolean;
+  onMore: () => void;
+  moreShown: boolean;
+}) {
+  const go = useOpen();
+  const marks = useMarks();
+  const {d, item} = p;
+  const target = playTarget(d.episodes, d.states);
+  const status = watchStatus(countsOf(d.episodes, d.states));
+  const shuffle = shuffled(d.episodes.filter((e) => !e.unavailable));
+  return (
+    <View style={L.controls}>
+      {target ? (
+        <>
+          <Button
+            preferred={p.preferred}
+            title={target.resume ? 'Resume' : 'Play'}
+            onPress={() =>
+              go.play({
+                id: target.episode.id,
+                positionMs: target.resume ? d.states.get(target.episode.id)?.positionMs ?? 0 : 0,
+              })
+            }
+          />
+          <Text numberOfLines={1} style={L.span}>
+            {join(episodeCode(target.episode), episodeTitle(target.episode))}
+          </Text>
+        </>
+      ) : null}
+      {shuffle.length ? (
+        <Button
+          title="Shuffle"
+          onPress={() => go.play({id: shuffle[0].id, positionMs: 0, run: shuffle.map((e) => e.id)})}
+        />
+      ) : null}
+      <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
+      <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
+      {p.moreShown ? <Button title="More" onPress={p.onMore} /> : null}
+    </View>
+  );
+}
+
+/** The time left in the episode Play resumes, as `23m left in S1 E2`. */
+function resumeLeft(d: DetailModel): string | undefined {
+  const target = playTarget(d.episodes, d.states);
+  const state = target && d.states.get(target.episode.id);
+  const minutes = target?.episode.metadata?.runtimeMinutes;
+  return target?.resume && state && minutes
+    ? `${left(minutes, state.positionMs)} in ${episodeCode(target.episode)}`
+    : undefined;
+}
+
+function useContainerMore(d: DetailModel, item: Item, subject: Subject) {
+  const model = useModel();
+  const go = useOpen();
+  const marks = useMarks();
+  const {overlay, open, close} = useOverlay();
+  const sections = moreMenu({
+    subject,
+    adult: model.profile?.kind === 'adult',
+    audience: (subject === 'show' ? item : d.show)?.audience,
+  });
+  const perform = (e: Entry) => {
+    close();
+    if (e.kind === 'goToShow' && d.show) go.open(d.show);
+    else if (e.kind === 'addToPlaylist')
+      open({kind: 'add', target: {kind: playlistKind(item.kind), itemId: item.id}});
+  };
+  const screen =
+    overlay?.kind === 'more' ? (
+      <MoreList
+        sections={sections}
+        onEntry={perform}
+        onChoice={(c) => {
+          close();
+          const holder = subject === 'show' ? item : d.show;
+          if (holder) marks.audience(holder.id, audienceOf(c));
+        }}
+        onClose={close}
+      />
+    ) : overlay?.kind === 'add' ? (
+      <AddToPlaylist target={overlay.target} onClose={close} />
+    ) : undefined;
+  return {screen, sections, more: () => open({kind: 'more'})};
+}
+
+/** A show: its seasons, a Resume for the right episode, and the cast. */
+function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
+  const go = useOpen();
+  const more = useContainerMore(d, item, 'show');
+  if (more.screen) return more.screen;
+  const seasons = d.children.filter((s) => s.kind === 'season');
+  const regular = seasons.filter((s) => s.seasonNumber !== 0).length;
+  const typical = item.metadata?.runtimeMinutes;
+  return (
+    <ScrollView style={L.page} contentContainerStyle={L.content}>
+      <View style={L.head}>
+        <Art path={item.posterUrl} label={text(item)} style={L.poster} />
+        <View style={L.info}>
+          <Header
+            title={`${text(item)}${year(item) ? ` (${year(item)})` : ''}`}
+            rating={ratingOf(item)}
+            facts={join(runtime(typical), regular > 0 && plural(regular, 'season'), genres(item))}
+            left={resumeLeft(d)}
+          />
+          <ContainerControls
+            d={d}
+            item={item}
+            preferred
+            onMore={more.more}
+            moreShown={more.sections.length > 0}
+          />
+          {item.metadata?.overview ? (
+            <Text numberOfLines={3} style={L.overview}>
+              {item.metadata.overview}
+            </Text>
+          ) : null}
+          <Shelf
+            title="Seasons"
+            data={seasons}
+            idOf={(s) => s.id}
+            render={(s) => {
+              const eps = d.episodes.filter((e) => e.parentId === s.id);
+              return (
+                <Tile
+                  item={s}
+                  caption={seasonTitle(s)}
+                  line={seasonSub(s, eps.length, typical, eps[0])}
+                  status={watchStatus(countsOf(eps, d.states))}
+                  onPress={() => go.open(s)}
+                />
+              );
+            }}
+          />
+        </View>
+      </View>
+      <Cast d={d} />
+    </ScrollView>
+  );
+}
+
+/** A season: the poster and actions on the left, its episodes down the right. */
+function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
+  const go = useOpen();
+  const more = useContainerMore(d, item, 'season');
+  if (more.screen) return more.screen;
+  const target = playTarget(d.episodes, d.states)?.episode.id;
+  const first = d.episodes[0];
+  const minutes =
+    item.metadata?.runtimeMinutes ??
+    d.show?.metadata?.runtimeMinutes ??
+    first?.metadata?.runtimeMinutes;
+  const yr = year(item) ?? (first && year(first));
+  return (
+    <View style={[L.page, L.head, L.seasonPage]}>
+      <ScrollView style={L.seasonLeft} contentContainerStyle={L.seasonLeftContent}>
+        <Art path={item.posterUrl} label={text(item)} style={L.posterSmall} />
+        <View style={L.gapTopSmall}>
+          <Header
+            eyebrow={d.show ? [{text: text(d.show), item: d.show}] : []}
+            title={`${seasonTitle(item)}${yr ? ` (${yr})` : ''}`}
+            rating={ratingOf(item, d.show)}
+            facts={join(
+              runtime(minutes),
+              d.episodes.length > 0 && plural(d.episodes.length, 'episode'),
+            )}
+          />
+        </View>
+        <ContainerControls
+          d={d}
+          item={item}
+          onMore={more.more}
+          moreShown={more.sections.length > 0}
+        />
+        {item.metadata?.overview ? (
+          <Text numberOfLines={5} style={L.overview}>
+            {item.metadata.overview}
+          </Text>
+        ) : null}
+      </ScrollView>
+      <ScrollView style={L.episodes} contentContainerStyle={L.episodesContent}>
+        {d.episodes.map((e) => (
+          <EpisodeRow
+            key={e.id}
+            d={d}
+            item={e}
+            preferred={e.id === target}
+            onPress={() => go.open(e)}
+          />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function EpisodeRow(p: {d: DetailModel; item: Item; preferred: boolean; onPress: () => void}) {
+  const {item, d} = p;
+  const state = d.states.get(item.id);
+  const minutes = item.metadata?.runtimeMinutes;
+  return (
+    <Focusable
+      preferred={p.preferred}
+      label={`${item.episodeNumber ?? 0}. ${text(item)}`}
+      hint="Opens it"
+      focusedStyle={L.episodeOn}
+      style={L.episodeRow}
+      onPress={p.onPress}>
+      {() => (
+        <>
+          <View>
+            <Art path={item.backdropUrl ?? item.posterUrl} style={L.rowStill} />
+            <Dot status={watchStatus(state)} />
+            <Bar value={playFraction(item, d.states)} />
+          </View>
+          <View style={L.episodeText}>
+            <Text numberOfLines={1} style={L.episodeTitle}>
+              {`${item.episodeNumber ?? 0}. ${text(item)}`}
+            </Text>
+            <Text numberOfLines={1} style={L.facts}>
+              {join(
+                episodeSub(item),
+                state && minutes && inProgress(state) && left(minutes, state.positionMs),
+              )}
+            </Text>
+            {item.metadata?.overview ? (
+              <Text numberOfLines={1} style={L.facts}>
+                {item.metadata.overview}
+              </Text>
+            ) : null}
+          </View>
+        </>
+      )}
+    </Focusable>
+  );
+}

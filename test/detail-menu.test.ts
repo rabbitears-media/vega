@@ -1,0 +1,17 @@
+// The More list: which entries each subject offers to whom.
+import {moreMenu, title} from '../src/app/menu';
+
+const titles = (o: Parameters<typeof moreMenu>[0]) => moreMenu(o).flat().map(title);
+
+test('a kid sees only the entries that touch no one else’s lists', () => {
+  const t = titles({subject: 'movie', adult: false, inProgress: false, hasProgress: false});
+  expect(t).not.toContain('Add to playlist');
+});
+
+test('an adult sees Add to playlist; progress adds Start over and Dismiss', () => {
+  const idle = titles({subject: 'movie', adult: true, inProgress: false, hasProgress: false});
+  const going = titles({subject: 'movie', adult: true, inProgress: true, hasProgress: false});
+  expect(idle).toContain('Add to playlist');
+  expect(idle).not.toContain('Dismiss');
+  expect(going).toEqual(expect.arrayContaining(['Add to playlist', 'Start over', 'Dismiss']));
+});
