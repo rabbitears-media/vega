@@ -2,7 +2,8 @@ SHELL        := /bin/bash
 # The Vega SDK's environment; make deps does not install the SDK.
 VEGA_ENV     ?= $(HOME)/vega/env
 VEGA         := source "$(VEGA_ENV)" && KEPLER_CSAT_DISABLED=true
-NPM          := command npm
+# The real binary, which `timeout` can run; a shell builtin named `command` is no program on Linux.
+NPM          := $(shell command -v npm || echo npm)
 DEVICE       ?= VirtualDevice
 APP          := rabbit-ears-vega
 COMPONENT    := enterprises.legitimate.rabbitears.main
