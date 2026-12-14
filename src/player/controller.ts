@@ -17,6 +17,7 @@ import {
 } from '@rabbit-ears/core/quality';
 import {
   caption,
+  programOverMs,
   programTitle,
   tuneIn,
   untilMs,
@@ -133,6 +134,7 @@ export class PlayerController {
   private cueLoads = 0;
   private reporter: ReturnType<typeof setInterval> | undefined;
   private wake: ReturnType<typeof setTimeout> | undefined;
+  private onNow: OnAir | undefined;
   private sync: Sync | undefined;
   private offShared: (() => void) | undefined;
   private offLive: (() => void) | undefined;
@@ -427,7 +429,15 @@ export class PlayerController {
   private async ended() {
     if (this.session?.station) {
       await this.endSession();
-      return this.tune();
+      if (this.stopped) return;
+      // The stream runs ahead of the schedule: ask once the program is over by it, and never
+      // sooner than a second, so a stream that keeps ending is not asked for in a loop.
+      clearTimeout(this.wake);
+      this.wake = setTimeout(
+        () => this.bg(this.tune()),
+        Math.min(programOverMs(this.onNow), MAX_TIMER),
+      );
+      return;
     }
     if (this.together) return this.finish();
     await this.endSession();
@@ -576,6 +586,7 @@ export class PlayerController {
 
   /** Names what is on, and reads the station again when it changes. */
   private onAir(a: OnAir) {
+    this.onNow = a;
     this.line = a.now ? programTitle(a.now) : '';
     this.changed();
     const at = untilMs(a.now?.endsAt ?? a.next?.startsAt);
