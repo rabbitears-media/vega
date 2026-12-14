@@ -1,10 +1,11 @@
 // The YouTube catalog for the active profile, read from the replica through
 // the views that show it what it may browse, and its watch, favorite and
 // audience changes.
-import {ok, type Api, type Schemas} from '@rabbit-ears/core';
+import type {Api, Schemas} from '@rabbit-ears/core';
 import {ID, uuid, type Value} from '../sync/db';
 import type {Replica} from '../sync/replica';
 import type {ActionQueue} from '../sync/queue';
+import {setAudience, setFavorite, setWatched} from './watch';
 
 export type Video = Schemas['YouTubeVideo'];
 export type Channel = Schemas['YouTubeChannel'];
@@ -244,36 +245,13 @@ export class YouTubeModel {
   }
 
   /** Marks a video, in the replica at once and on the server when it can be reached. */
-  async setWatched(video: Pick<Video, 'id'>, watched: boolean): Promise<void> {
-    const me = this.me;
-    await this.o.queue.act(
-      'putWatchState',
-      me,
-      [{table: 'watch_state', key: [me, video.id]}],
-      (api, at) =>
-        api.PUT('/profiles/{profileId}/watch-state/{itemId}', {
-          params: {path: {profileId: me, itemId: video.id}},
-          body: {watched, positionMs: 0, at: instant(at)},
-        }),
-      (db, at) =>
-        db.run(
-          'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
-            `VALUES (${ID}, ${ID}, 0, ?, 0, ?) ON CONFLICT DO UPDATE SET position_ms = 0, ` +
-            'watched = excluded.watched, changed_at = excluded.changed_at',
-          [me, video.id, watched ? 1 : 0, at],
-        ),
-      true,
-    );
+  setWatched(video: Pick<Video, 'id'>, watched: boolean): Promise<void> {
+    return setWatched(this.o.queue, this.o.replica, this.me, [video.id], watched);
   }
 
-  /** The server marks each video of the channel; the replica follows with its next change. */
-  async setChannelWatched(channelId: string, watched: boolean): Promise<void> {
-    await ok(
-      this.o.api.PUT('/profiles/{profileId}/youtube/channels/{channelId}/watch-state', {
-        params: {path: {profileId: this.me, channelId}},
-        body: {watched},
-      }),
-    );
+  /** Marks each video of the channel the profile may see, as the server does. */
+  setChannelWatched(channelId: string, watched: boolean): Promise<void> {
+    return setWatched(this.o.queue, this.o.replica, this.me, [channelId], watched);
   }
 
   async isFavorite(id: string): Promise<boolean> {
@@ -286,36 +264,12 @@ export class YouTubeModel {
     return rows.length > 0;
   }
 
-  async setFavorite(id: string, on: boolean): Promise<void> {
-    const me = this.me;
-    const params = {path: {profileId: me, itemId: id}};
-    await this.o.queue.act(
-      on ? 'putFavorite' : 'deleteFavorite',
-      me,
-      [{table: 'favorite', key: [me, id]}],
-      (api, at) =>
-        on
-          ? api.PUT('/profiles/{profileId}/favorites/{itemId}', {params})
-          : api.DELETE('/profiles/{profileId}/favorites/{itemId}', {
-              params: {...params, query: {at: instant(at)}},
-            }),
-      (db, at) =>
-        on
-          ? db.run(
-              `INSERT OR IGNORE INTO favorite(account_id, item_id, created_at) VALUES (${ID}, ${ID}, ?)`,
-              [me, id, at],
-            )
-          : db.run(`DELETE FROM favorite WHERE account_id = ${ID} AND item_id = ${ID}`, [me, id]),
-    );
+  setFavorite(id: string, on: boolean): Promise<void> {
+    return setFavorite(this.o.queue, this.o.replica, this.me, id, on);
   }
 
   /** Any adult marks whom a channel is for. */
-  async setAudience(channelId: string, audience: Audience): Promise<void> {
-    await ok(
-      this.o.api.PUT('/items/{itemId}/audience', {
-        params: {path: {itemId: channelId}},
-        body: {audience},
-      }),
-    );
+  setAudience(channelId: string, audience: Audience): Promise<void> {
+    return setAudience(this.o.queue, this.me, channelId, audience);
   }
 }

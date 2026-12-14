@@ -6,10 +6,12 @@
 import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
 import React, {useCallback, useEffect, useReducer, useRef, useState} from 'react';
 import {BackHandler, Text, View} from 'react-native';
+import {takeHandoff} from '../../app/lists-stations';
 import {PlayerController, type Params} from '../../player/controller';
 import {W3cOutput, vegaEnv} from '../../player/w3c';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
+import {useMusicPlayer} from './music/context';
 import {
   Card,
   ControlButton,
@@ -31,6 +33,7 @@ type Popup = 'quality' | 'subtitles' | undefined;
 export function PlayerScreen({params}: {params: Params}) {
   const model = useModel();
   const nav = useNav();
+  const music = useMusicPlayer();
   const [{c, output}] = useState(() => {
     const out = new W3cOutput('video');
     return {
@@ -42,6 +45,7 @@ export function PlayerScreen({params}: {params: Params}) {
         output: out,
         env: vegaEnv(model.base!),
         params,
+        tuned: params.station ? takeHandoff(params.station) : undefined,
         report: (context, e) => model.fail(context, e),
       }),
     };
@@ -65,6 +69,11 @@ export function PlayerScreen({params}: {params: Params}) {
       c.close();
     };
   }, [c]);
+
+  // A video takes the device's sound from the music, which waits paused.
+  useEffect(() => {
+    music?.pause();
+  }, [music]);
 
   useEffect(() => {
     if (!c.done) return;

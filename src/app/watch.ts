@@ -66,7 +66,10 @@ export async function readWatchStates(
 /** What the toggle sets: watched from either unfinished state, unwatched from watched. */
 export const toggled = (status: WatchStatus) => status !== 'watched';
 
-/** The movies and episodes ids stand for, each once: a show or season as the episodes the profile may see. */
+/**
+ * The movies, episodes and videos ids stand for, each once: a show or season
+ * as the episodes the profile may see, a channel as its videos.
+ */
 async function leaves(db: Db, ids: string[], profileId: string): Promise<string[]> {
   const out: string[] = [];
   for (const id of ids) {
@@ -75,8 +78,15 @@ async function leaves(db: Db, ids: string[], profileId: string): Promise<string[
       id,
     ]);
     if (!item) throw new WatchRefusal('That title is no longer available.');
-    if (item.kind === 'movie' || item.kind === 'episode') out.push(id);
-    else if (item.kind === 'show' || item.kind === 'season') {
+    if (item.kind === 'movie' || item.kind === 'episode' || item.kind === 'video') out.push(id);
+    else if (item.kind === 'channel') {
+      const rows = await db.all(
+        `SELECT ${uuid('v.id')} AS id FROM item v WHERE v.parent_id = unhex(?2, '-') ` +
+          `AND v.kind = 'video' AND v.id ${SEEN} ORDER BY v.id`,
+        [profileId, id],
+      );
+      out.push(...rows.map((r) => String(r.id)));
+    } else if (item.kind === 'show' || item.kind === 'season') {
       const parent = item.kind === 'show' ? 's.parent_id' : 'e.parent_id';
       const rows = await db.all(
         `SELECT ${uuid('e.id')} AS id FROM item e JOIN item s ON s.id = e.parent_id ` +
@@ -85,7 +95,7 @@ async function leaves(db: Db, ids: string[], profileId: string): Promise<string[
         [profileId, id],
       );
       out.push(...rows.map((r) => String(r.id)));
-    } else throw new WatchRefusal('Only movies, shows, seasons and episodes are watched.');
+    } else throw new WatchRefusal('Only movies, shows, episodes and videos are watched.');
   }
   return [...new Set(out)];
 }
@@ -283,27 +293,37 @@ export function setAudience(
 /** What the player route is given: every value a string, every part but `id` optional. */
 export interface PlayRequest {
   id: string;
-  /** Where to resume; 0 starts over. */
+  /** Where to resume; 0 starts over, none resumes from the profile's watch state. */
   positionMs?: number;
   /** The edition to play; none plays the default, or the saved position's own. */
   editionId?: string;
   audioTrackId?: string;
+  /** A playlist played on from its play-order row `index`. */
+  playlistId?: string;
   /** A collection played on through its movies, from its row `index`. */
   collectionId?: string;
   index?: number;
   /** A Shuffle's order, whose first is `id`. */
   run?: string[];
+  /** The Watch Together it plays in. */
+  together?: string;
 }
 
-/** The route a play action pushes: the player seam, whose params are PlayRequest's. */
-export function playRoute(r: PlayRequest) {
+/**
+ * The player's route, the one shape every caller pushes: a title by
+ * PlayRequest's parts, or a station's live stream by `station`.
+ */
+export function playRoute(r: PlayRequest | {stationId: string}) {
+  if ('stationId' in r) return {name: 'player', params: {station: r.stationId}};
   const params: Record<string, string> = {id: r.id};
   if (r.positionMs !== undefined) params.startMs = String(Math.round(r.positionMs));
   if (r.editionId) params.edition = r.editionId;
   if (r.audioTrackId) params.audio = r.audioTrackId;
+  if (r.playlistId) params.playlist = r.playlistId;
   if (r.collectionId) params.collection = r.collectionId;
   if (r.index !== undefined) params.index = String(r.index);
   if (r.run) params.run = r.run.join(',');
+  if (r.together) params.together = r.together;
   return {name: 'player', params};
 }
 

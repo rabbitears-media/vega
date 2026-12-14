@@ -1,11 +1,18 @@
 // Browsing: the top bar of tabs over the tab's screen, and screens pushed
 // over both. The D-pad's up from a tab's first row reaches the bar.
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, type ReactNode} from 'react';
 import {Text, View} from 'react-native';
+import {stationSeam} from '../app/lists-stations';
+import {MusicPlayer} from '../app/music-player';
+import {audioOutput} from '../player/audio';
+import {snapshot} from '../player/capabilities';
+import {PlaybackSession} from '../player/session';
+import {W3cOutput, vegaEnv} from '../player/w3c';
 import {Focusable} from './focus';
 import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
+import {MusicPlayerContext} from './screens/music/context';
 import {colors, gutter, type, sheet} from './theme';
 
 /** The library kinds the household has, as the replica holds them. */
@@ -29,14 +36,47 @@ function useLibraryKinds(): Set<string> | undefined {
 export function Shell() {
   const model = useModel();
   return (
-    <NavProvider
-      onRootBack={() => {
-        model.switchProfile();
-        return true;
-      }}>
-      <Stack />
-    </NavProvider>
+    <Playback>
+      <NavProvider
+        onRootBack={() => {
+          model.switchProfile();
+          return true;
+        }}>
+        <Stack />
+      </NavProvider>
+    </Playback>
   );
+}
+
+/** The profile's one music player, and the device's station tuning, for every screen. */
+function Playback({children}: {children: ReactNode}) {
+  const model = useModel();
+  const profileId = model.profile?.id;
+  const [player, setPlayer] = useState<MusicPlayer>();
+  useEffect(() => {
+    const base = model.base;
+    if (!profileId || !base) return;
+    const snap = () => snapshot(vegaEnv(base));
+    const p = new MusicPlayer({
+      api: model.api,
+      profileId,
+      output: audioOutput(new W3cOutput('audio')),
+      snapshot: snap,
+      resolve: (path) => model.url(path),
+    });
+    stationSeam.begin = async (api, station) => {
+      const s = new PlaybackSession(api, {stationId: station.id, snapshot: snap});
+      await s.begin();
+      return {stream: s.stream, onAir: s.onAir!};
+    };
+    setPlayer(p);
+    return () => {
+      stationSeam.begin = undefined;
+      setPlayer(undefined);
+      p.stop().catch(() => {});
+    };
+  }, [model, profileId]);
+  return <MusicPlayerContext.Provider value={player}>{children}</MusicPlayerContext.Provider>;
 }
 
 function Stack() {

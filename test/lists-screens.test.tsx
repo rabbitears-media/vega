@@ -5,10 +5,12 @@ import React from 'react';
 import {Text} from 'react-native';
 import {takeHandoff} from '../src/app/lists-stations';
 import type {AppModel} from '../src/app/model';
+import type {MusicPlayer} from '../src/app/music-player';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
+import {MusicPlayerContext} from '../src/ui/screens/music/context';
 import {Occasion, Playlist, PlaylistTiles, Station, StationTiles} from '../src/ui/screens/lists';
 import {household} from './lists-support';
 import {BASE, FakeServer} from './support/fake-server';
@@ -106,37 +108,52 @@ test('a playlist resumes from its place, plays from a row, and starts over', asy
   expect(screen.getByLabelText('Resume')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Resume'));
   expect(pushed()).toEqual([
-    {name: 'player', params: {playlist: uid(31), index: '0', item: uid(21)}},
+    {name: 'player', params: {id: uid(21), playlist: uid(31), index: '0', edition: uid(521)}},
   ]);
   // The third play-order row is Saga's first episode, which entry 43 stands for.
   fireEvent.press(screen.getByLabelText('Saga'));
-  expect(pushed()[1].params).toEqual({playlist: uid(31), index: '2'});
+  expect(pushed()[1].params).toEqual({
+    id: uid(27),
+    playlist: uid(31),
+    index: '2',
+    edition: uid(527),
+  });
   await act(async () => fireEvent.press(screen.getByLabelText('Start over')));
   await waitFor(() => expect(pushed()).toHaveLength(3));
-  expect(pushed()[2].params).toEqual({playlist: uid(31), index: '0', item: uid(21)});
+  expect(pushed()[2].params).toEqual({
+    id: uid(21),
+    playlist: uid(31),
+    index: '0',
+    edition: uid(521),
+    startMs: '0',
+  });
   const [{seq}] = await replica.read((db) => db.all('SELECT seq FROM playlist_progress'));
   expect(seq).toBe(0);
   const queued = await replica.read((db) => db.all('SELECT operation_id FROM queue.action'));
   expect(queued.map((r) => r.operation_id)).toEqual(['putPlaylistProgress']);
 }, 60000);
 
-test('a playlist marks its titles watched and stars through the server', async () => {
-  server.on(`PUT /profiles/${uid(1)}/favorites/${uid(31)}`, () => ({status: 204}));
-  server.on(`PUT /profiles/${uid(1)}/watch-state/batch`, () => ({body: {}}));
+test('a playlist marks its titles watched and stars at once, queued for the server', async () => {
   show(<Playlist params={{id: uid(31)}} />);
   expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
   await act(async () => fireEvent.press(screen.getByLabelText('Star')));
   await waitFor(() => expect(screen.getByLabelText('Unstar')).toBeTruthy());
-  expect(
-    server.sent.some((s) => s.method === 'PUT' && s.path.endsWith(`/favorites/${uid(31)}`)),
-  ).toBe(true);
   await act(async () => fireEvent.press(screen.getByLabelText('Mark watched')));
-  await waitFor(() => expect(server.sent.length).toBeGreaterThan(1));
+  await waitFor(() => expect(screen.getByLabelText('Mark unwatched')).toBeTruthy());
   expect(failures).toEqual([]);
-  expect(server.sent.find((s) => s.path.endsWith('/watch-state/batch'))?.body).toMatchObject({
-    watched: true,
-  });
+  const queued = await replica.read((db) => db.all('SELECT operation_id FROM queue.action'));
+  expect(queued.map((r) => r.operation_id)).toEqual(['putFavorite', 'putWatchStates']);
 }, 60000);
+
+test('a video playlist shuffles into a run of its titles', async () => {
+  show(<Playlist params={{id: uid(31)}} />);
+  expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Shuffle'));
+  const {params} = pushed()[0];
+  expect(params.startMs).toBe('0');
+  expect(params.run.split(',')[0]).toBe(params.id);
+  expect(params.run.split(',').sort()).toEqual([uid(21), uid(22), uid(27), uid(28)].sort());
+}, 30000);
 
 test('a playlist the profile cannot see says so', async () => {
   show(<Playlist params={{id: uid(99)}} />);
@@ -154,6 +171,26 @@ test('a station on the air shows what is on and next, and hands its tuning to th
   await waitFor(() => expect(pushed()).toHaveLength(1));
   expect(pushed()[0]).toEqual({name: 'player', params: {station: uid(51)}});
   expect(takeHandoff(uid(51))).toMatchObject({state: 'on_air'});
+}, 30000);
+
+test('a music station plays in the music player, and Now playing opens', async () => {
+  await replica.write((db) => db.run(`UPDATE playlist SET kind = 'music' WHERE id = ${sqlId(31)}`));
+  const tuned: unknown[] = [];
+  const player = {
+    tune: async (...a: unknown[]) => {
+      tuned.push(a);
+    },
+  } as unknown as MusicPlayer;
+  show(
+    <MusicPlayerContext.Provider value={player}>
+      <Station params={{id: uid(51)}} />
+    </MusicPlayerContext.Provider>,
+  );
+  fireEvent.press(await screen.findByLabelText('Listen now', {}, {timeout: 10000}));
+  await waitFor(() => expect(pushed()).toHaveLength(1));
+  expect(pushed()[0]).toEqual({name: 'now-playing'});
+  expect(tuned).toEqual([[uid(51), 'Movie night', expect.objectContaining({state: 'on_air'})]]);
+  expect(takeHandoff(uid(51))).toBeUndefined();
 }, 30000);
 
 test('a station off schedule offers no way to tune in', async () => {

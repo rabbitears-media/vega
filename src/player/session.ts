@@ -80,6 +80,13 @@ export class PlaybackSession {
     return this.stream;
   }
 
+  /** Takes a station session another screen started, as if begin had answered it. */
+  adopt(t: Schemas['StationPlayback']) {
+    this.stream = t.stream;
+    this.onAir = t.onAir;
+    return {stream: t.stream, onAir: t.onAir};
+  }
+
   private get path() {
     return {params: {path: {sessionId: this.stream.sessionId}}};
   }
@@ -89,13 +96,14 @@ export class PlaybackSession {
     return u;
   }
 
-  /** Recorded before any change, so a restart resumes exactly here. */
-  async position(positionMs: number, paused = false) {
+  /** Recorded before any change, so a restart resumes exactly here; answers the HTTP status. */
+  async position(positionMs: number, paused = false): Promise<number> {
     const {response} = await this.api.PUT('/playback/sessions/{sessionId}/position', {
       ...this.path,
       body: {positionMs: whole(positionMs), paused},
     });
     if (response.ok) this.again = false;
+    return response.status;
   }
 
   /** The viewer picked a quality: the network group saying so. */

@@ -88,40 +88,54 @@ export function NowPlaying() {
         <Text numberOfLines={1} style={styles.album}>
           {song.albumTitle}
         </Text>
-        <View style={styles.track}>
-          <View
-            testID="progress"
-            style={[
-              styles.fill,
-              {width: `${duration ? Math.min(100, (position / duration) * 100) : 0}%`},
-            ]}
-          />
-        </View>
-        <View style={styles.times}>
-          <Text style={styles.time}>{clock(position / 1000)}</Text>
-          <Text style={styles.time}>{`-${clock(Math.max(0, duration - position) / 1000)}`}</Text>
-        </View>
-        <View style={styles.controls}>
-          <Button title="Previous" onPress={() => player.previous()} />
-          <Button
-            title={state.playing ? 'Pause' : 'Play'}
-            preferred
-            onPress={() => player.toggle()}
-          />
-          <Button title="Next" onPress={() => player.next()} />
-        </View>
-        <View style={styles.controls}>
-          <Button
-            title={state.shuffle ? 'Shuffle: On' : 'Shuffle: Off'}
-            onPress={() => player.setShuffle(!state.shuffle)}
-          />
-          <Button title={REPEAT[state.repeat]} onPress={() => player.cycleRepeat()} />
-          <Button
-            title={starred ? '★ Starred' : '☆ Star'}
-            onPress={() => favorites.toggle(song.id)}
-          />
-          <Button title="Stop" onPress={() => player.stop()} />
-        </View>
+        {state.station ? null : (
+          <>
+            <View style={styles.track}>
+              <View
+                testID="progress"
+                style={[
+                  styles.fill,
+                  {width: `${duration ? Math.min(100, (position / duration) * 100) : 0}%`},
+                ]}
+              />
+            </View>
+            <View style={styles.times}>
+              <Text style={styles.time}>{clock(position / 1000)}</Text>
+              <Text style={styles.time}>{`-${clock(
+                Math.max(0, duration - position) / 1000,
+              )}`}</Text>
+            </View>
+          </>
+        )}
+        {state.station ? (
+          <View style={styles.controls}>
+            <Button title="Stop" preferred onPress={() => player.stop()} />
+          </View>
+        ) : (
+          <>
+            <View style={styles.controls}>
+              <Button title="Previous" onPress={() => player.previous()} />
+              <Button
+                title={state.playing ? 'Pause' : 'Play'}
+                preferred
+                onPress={() => player.toggle()}
+              />
+              <Button title="Next" onPress={() => player.next()} />
+            </View>
+            <View style={styles.controls}>
+              <Button
+                title={state.shuffle ? 'Shuffle: On' : 'Shuffle: Off'}
+                onPress={() => player.setShuffle(!state.shuffle)}
+              />
+              <Button title={REPEAT[state.repeat]} onPress={() => player.cycleRepeat()} />
+              <Button
+                title={starred ? '★ Starred' : '☆ Star'}
+                onPress={() => favorites.toggle(song.id)}
+              />
+              <Button title="Stop" onPress={() => player.stop()} />
+            </View>
+          </>
+        )}
         {state.alert ? (
           <Focusable
             label={state.alert}

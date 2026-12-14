@@ -1,6 +1,7 @@
 // Music as Avery (1) hears it: Beta Band's albums Zed and Abe, the Alpha's Moon
 // with Beta Band guesting on Solo, and an explicit song Kit (2, a kid) never hears.
-import {setFavorite, MusicCatalog, Pager, reversed} from '../src/app/music';
+import {MusicCatalog, Pager, reversed} from '../src/app/music';
+import {setFavorite} from '../src/app/watch';
 import {ActionQueue} from '../src/sync/queue';
 import {FakeServer} from './support/fake-server';
 import {Fixture} from './support/fixture';
@@ -147,7 +148,7 @@ test('stars show in the replica at once, queue for the server and come off again
     now: () => Date.UTC(2026, 0, 2),
   });
   const c = new MusicCatalog({api: server.api(), replica, profileId: ids.me});
-  await setFavorite(queue, ids.me, ids.zed, true);
+  await setFavorite(queue, replica, ids.me, ids.zed, true);
   expect([...(await c.favorites())]).toEqual([ids.zed]);
   expect((await c.albums({favorites: true})).items.map((a) => a.title)).toEqual(['Zed']);
   server.on('POST /sync/actions', (_, body) => ({
@@ -158,7 +159,7 @@ test('stars show in the replica at once, queue for the server and come off again
       })),
     },
   }));
-  await setFavorite(queue, ids.me, ids.zed, false);
+  await setFavorite(queue, replica, ids.me, ids.zed, false);
   expect((await c.favorites()).size).toBe(0);
   await queue.flush();
   const actions = (server.sent.find((s) => s.path === '/sync/actions')!.body as {actions: any[]})

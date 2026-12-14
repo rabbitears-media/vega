@@ -375,3 +375,88 @@ test('subscribers hear each change until they let go', async () => {
 const flush = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
+
+describe('a music station', () => {
+  const STATION = uid(80);
+  const onAir = (title: string, endsAt = '2099-01-01T00:00:00Z') => ({
+    status: 'on_air',
+    positionMs: 1000,
+    now: {
+      itemId: uid(40),
+      editionId: uid(340),
+      kind: 'song',
+      startsAt: '2026-01-01T00:00:00Z',
+      endsAt,
+      durationMs: 60000,
+      song: {...song(40, title), lossless: false},
+    },
+    upNext: [],
+  });
+  const live = (n: number, title: string) => ({
+    status: 201,
+    body: {
+      stream: {
+        sessionId: uid(900 + n),
+        streamUrl: `/live/${n}.m3u8`,
+        streamKind: 'hls',
+        positionMs: 0,
+        live: true,
+      },
+      onAir: onAir(title),
+    },
+  });
+
+  test('plays its live stream with what is on as the song, takes only Stop, and the queue waits', async () => {
+    const p = player();
+    await p.play(SONGS, {from: 'Zed'});
+    server.queue(`POST /stations/${STATION}/playback`, live(20, 'Tuned'));
+    await p.tune(STATION, 'Late Songs');
+    expect(audio.loaded.at(-1)).toEqual({url: 'http://server.test/live/20.m3u8', startMs: 0});
+    expect(p.state).toMatchObject({
+      station: 'Late Songs',
+      from: 'Late Songs',
+      active: true,
+      upNext: [],
+    });
+    expect(p.state.song?.title).toBe('Tuned');
+    const before = sent('POST', '/playback/sessions').length;
+    await p.next();
+    await p.previous();
+    expect(sent('POST', '/playback/sessions')).toHaveLength(before);
+    expect(p.state.song?.title).toBe('Tuned');
+    await p.stop();
+    expect(sent('DELETE', `/playback/sessions/${uid(920)}`)[0].query.get('positionMs')).toBeNull();
+    expect(p.state.station).toBeUndefined();
+    expect(p.state.active).toBe(false);
+  });
+
+  test('a stream that ends tunes in again; one off the air plays nothing', async () => {
+    const p = player();
+    server.queue(`POST /stations/${STATION}/playback`, live(21, 'First'), live(22, 'Second'), {
+      status: 409,
+      body: {code: 'off_air', message: 'Off'},
+    });
+    await p.tune(STATION, 'Late Songs');
+    audio.emit({kind: 'ended'});
+    await flush();
+    expect(p.state.song?.title).toBe('Second');
+    server.on(`GET /stations/${STATION}`, () => ({
+      body: {name: 'Late Songs', kind: 'music', onAir: {status: 'off_schedule', upNext: []}},
+    }));
+    audio.emit({kind: 'ended'});
+    await flush();
+    expect(p.state).toMatchObject({station: 'Late Songs', active: false, playing: false});
+  });
+
+  test('a tuning another screen made plays without starting a session', async () => {
+    const p = player();
+    const t = live(23, 'Handed').body;
+    await p.tune(STATION, 'Late Songs', {
+      state: 'on_air',
+      session: t as never,
+      onAir: t.onAir as never,
+    });
+    expect(sent('POST', `/stations/${STATION}/playback`)).toHaveLength(0);
+    expect(p.state.song?.title).toBe('Handed');
+  });
+});

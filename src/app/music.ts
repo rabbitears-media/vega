@@ -3,7 +3,6 @@
 // stars the profile puts on it.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {ID, id, uuid, type Db, type Row, type Value} from '../sync/db';
-import type {ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
 
 export type Artist = Schemas['MusicArtist'];
@@ -268,41 +267,6 @@ export class NotFound extends Error {
   constructor() {
     super('Not available');
   }
-}
-
-/**
- * Stars or unstars an item, at once in the replica and queued for the server
- * with the action's instant. A title already starred keeps its first instant;
- * a star made later than an unstar's action stays.
- */
-export async function setFavorite(
-  queue: ActionQueue,
-  profileId: string,
-  itemId: string,
-  on: boolean,
-): Promise<void> {
-  const path = {profileId, itemId};
-  await queue.act(
-    on ? 'putFavorite' : 'deleteFavorite',
-    profileId,
-    [{table: 'favorite', key: [profileId, itemId]}],
-    (api, at) => {
-      const params = {path, query: {at: new Date(at).toISOString()}};
-      return on
-        ? api.PUT('/profiles/{profileId}/favorites/{itemId}', {params})
-        : api.DELETE('/profiles/{profileId}/favorites/{itemId}', {params});
-    },
-    (db, at) =>
-      on
-        ? db.run(
-            `INSERT OR IGNORE INTO favorite (account_id, item_id, created_at) VALUES (${ID}, ${ID}, ?)`,
-            [profileId, itemId, at],
-          )
-        : db.run(
-            `DELETE FROM favorite WHERE account_id = ${ID} AND item_id = ${ID} AND created_at <= ?`,
-            [profileId, itemId, at],
-          ),
-  );
 }
 
 /** A listing read on a page at a time, keeping what it has read as it reads on. */

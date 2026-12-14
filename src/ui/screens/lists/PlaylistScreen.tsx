@@ -2,9 +2,8 @@
 // star, and its entries beside them. A video playlist plays from the
 // profile's place in it and marks the row that place is on; a show or album
 // is one row, played through the server's play order.
-import {markWatched} from '@rabbit-ears/core/watched';
-import {setFavorite} from '@rabbit-ears/core/favorites';
-import React, {useEffect, useState} from 'react';
+import {permute} from '@rabbit-ears/core/shuffle';
+import React from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {
   PlaylistWrites,
@@ -18,11 +17,17 @@ import {
   summary,
   type EntryRow,
 } from '../../../app/lists';
+import {ALL} from '../../../app/music';
+import {playRoute} from '../../../app/watch';
 import {Button, Focusable} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
+import {useMarks} from '../detail/use-detail';
+import {useMusicPlayer} from '../music/context';
+import {useCatalog} from '../music/hooks';
+import {NowPlayingChip} from '../music/parts';
 import {Art, px} from './art';
 import {useLive} from './use-live';
 
@@ -30,7 +35,9 @@ export function PlaylistScreen({params}: {params: Params}) {
   const model = useModel();
   const nav = useNav();
   const id = params.id;
-  const [starred, setStarred] = useState<boolean>();
+  const marks = useMarks();
+  const player = useMusicPlayer();
+  const catalog = useCatalog();
   const {value, reload} = useLive(
     model,
     async (replica, profileId) => {
@@ -54,11 +61,6 @@ export function PlaylistScreen({params}: {params: Params}) {
     ['playlists', 'library', 'watched', 'progress', 'favorites'],
     id,
   );
-  // The star shows as set until the replica catches up with the server.
-  const kept = value?.favorite;
-  useEffect(() => {
-    if (starred === kept) setStarred(undefined);
-  }, [starred, kept]);
   if (value === undefined) return <Text style={styles.empty}>Loading…</Text>;
   if (value === null) return <Text style={styles.empty}>This playlist isn’t available.</Text>;
   const {playlist, entries, order, place} = value;
@@ -70,38 +72,53 @@ export function PlaylistScreen({params}: {params: Params}) {
     order.map((r) => r.title),
   );
   const current = place?.resumes ? order[place.index]?.entryId : undefined;
-  const favorite = starred ?? value.favorite;
+  const favorite = value.favorite;
 
   const run = (what: string, work: () => Promise<unknown>) =>
     work()
       .then(reload)
       .catch((e) => model.fail(`lists.${what}`, e, `Couldn’t ${what}.`));
 
-  const start = (index: number, extra: Params = {}) =>
-    nav.push({
-      name: 'player',
-      params: {
-        playlist: id,
-        index: String(index),
-        ...(place?.resumes && index === place.index && place.itemId ? {item: place.itemId} : {}),
-        ...extra,
-      },
-    });
-  // Music plays through the audio player's queue; the rest through the video player.
+  // Without a position the player resumes the row's title from its watch state.
+  const start = (index: number, positionMs?: number) =>
+    order[index] &&
+    nav.push(
+      playRoute({
+        id: order[index].itemId,
+        playlistId: id,
+        index,
+        editionId: order[index].editionId,
+        positionMs,
+      }),
+    );
+  /** The play order's songs through the app's music player, from row `index`. */
+  const playSongs = async (index: number, shuffle = false) => {
+    if (!player || !catalog) return;
+    const found = await catalog.songs({ids: order.map((r) => r.itemId), limit: ALL});
+    const byId = new Map(found.items.map((s) => [s.id, s]));
+    const rows = order.filter((r) => byId.has(r.itemId));
+    const at = Math.max(0, rows.indexOf(order[index]));
+    await player.play(
+      rows.map((r) => byId.get(r.itemId)!),
+      {start: at, from: playlist.name, playlistId: id, shuffled: shuffle},
+    );
+    nav.push({name: 'now-playing'});
+  };
+  const playShuffled = () => {
+    const ids = permute([...new Set(order.map((r) => r.itemId))]);
+    if (ids.length) nav.push(playRoute({id: ids[0], positionMs: 0, run: ids}));
+  };
   const playAll = (shuffle = false) =>
-    music
-      ? nav.push({name: 'now-playing', params: {playlist: id, ...(shuffle && {shuffle: '1'})}})
-      : shuffle
-      ? nav.push({name: 'player', params: {playlist: id, index: '0', shuffle: '1'}})
-      : start(play.index);
+    music ? run('play', () => playSongs(0, shuffle)) : shuffle ? playShuffled() : start(play.index);
   const playEntry = (entry: EntryRow) => {
-    if (music) return nav.push({name: 'now-playing', params: {playlist: id, entry: entry.id}});
     const index = order.findIndex((r) => r.entryId === entry.id);
-    if (index >= 0) start(index);
+    if (index < 0) return;
+    if (music) run('play', () => playSongs(index));
+    else start(index);
   };
 
   const watched = allWatched(entries);
-  const marks = entries.some((e) => e.status !== undefined);
+  const marked = entries.some((e) => e.status !== undefined);
   const first = order[0];
   return (
     <View style={styles.page}>
@@ -129,16 +146,13 @@ export function PlaylistScreen({params}: {params: Params}) {
             />
           ) : null}
           {order.length ? <Button title="Shuffle" onPress={() => playAll(true)} /> : null}
-          {!music && marks && order.length ? (
+          {!music && marked && order.length ? (
             <Button
               title={watched ? 'Mark unwatched' : 'Mark watched'}
               onPress={() =>
-                run('update watched', () =>
-                  markWatched(
-                    {api: model.api, profile: {id: profileId}},
-                    order.map((r) => r.itemId),
-                    !watched,
-                  ),
+                marks.watched(
+                  order.map((r) => r.itemId),
+                  !watched,
                 )
               }
             />
@@ -148,12 +162,7 @@ export function PlaylistScreen({params}: {params: Params}) {
             hint={
               favorite ? 'Takes the playlist out of favorites' : 'Adds the playlist to favorites'
             }
-            onPress={() =>
-              run('update favorites', async () => {
-                await setFavorite({api: model.api, profile: {id: profileId}}, id, !favorite);
-                setStarred(!favorite);
-              })
-            }
+            onPress={() => marks.favorite(id, !favorite)}
           />
         </View>
         {!music && !playlist.smart && place?.resumes && first ? (
@@ -163,7 +172,7 @@ export function PlaylistScreen({params}: {params: Params}) {
               onPress={() =>
                 run('start over', async () => {
                   await writes.moveTo(id, 0, first.itemId, {restart: true});
-                  start(0);
+                  start(0, 0);
                 })
               }
             />
@@ -189,6 +198,11 @@ export function PlaylistScreen({params}: {params: Params}) {
           <Text style={styles.span}>{play.span}</Text>
         ) : null}
       </View>
+      {music ? (
+        <View style={styles.chip}>
+          <NowPlayingChip />
+        </View>
+      ) : null}
       <FlatList
         style={styles.list}
         data={entries}
@@ -255,6 +269,7 @@ function Row(p: {entry: EntryRow; current: boolean; onPress: () => void}) {
 }
 
 const styles = sheet({
+  chip: {position: 'absolute', top: 40, right: gutter},
   page: {
     flex: 1,
     flexDirection: 'row',

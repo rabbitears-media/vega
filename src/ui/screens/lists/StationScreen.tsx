@@ -14,10 +14,12 @@ import {
 import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import {StationTuner, handOff, readStations} from '../../../app/lists-stations';
+import {playRoute} from '../../../app/watch';
 import {Button} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
+import {useMusicPlayer} from '../music/context';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Art} from './art';
 import {useLive} from './use-live';
@@ -27,6 +29,7 @@ const TICK_MS = 5000;
 export function StationScreen({params}: {params: Params}) {
   const model = useModel();
   const nav = useNav();
+  const player = useMusicPlayer();
   const id = params.id;
   const {value, reload} = useLive(
     model,
@@ -64,8 +67,14 @@ export function StationScreen({params}: {params: Params}) {
       });
       const tuned = await tuner.tune();
       if (tuned.state !== 'on_air') return reload();
+      if (music) {
+        if (!player) return;
+        await player.tune(station.id, station.name, tuned);
+        nav.push({name: 'now-playing'});
+        return;
+      }
       handOff(station.id, tuned);
-      nav.push({name: music ? 'now-playing' : 'player', params: {station: station.id}});
+      nav.push(playRoute({stationId: station.id}));
     } catch (e) {
       model.fail('lists.tune', e, 'Couldn’t tune in.');
     } finally {

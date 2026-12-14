@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {MusicCatalog, NotFound, setFavorite} from '../../../app/music';
+import {MusicCatalog, NotFound} from '../../../app/music';
+import {setFavorite} from '../../../app/watch';
 import type {Group} from '../../../sync/replica';
 import {useModel} from '../../model-context';
 
@@ -53,10 +54,10 @@ export function useFavorites(catalog: MusicCatalog | undefined): Favorites {
   useReload(load, ['favorites']);
   const toggle = useCallback(
     (id: string) => {
-      const queue = model.session?.queue;
+      const session = model.session;
       const profileId = model.profile?.id;
-      if (!queue || !profileId) return;
-      setFavorite(queue, profileId, id, !ids.has(id)).catch((e) =>
+      if (!session || !profileId) return;
+      setFavorite(session.queue, session.replica, profileId, id, !ids.has(id)).catch((e) =>
         model.fail('music.favorite', e, 'That star couldn’t be saved.'),
       );
     },

@@ -14,7 +14,14 @@ import {
   type Quality,
   type Stream,
 } from '@rabbit-ears/core/quality';
-import {caption, programTitle, tuneIn, untilMs, type OnAir} from '@rabbit-ears/core/stations';
+import {
+  caption,
+  programTitle,
+  tuneIn,
+  untilMs,
+  type OnAir,
+  type Tuned,
+} from '@rabbit-ears/core/stations';
 import {Sync, quit, type Port, type Together} from '@rabbit-ears/core/together';
 import {network, snapshot, type Env} from './capabilities';
 import {cueAt, parseCues, type Cue} from './cues';
@@ -55,6 +62,8 @@ export interface ControllerOptions {
   report?: (context: string, e: unknown) => void;
   /** What this device is called in copy. */
   device?: string;
+  /** A station the tune screen already tuned in to: its session plays first, unstarted again. */
+  tuned?: Tuned<Schemas['StationPlayback'] | undefined>;
 }
 
 const REPORT_MS = 10_000;
@@ -496,12 +505,17 @@ export class PlayerController {
       this.o.api.GET('/stations/{stationId}', {params: {path: {stationId: start.stationId}}}),
     ).catch(() => undefined);
     if (station) this.title = station.name;
+    const handed = this.o.tuned;
+    this.o.tuned = undefined;
     let tuned;
     try {
-      tuned = await tuneIn(this.o.api, start.stationId, async () => {
-        await s.begin();
-        return {stream: s.stream, onAir: s.onAir};
-      });
+      tuned =
+        handed?.state === 'on_air' && handed.session
+          ? {...handed, session: s.adopt(handed.session)}
+          : await tuneIn(this.o.api, start.stationId, async () => {
+              await s.begin();
+              return {stream: s.stream, onAir: s.onAir};
+            });
     } catch (e) {
       return this.fail(e);
     }

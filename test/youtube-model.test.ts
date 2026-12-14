@@ -136,13 +136,23 @@ test('marking a video watched changes the replica at once and queues the call', 
   ]);
 });
 
-test('marking a channel watched asks the server, which marks each video', async () => {
-  const {model, server} = await build();
-  server.on(`PUT /profiles/${uid(1)}/youtube/channels/${uid(11)}/watch-state`, () => ({
-    status: 204,
-  }));
+test('marking a channel watched marks each video it shows at once and queues them', async () => {
+  const {model, replica} = await build();
   await model.setChannelWatched(uid(11), true);
-  expect(server.sent.at(-1)).toMatchObject({body: {watched: true}});
+  const rows = await replica.read((db) =>
+    db.all(
+      `SELECT watched FROM watch_state WHERE account_id = ${ID} AND item_id IN (${ID}, ${ID}, ${ID})`,
+      [uid(1), uid(21), uid(22), uid(23)],
+    ),
+  );
+  expect(rows).toEqual([{watched: 1}, {watched: 1}, {watched: 1}]);
+  const [action] = await replica.read((db) =>
+    db.all('SELECT operation_id, path FROM queue.action'),
+  );
+  expect(action).toEqual({
+    operation_id: 'putWatchStates',
+    path: `/profiles/${uid(1)}/watch-state/batch`,
+  });
 });
 
 test('favorites star and unstar a video in the replica and queue the call', async () => {
@@ -157,9 +167,13 @@ test('favorites star and unstar a video in the replica and queue the call', asyn
   ]);
 });
 
-test('a channel’s audience is set over REST', async () => {
-  const {model, server} = await build();
-  server.on(`PUT /items/${uid(11)}/audience`, () => ({status: 204}));
+test('a channel’s audience shows at once and is queued', async () => {
+  const {model, replica} = await build();
   await model.setAudience(uid(11), 'kids');
-  expect(server.sent.at(-1)).toMatchObject({body: {audience: 'kids'}});
+  const [row] = await replica.read((db) =>
+    db.all(`SELECT audience FROM item WHERE id = ${ID}`, [uid(11)]),
+  );
+  expect(row).toEqual({audience: 'kids'});
+  const [action] = await replica.read((db) => db.all('SELECT operation_id FROM queue.action'));
+  expect(action).toEqual({operation_id: 'setAudience'});
 });

@@ -1,20 +1,26 @@
 // The music queue and the playback sessions behind it. Each song is its own
-// audio-only session: started when the song starts, reported every ten
-// seconds, ended when it stops. What makes the sound is an AudioOutput the
-// app supplies; this knows no screen and no platform.
-import {ApiError, ok, type Schemas} from '@rabbit-ears/core';
+// audio-only session (the player's PlaybackSession, as video's): started when
+// the song starts, reported every ten seconds, ended when it stops. What makes
+// the sound is an AudioOutput the app supplies; this knows no screen and no
+// platform.
+import {ApiError, type Schemas} from '@rabbit-ears/core';
 import type {Api} from '@rabbit-ears/core';
 import {Queue} from '@rabbit-ears/core/queue';
-import type {PlayerState} from '../player/player';
+import {tuneIn, untilMs, type OnAir, type Tuned} from '@rabbit-ears/core/stations';
+import {PlaybackSession} from '../player/session';
 import type {Song} from './music';
 
 /** What an AudioOutput says of itself; `ended` is the song's end, `failed` a stream it cannot play. */
-export type AudioState = PlayerState;
+export type AudioState =
+  | {kind: 'playing' | 'paused'; positionMs: number; durationMs?: number}
+  | {kind: 'loading'}
+  | {kind: 'ended'}
+  | {kind: 'failed'; message: string};
 
 /** The device's audio, which plays one stream at a time. Its state callbacks carry the position. */
 export interface AudioOutput {
   /** Loads url, absolute and carrying its own authorization, to start at startMs; play follows. */
-  load(url: string, startMs: number): Promise<void>;
+  load(url: string, startMs: number, o?: {kind?: 'file' | 'hls'; live?: boolean}): Promise<void>;
   play(): void;
   pause(): void;
   seek(ms: number): void;
@@ -44,6 +50,8 @@ export interface MusicState {
   upNext: Song[];
   /** One line to show until dismissed. */
   alert?: string;
+  /** The station tuned to, which picks every song; only Stop applies. */
+  station?: string;
 }
 
 export interface PlayerOptions {
@@ -68,6 +76,9 @@ class Playing extends Queue {
   ordered: Song[] = [];
 }
 
+/** setTimeout's longest wait. */
+const MAX_TIMER = 2 ** 31 - 1;
+
 const copy = (q: Playing) => Object.assign(new Playing(), q, {songs: [...q.songs]});
 
 export class MusicPlayer {
@@ -83,7 +94,7 @@ export class MusicPlayer {
   };
   private queue = new Playing();
   private repeat: RepeatMode = 'off';
-  private stream: Schemas['PlaybackStream'] | undefined;
+  private session: PlaybackSession | undefined;
   private starting = false;
   private playing = false;
   private loading = false;
@@ -98,6 +109,8 @@ export class MusicPlayer {
   private timer: ReturnType<typeof setInterval> | undefined;
   private listeners = new Set<() => void>();
   private random: () => number;
+  private station: {id: string; name: string; onAir?: OnAir} | undefined;
+  private wake: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private o: PlayerOptions) {
     this.random = o.random ?? Math.random;
@@ -107,6 +120,10 @@ export class MusicPlayer {
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  private get stream(): Schemas['PlaybackStream'] | undefined {
+    return this.session?.stream;
   }
 
   /** Replaces the queue and plays from start; shuffled, a song picked at random leads and the rest follow at random. */
@@ -129,6 +146,63 @@ export class MusicPlayer {
     await this.begin(queue, true, {replacing: true});
   }
 
+  /**
+   * Plays a music station's live stream in place of the queue, which waits for
+   * after it; tuned is a tuning another screen already made.
+   */
+  async tune(
+    stationId: string,
+    name: string,
+    tuned?: Tuned<Schemas['StationPlayback'] | undefined>,
+  ): Promise<void> {
+    const mine = ++this.attempt;
+    this.station = {id: stationId, name};
+    this.starting = true;
+    this.emit();
+    const s = new PlaybackSession(this.o.api, {stationId, snapshot: () => this.o.snapshot()});
+    let t: Tuned<Schemas['StationPlayback']> | undefined;
+    try {
+      t =
+        tuned?.state === 'on_air' && tuned.session
+          ? {...tuned, session: s.adopt(tuned.session)}
+          : await tuneIn(this.o.api, stationId, async () => {
+              await s.begin();
+              return {stream: s.stream, onAir: s.onAir!};
+            });
+    } catch {
+      t = undefined;
+    }
+    if (mine !== this.attempt) {
+      if (t?.state === 'on_air') await s.end().catch(() => {});
+      return;
+    }
+    await this.endSession();
+    this.station.onAir = t?.onAir;
+    if (t?.state !== 'on_air') {
+      if (!t) this.alert = `“${name}” can’t be played`;
+      return this.finish();
+    }
+    this.load(s);
+    this.follow();
+  }
+
+  /** Reads the station again when the song on ends, for the next one's name. */
+  private follow() {
+    clearTimeout(this.wake);
+    const st = this.station;
+    const wait = untilMs(st?.onAir?.now?.endsAt);
+    if (!st || wait === undefined || wait > MAX_TIMER) return;
+    this.wake = setTimeout(async () => {
+      const r = await this.o.api
+        .GET('/stations/{stationId}', {params: {path: {stationId: st.id}}})
+        .catch(() => undefined);
+      if (this.station !== st) return;
+      if (r?.data) st.onAir = r.data.onAir;
+      this.emit();
+      this.follow();
+    }, wait);
+  }
+
   async pause(): Promise<void> {
     if (!this.stream || !this.playing) return;
     this.o.output.pause();
@@ -145,15 +219,11 @@ export class MusicPlayer {
   async resume(): Promise<void> {
     const session = this.stream?.sessionId;
     if (!session) {
+      if (this.station) return this.tune(this.station.id, this.station.name);
       if (this.queue.current) await this.begin(copy(this.queue), true);
       return;
     }
-    let ended = false;
-    try {
-      await this.report(false);
-    } catch (e) {
-      ended = e instanceof ApiError && e.status === 404;
-    }
+    const ended = (await this.report(false).catch(() => 0)) === 404;
     if (this.stream?.sessionId !== session) return;
     if (ended) return this.begin(copy(this.queue), true, {positionMs: this.position});
     this.o.output.play();
@@ -171,12 +241,14 @@ export class MusicPlayer {
   }
 
   async next(): Promise<void> {
+    if (this.station) return;
     const queue = copy(this.queue);
     if (!this.advance(queue, false)) return this.stop();
     await this.begin(queue, true);
   }
 
   async previous(): Promise<void> {
+    if (this.station) return;
     const queue = copy(this.queue);
     if (!queue.current) return;
     const before = queue.index;
@@ -188,6 +260,7 @@ export class MusicPlayer {
 
   /** Plays an Up next entry now; the ones before it are skipped. */
   async jump(entry: Song): Promise<void> {
+    if (this.station) return;
     const queue = copy(this.queue);
     const at = queue.songs.indexOf(entry);
     if (at <= queue.index) return;
@@ -245,7 +318,13 @@ export class MusicPlayer {
     this.failures = 0;
     this.queue = new Playing();
     this.queue.repeat = this.repeat !== 'off';
+    this.leaveStation();
     await this.finish();
+  }
+
+  private leaveStation() {
+    clearTimeout(this.wake);
+    this.station = undefined;
   }
 
   private deal(q: Playing) {
@@ -279,24 +358,20 @@ export class MusicPlayer {
     if (picked) this.failures = 0;
     this.starting = true;
     this.emit();
-    let started: Schemas['PlaybackStream'] | undefined;
+    let started: PlaybackSession | undefined = new PlaybackSession(this.o.api, {
+      profileId: this.o.profileId,
+      itemId: song.id,
+      positionMs: o.positionMs ?? 0,
+      playlistId: candidate.playlistId || undefined,
+      snapshot: () => this.o.snapshot(),
+    });
     try {
-      started = await ok(
-        this.o.api.POST('/playback/sessions', {
-          body: {
-            profileId: this.o.profileId,
-            itemId: song.id,
-            positionMs: o.positionMs ?? 0,
-            ...(candidate.playlistId && {playlistId: candidate.playlistId}),
-            snapshot: await this.o.snapshot(),
-          },
-        }),
-      );
+      await started.begin();
     } catch {
       started = undefined;
     }
     if (mine !== this.attempt) {
-      if (started) await this.end(started.sessionId, 0);
+      await started?.end(0).catch(() => {});
       return;
     }
     if (!started) {
@@ -304,8 +379,9 @@ export class MusicPlayer {
       return this.cannotPlay(song, candidate, picked);
     }
     await this.endSession();
+    this.leaveStation();
     // A stop or a newer start while the old session ended wins.
-    if (mine !== this.attempt) return this.end(started.sessionId, 0);
+    if (mine !== this.attempt) return started.end(0).catch(() => {});
     const at = this.queue.songs.indexOf(song);
     if (o.replacing || at < 0) this.queue = candidate;
     else this.queue.index = at;
@@ -329,15 +405,19 @@ export class MusicPlayer {
     await this.begin(candidate, false);
   }
 
-  private load(stream: Schemas['PlaybackStream']) {
-    this.stream = stream;
+  private load(session: PlaybackSession) {
+    const stream = session.stream;
+    this.session = session;
     this.starting = false;
     this.playing = true;
     this.loading = true;
     this.position = stream.positionMs;
     this.duration = undefined;
     this.o.output
-      .load(this.o.resolve(stream.streamUrl), stream.positionMs)
+      .load(this.o.resolve(stream.streamUrl), stream.positionMs, {
+        kind: stream.streamKind,
+        live: stream.live,
+      })
       .then(() => {
         if (this.stream === stream) this.o.output.play();
       })
@@ -373,6 +453,7 @@ export class MusicPlayer {
 
   private async songEnded() {
     this.failures = 0;
+    if (this.station) return this.tune(this.station.id, this.station.name);
     await this.endSession();
     const queue = copy(this.queue);
     if (!this.advance(queue, true)) return this.stop();
@@ -381,25 +462,28 @@ export class MusicPlayer {
 
   /** The output refused the stream: the server moves down its plan, or answers 409 when none is left. */
   private async failed(reason: string) {
-    const session = this.stream?.sessionId;
+    const s = this.session;
     const song = this.queue.current;
-    if (!session || !song) return;
-    try {
-      const update = await ok(
-        this.o.api.POST('/playback/sessions/{sessionId}/events', {
-          params: {path: {sessionId: session}},
-          body: {kind: 'client_failure', positionMs: this.position, reason: reason.slice(0, 500)},
-        }),
-      );
-      if (this.stream?.sessionId !== session) return;
-      if (update.action === 'restart') this.load(update.stream);
-      else this.stream = update.stream;
-    } catch (e) {
-      if (this.stream?.sessionId !== session) return;
-      await this.finish();
-      // With the server out of reach the song stays current, for play to start it again.
-      if (e instanceof ApiError) await this.cannotPlay(song, copy(this.queue), this.picked);
+    if (s && this.station) {
+      const update = await s.failed(this.position, reason).catch(() => undefined);
+      if (this.session !== s) return;
+      if (update?.action === 'restart') return this.load(s);
+      if (update) return this.emit();
+      this.alert = `“${this.station.name}” can’t be played`;
+      return this.finish();
     }
+    if (!s || !song) return;
+    let answered = true;
+    const update = await s.failed(this.position, reason).catch((e) => {
+      answered = e instanceof ApiError;
+      return undefined;
+    });
+    if (this.session !== s) return;
+    if (update?.action === 'restart') return this.load(s);
+    if (update) return this.emit();
+    await this.finish();
+    // With the server out of reach the song stays current, for play to start it again.
+    if (answered) await this.cannotPlay(song, copy(this.queue), this.picked);
   }
 
   private async finish() {
@@ -413,35 +497,22 @@ export class MusicPlayer {
 
   private async endSession() {
     clearInterval(this.timer);
-    const stream = this.stream;
-    if (!stream) return;
-    this.stream = undefined;
-    await this.end(stream.sessionId, this.position);
+    const s = this.session;
+    if (!s) return;
+    this.session = undefined;
+    await s.end(s.station ? undefined : this.position).catch(() => {});
   }
 
-  private async end(sessionId: string, positionMs: number) {
-    await ok(
-      this.o.api.DELETE('/playback/sessions/{sessionId}', {
-        params: {path: {sessionId}, query: {positionMs}},
-      }),
-    ).catch(() => {});
-  }
-
-  private async report(paused = !this.playing) {
-    const sessionId = this.stream?.sessionId;
-    if (!sessionId) return;
-    await ok(
-      this.o.api.PUT('/playback/sessions/{sessionId}/position', {
-        params: {path: {sessionId}},
-        body: {positionMs: this.position, paused},
-      }),
-    );
+  /** The HTTP status of the position report; 404 says the server ended the session. */
+  private async report(paused = !this.playing): Promise<number | undefined> {
+    return this.session?.position(this.position, paused);
   }
 
   private emit() {
     const q = this.queue;
+    const st = this.station;
     this.state = {
-      song: q.current,
+      song: st ? st.onAir?.now?.song : q.current,
       active: !!this.stream || this.starting,
       playing: this.playing,
       loading: this.loading || this.starting,
@@ -450,9 +521,10 @@ export class MusicPlayer {
       audio: this.stream?.audio,
       shuffle: q.shuffle,
       repeat: this.repeat,
-      from: q.from,
-      upNext: q.current ? q.upNext : [],
+      from: st ? st.name : q.from,
+      upNext: !st && q.current ? q.upNext : [],
       alert: this.alert,
+      station: st?.name,
     };
     this.listeners.forEach((l) => l());
   }

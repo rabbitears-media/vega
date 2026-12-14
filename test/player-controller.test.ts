@@ -8,7 +8,11 @@ import {FakeOutput, fakeEnv, item, settle, stream} from './player-support';
 const VTT = 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello\n';
 const FORCED = 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<i>Bonjour</i>\n';
 
-function setup(params: Params, profile: Record<string, unknown> = {}) {
+function setup(
+  params: Params,
+  profile: Record<string, unknown> = {},
+  more: Partial<ConstructorParameters<typeof PlayerController>[0]> = {},
+) {
   const server = new FakeServer();
   const output = new FakeOutput();
   const fetched: string[] = [];
@@ -34,6 +38,7 @@ function setup(params: Params, profile: Record<string, unknown> = {}) {
       fetched.push(url);
       return url.endsWith('602.vtt') ? FORCED : VTT;
     },
+    ...more,
   });
   return {server, output, c, fetched};
 }
@@ -356,6 +361,26 @@ test('a station plays its live stream, and off the air says when it is back', as
   expect(c.phase).toBe('off-air');
   expect(c.offAir.length).toBeGreaterThan(0);
   c.close();
+});
+
+test('a station the tune screen tuned plays the session it started, starting none of its own', async () => {
+  const onAir = {status: 'on_air', positionMs: 0, upNext: []};
+  const {server, output, c} = setup(
+    {station: uid(80)},
+    {},
+    {tuned: {state: 'on_air', session: {stream: stream(201, {live: true}), onAir}, onAir} as never},
+  );
+  server.on(`GET /stations/${uid(80)}`, () => ({
+    body: {name: 'Late Movies', kind: 'movies', onAir},
+  }));
+  await c.open();
+  expect(body(server, 'POST', `/stations/${uid(80)}/playback`)).toHaveLength(0);
+  expect(output.loads[0].source.url).toBe(`${BASE}/stream/201/master.m3u8`);
+  output.position = 5000;
+  await c.close();
+  expect(server.sent.find((s) => s.method === 'DELETE')?.path).toBe(
+    `/playback/sessions/${uid(201)}`,
+  );
 });
 
 test('a Watch together loads held at the shared position for its sync to start', async () => {

@@ -1,4 +1,5 @@
 // Marks written to Avery's replica at once and queued as the calls the server replays.
+import {startOf} from '../src/player/controller';
 import {ActionQueue} from '../src/sync/queue';
 import {
   countdown,
@@ -157,6 +158,30 @@ test('play names the item, its resume position and its edition as strings', () =
     startMs: '0',
     run: `${uid(12)},${uid(13)}`,
   });
+});
+
+test('every play route the screens push is the start the player makes of it', () => {
+  const snap = async () => ({} as never);
+  const start = (r: Parameters<typeof playRoute>[0]) => startOf(playRoute(r).params, uid(1), snap);
+  expect(start({id: uid(11), playlistId: uid(70), index: 3, editionId: uid(112)})).toMatchObject({
+    profileId: uid(1),
+    itemId: uid(11),
+    playlistId: uid(70),
+    index: 3,
+    editionId: uid(112),
+    positionMs: undefined,
+  });
+  expect(start({id: uid(12), collectionId: uid(80), index: 1, positionMs: 0})).toMatchObject({
+    itemId: uid(12),
+    collectionId: uid(80),
+    index: 1,
+    positionMs: 0,
+  });
+  expect(playRoute({id: uid(13), together: uid(90)}).params).toEqual({
+    id: uid(13),
+    together: uid(90),
+  });
+  expect(start({stationId: uid(60)})).toEqual({stationId: uid(60), snapshot: snap});
 });
 
 test('the countdown runs ten seconds and plays, stops when autoplay turns off', async () => {
