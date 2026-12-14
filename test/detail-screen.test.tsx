@@ -63,16 +63,18 @@ async function until<T>(f: () => T): Promise<T> {
 
 const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
 
-test('an episode with a position offers Resume, which plays from that position', async () => {
+// Neither names a position, as on Apple TV: the player first asks about the
+// title playing on another device, and the server resumes from watch state.
+test('an episode with a position offers Resume, which plays from watch state', async () => {
   await open(23);
   fireEvent.press(await screen.findByText('Resume', {}, {timeout: 10000}));
-  expect(pushed()).toEqual([{name: 'player', params: {id: uid(23), startMs: '600000'}}]);
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(23)}}]);
 }, 30000);
 
-test('a movie with no position offers Play, which starts at the beginning', async () => {
+test('a movie with no position offers Play, which plays from watch state', async () => {
   await open(12);
   fireEvent.press(await screen.findByText('Play', {}, {timeout: 10000}));
-  expect(pushed()).toEqual([{name: 'player', params: {id: uid(12), startMs: '0'}}]);
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(12)}}]);
 }, 30000);
 
 test('More opens a Watch together whose lobby replaces Play, and Play Together opens the player in it', async () => {

@@ -248,7 +248,8 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   const adult = model.profile?.kind === 'adult';
   const status = watchStatus(state);
 
-  const play = (positionMs: number) =>
+  // No position resumes from watch state, after the player asks about another device.
+  const play = (positionMs?: number) =>
     go.play({
       id: item.id,
       positionMs,
@@ -382,11 +383,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
           />
           <TogetherActions together={together}>
             <View style={L.controls}>
-              <Button
-                preferred
-                title={resuming ? 'Resume' : 'Play'}
-                onPress={() => play(resuming && state ? state.positionMs : 0)}
-              />
+              <Button preferred title={resuming ? 'Resume' : 'Play'} onPress={() => play()} />
               <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
               <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
               {sections.length ? (
@@ -509,12 +506,7 @@ function ContainerControls(p: {
           <Button
             preferred={p.preferred}
             title={target.resume ? 'Resume' : 'Play'}
-            onPress={() =>
-              go.play({
-                id: target.episode.id,
-                positionMs: target.resume ? d.states.get(target.episode.id)?.positionMs ?? 0 : 0,
-              })
-            }
+            onPress={() => go.play({id: target.episode.id})}
           />
           <Text numberOfLines={1} style={L.span}>
             {join(episodeCode(target.episode), episodeTitle(target.episode))}
