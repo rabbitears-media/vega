@@ -24,7 +24,19 @@ class KPLogger {
   }
 }
 
+/** The mounted useTVEventHandler callbacks; `remote` sends a key to each, as the platform does. */
+const tvHandlers = new Set();
+function useTVEventHandler(h) {
+  React.useEffect(() => {
+    tvHandlers.add(h);
+    return () => tvHandlers.delete(h);
+  }, [h]);
+}
+const remote = (e) => [...tvHandlers].forEach((h) => h(e));
+
 module.exports = {
+  useTVEventHandler,
+  remote,
   TVFocusGuideView: React.forwardRef((props, ref) => React.createElement(View, {...props, ref})),
   KPLogger,
   logged,

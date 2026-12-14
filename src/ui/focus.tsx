@@ -1,7 +1,7 @@
 // What the D-pad lands on. Focus is the platform's: each of these is a
 // Pressable the remote moves between, drawn lifted while it holds focus.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
-import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
+import {TVFocusGuideView, useTVEventHandler} from '@amazon-devices/react-native-kepler';
 import React, {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {
   Pressable,
@@ -140,6 +140,15 @@ export function FocusRow(p: ViewProps) {
 /** A text field that shows when it holds focus, as the remote moves onto it. */
 export function Field(p: TextInputProps) {
   const [focused, setFocused] = useState(false);
+  // Backspace from a remote or keyboard cuts the native text but raises no change event on Vega;
+  // only the TV event handler hears it, so the field passes the shorter text on itself, on key up,
+  // once the native cut has landed (on key down the native cut overtakes it and cuts twice).
+  // shortcut: cuts the last character, wrong once the caret can leave the end; track it then.
+  useTVEventHandler((e) => {
+    if (!focused || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
+    const text = p.value ?? '';
+    if (text) p.onChangeText?.(text.slice(0, -1));
+  });
   return (
     <TextInput
       placeholderTextColor={colors.secondary}

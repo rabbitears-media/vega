@@ -1,9 +1,12 @@
 // Kepler re-applies hasTVPreferredFocus whenever a Pressable's props change, as
 // its focused style does on blur, so a preferred one must stop asking once focused.
-import {fireEvent, render, screen} from '@testing-library/react-native';
-import React from 'react';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import React, {useState} from 'react';
 import {Text} from 'react-native';
-import {BarFocus, FocusRow, Focusable, Refocus} from '../src/ui/focus';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
+import {BarFocus, Field, FocusRow, Focusable, Refocus} from '../src/ui/focus';
 import {askedFocus, trappingRow} from './support/focus';
 
 test('a preferred Focusable asks for focus only until it first has it', () => {
@@ -73,4 +76,36 @@ test('a row keeps Left and Right at its ends, and a row in it leaves that to the
   const outer = screen.getByTestId('outer');
   expect(trappingRow(screen.getByLabelText('Play'))).toBe(outer);
   expect(trappingRow(screen.getByLabelText('Star'))).toBe(outer);
+});
+
+// Vega's native field cuts its text on Backspace but raises no change event; the field must pass
+// the shorter text on, and only while it holds focus.
+test('Backspace on a focused Field passes the shorter text on', () => {
+  const seen: string[] = [];
+  function Typed() {
+    const [text, setText] = useState('toyx');
+    return (
+      <Field
+        testID="field"
+        value={text}
+        onChangeText={(t) => {
+          seen.push(t);
+          setText(t);
+        }}
+      />
+    );
+  }
+  render(<Typed />);
+  const press = () =>
+    act(() => {
+      remote({eventType: 'backspace', eventKeyAction: 0});
+      remote({eventType: 'backspace', eventKeyAction: 1});
+    });
+  press();
+  expect(seen).toEqual([]);
+  fireEvent(screen.getByTestId('field'), 'focus');
+  press();
+  press();
+  expect(seen).toEqual(['toy', 'to']);
+  expect(screen.getByTestId('field').props.value).toBe('to');
 });
