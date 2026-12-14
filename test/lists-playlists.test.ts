@@ -83,7 +83,9 @@ test('Play resumes from the profile’s place and starts at the top without one'
   expect(playFrom(undefined, titles)).toEqual({label: 'Play', index: 0, span: '1 of 4 · Antenna'});
   await replica.write((db) =>
     db.run(
-      `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(21)}, 0, 1, 1)`,
+      `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(
+        21,
+      )}, 0, 1, 1)`,
     ),
   );
   const place = await readPlace(replica, uid(1), uid(31), items);
@@ -172,13 +174,17 @@ describe('edits', () => {
     await replica.write((db) =>
       db.run(
         `INSERT INTO station(id, account_id, playlist_id, name, owner_id, shuffled, visibility, timing, created_at, modified_at) ` +
-          `VALUES (${sqlId(51)}, ${sqlId(1)}, ${sqlId(31)}, 'S', ${sqlId(1)}, 0, 'private', 'continuous', 0, 0)`,
+          `VALUES (${sqlId(51)}, ${sqlId(1)}, ${sqlId(31)}, 'S', ${sqlId(
+            1,
+          )}, 0, 'private', 'continuous', 0, 0)`,
       ),
     );
     await expect(writes.delete(uid(31))).rejects.toThrow(/A station plays this playlist/);
     await writes.delete(uid(32));
     expect(await readPlaylist(replica, uid(1), uid(32))).toBeUndefined();
-    const queued = await replica.read((db) => db.all('SELECT operation_id FROM queue.action ORDER BY seq'));
+    const queued = await replica.read((db) =>
+      db.all('SELECT operation_id FROM queue.action ORDER BY seq'),
+    );
     expect(queued.map((r) => r.operation_id)).toEqual(['replacePlaylist', 'deletePlaylist']);
   });
 

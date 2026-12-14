@@ -145,7 +145,7 @@ async function programs(
   });
 }
 
-async function onAir(
+async function readOnAir(
   replica: Replica,
   profileId: string,
   stationId: string,
@@ -241,7 +241,7 @@ export async function readStations(
           to: clock(Number(t.to_minute)),
         })),
         ...(s.rating && {rating: String(s.rating)}),
-        onAir: await onAir(replica, profileId, String(s.id), open, now.getTime()),
+        onAir: await readOnAir(replica, profileId, String(s.id), open, now.getTime()),
         ...(s.cover_id !== null && {
           imageUrl: `/api/v2/stations/${s.id}/image?v=${s.cover_id}`,
         }),
@@ -267,7 +267,9 @@ export const stationSeam: {
 let handed: {stationId: string; tuning: Tuning} | undefined;
 
 /** Leaves what the tune screen found for the player, which takes it once. */
-export const handOff = (stationId: string, tuning: Tuning) => void (handed = {stationId, tuning});
+export const handOff = (stationId: string, tuning: Tuning) => {
+  handed = {stationId, tuning};
+};
 
 export function takeHandoff(stationId: string): Tuning | undefined {
   const mine = handed?.stationId === stationId ? handed.tuning : undefined;
@@ -309,7 +311,9 @@ export class StationTuner {
   async tune(): Promise<Tuning> {
     const begin = stationSeam.begin;
     if (begin) {
-      const tuned = await tuneIn(this.o.api, this.station.id, () => begin(this.o.api, this.station));
+      const tuned = await tuneIn(this.o.api, this.station.id, () =>
+        begin(this.o.api, this.station),
+      );
       this.station = {...this.station, onAir: tuned.onAir};
       return tuned;
     }

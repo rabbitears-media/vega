@@ -3,7 +3,14 @@
 // Weeknights (52) is open Mondays 20:00 to 23:00 only.
 import {ApiError} from '@rabbit-ears/core';
 import {caption, programTitle} from '@rabbit-ears/core/stations';
-import {StationTuner, handOff, isOpen, readStations, stationSeam, takeHandoff} from '../src/app/lists-stations';
+import {
+  StationTuner,
+  handOff,
+  isOpen,
+  readStations,
+  stationSeam,
+  takeHandoff,
+} from '../src/app/lists-stations';
 import type {Replica} from '../src/sync/replica';
 import {household} from './lists-support';
 import {FakeServer} from './support/fake-server';
@@ -21,7 +28,9 @@ beforeEach(async () => {
     const station = (n: number, name: string) =>
       db.run(
         'INSERT INTO station(id, account_id, playlist_id, name, shuffled, visibility, timing, owner_id, ' +
-          `created_at, modified_at) VALUES (${sqlId(n)}, ${sqlId(1)}, ${sqlId(31)}, ?, 0, 'private', 'hour', ${sqlId(1)}, 0, 0)`,
+          `created_at, modified_at) VALUES (${sqlId(n)}, ${sqlId(1)}, ${sqlId(
+            31,
+          )}, ?, 0, 'private', 'hour', ${sqlId(1)}, 0, 0)`,
         [name],
       );
     await station(51, 'Movie night');
@@ -31,7 +40,9 @@ beforeEach(async () => {
     const program = (n: number, item: number, from: Date, to: Date) =>
       db.run(
         'INSERT INTO station_program(id, station_id, item_id, edition_id, entry_id, loop, position, starts_at, ends_at) ' +
-          `VALUES (${sqlId(n)}, ${sqlId(51)}, ${sqlId(item)}, ${sqlId(item + 500)}, ${sqlId(41)}, 0, 0, ?, ?)`,
+          `VALUES (${sqlId(n)}, ${sqlId(51)}, ${sqlId(item)}, ${sqlId(item + 500)}, ${sqlId(
+            41,
+          )}, 0, 0, ?, ?)`,
         [ms(from), ms(to)],
       );
     await program(71, 21, at(20), at(21, 30));
@@ -93,7 +104,13 @@ test('a schedule window may run past midnight from the day it starts', () => {
 describe('tuning in', () => {
   const tuner = async (now: Date) => {
     const [station] = await readStations(replica, uid(1), {now});
-    return new StationTuner({api: new FakeServer().api(), replica, profileId: uid(1), station, now: () => now});
+    return new StationTuner({
+      api: new FakeServer().api(),
+      replica,
+      profileId: uid(1),
+      station,
+      now: () => now,
+    });
   };
 
   test('without the player’s seam the schedule answers, and the player takes the hand-off once', async () => {

@@ -19,7 +19,7 @@ export const seen = (column: string) =>
   `${column} IN (SELECT item_id FROM profile_item WHERE account_id = ${ME})`;
 
 /** Sorts titles as the server's listings do. */
-const NAME = 'COALESCE(NULLIF(m.title, \'\'), i.parsed_title)';
+const NAME = "COALESCE(NULLIF(m.title, ''), i.parsed_title)";
 
 const noun: Record<PlaylistKind, string> = {
   movies: 'movie',
@@ -84,7 +84,9 @@ export async function readPlaylists(
          EXISTS (SELECT 1 FROM playlist_share s WHERE s.playlist_id = p.id)
            OR EXISTS (SELECT 1 FROM playlist_household_share s WHERE s.playlist_id = p.id) AS any_share,
          EXISTS (SELECT 1 FROM smart_list l WHERE l.playlist_id = p.id) AS smart,
-         (SELECT COUNT(*) FROM playlist_row r WHERE r.playlist_id = p.id AND ${seen('r.item_id')}) AS item_count,
+         (SELECT COUNT(*) FROM playlist_row r WHERE r.playlist_id = p.id AND ${seen(
+           'r.item_id',
+         )}) AS item_count,
          (SELECT COALESCE(SUM(r.runtime_ms), 0) FROM playlist_row r
            WHERE r.playlist_id = p.id AND ${seen('r.item_id')}) AS duration_ms,
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id =
@@ -157,7 +159,7 @@ export interface TitleFields {
   detail: string;
 }
 
-const join = (...parts: (string | number | null | undefined | false)[]) =>
+const join = (...parts: unknown[]) =>
   parts.filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(' · ');
 
 const rowTitle = (r: Record<string, unknown>): string => {
@@ -181,17 +183,17 @@ function detailOf(kind: EntryKind, r: Record<string, unknown>, n: number, ms: nu
     case 'season':
       return join(count(n, 'episode'), year);
     case 'episode':
-      return join(runtimeOf(ms, r.runtime_minutes), r.show_title as string);
+      return join(runtimeOf(ms, r.runtime_minutes), r.show_title);
     case 'artist':
       return count(n, 'song');
     case 'album':
-      return join(r.album_artist as string, count(n, 'song'));
+      return join(r.album_artist, count(n, 'song'));
     case 'song':
-      return join(r.artist_name as string, r.album_title as string);
+      return join(r.artist_name, r.album_title);
     case 'collection':
       return count(n, 'movie');
     case 'video':
-      return join(runtimeOf(ms, undefined), r.channel_title as string);
+      return join(runtimeOf(ms, undefined), r.channel_title);
     case 'channel':
       return count(n, 'video');
   }
@@ -232,7 +234,9 @@ export async function readEntries(
       (
         await db.all(
           `${WITH_ME}
-           SELECT ${uuid('r.entry_id')} AS entry, COUNT(*) AS n, COALESCE(SUM(r.runtime_ms), 0) AS ms,
+           SELECT ${uuid(
+             'r.entry_id',
+           )} AS entry, COUNT(*) AS n, COALESCE(SUM(r.runtime_ms), 0) AS ms,
              COALESCE(SUM(w.watched), 0) AS watched, COALESCE(MAX(w.position_ms > 0), 0) AS started
            FROM playlist_row r
            LEFT JOIN watch_state w ON w.account_id = ${ME} AND w.item_id = r.item_id
@@ -414,7 +418,10 @@ export function playFrom(place: Place | undefined, titles: string[]) {
   return {
     label: resume ? 'Resume' : 'Play',
     index,
-    span: titles[index] === undefined ? undefined : `${index + 1} of ${titles.length} · ${titles[index]}`,
+    span:
+      titles[index] === undefined
+        ? undefined
+        : `${index + 1} of ${titles.length} · ${titles[index]}`,
   };
 }
 
@@ -425,7 +432,9 @@ export function newId(now = Date.now(), random: () => number = Math.random): str
   const hex = (n: number) =>
     Array.from({length: n}, () => Math.floor(random() * 16).toString(16)).join('');
   const t = now.toString(16).padStart(12, '0');
-  return `${t.slice(0, 8)}-${t.slice(8)}-7${hex(3)}-${'89ab'[Math.floor(random() * 4)]}${hex(3)}-${hex(12)}`;
+  return `${t.slice(0, 8)}-${t.slice(8)}-7${hex(3)}-${'89ab'[Math.floor(random() * 4)]}${hex(
+    3,
+  )}-${hex(12)}`;
 }
 
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -530,17 +539,16 @@ async function rankAt(db: Db, playlistId: string, except: string | undefined, at
   ).map((r) => String(r.rank));
   const i = Math.min(Math.max(0, at), ranks.length);
   const lower = i > 0 ? ranks[i - 1] : undefined;
-  return rankBetween(lower, ranks.slice(i).find((r) => r !== lower));
+  return rankBetween(
+    lower,
+    ranks.slice(i).find((r) => r !== lower),
+  );
 }
 
 const row = (table: string, ...key: string[]) => ({table, key});
 
 export class PlaylistWrites {
-  constructor(
-    private queue: ActionQueue,
-    private replica: Replica,
-    private profileId: string,
-  ) {}
+  constructor(private queue: ActionQueue, private replica: Replica, private profileId: string) {}
 
   /** The new playlist's id; it shows at once and the server keeps the id made here. */
   async create(name: string, kind: PlaylistKind): Promise<string> {
@@ -619,7 +627,9 @@ export class PlaylistWrites {
   ) {
     const profileId = this.profileId;
     const entry = newId();
-    const rank = await this.replica.read((db) => rankAt(db, playlistId, undefined, position ?? 1e9));
+    const rank = await this.replica.read((db) =>
+      rankAt(db, playlistId, undefined, position ?? 1e9),
+    );
     const itemId = 'itemId' in what ? what.itemId : undefined;
     const collectionId = 'collectionId' in what ? what.collectionId : undefined;
     const editionId = 'editionId' in what ? what.editionId : undefined;
@@ -632,7 +642,8 @@ export class PlaylistWrites {
           params: {path: {profileId, playlistId}},
           body: {id: entry, itemId, collectionId, editionId, rank},
         }),
-      (db, at) => insertEntry(db, entry, playlistId, {itemId, collectionId, editionId, rank}, profileId, at),
+      (db, at) =>
+        insertEntry(db, entry, playlistId, {itemId, collectionId, editionId, rank}, profileId, at),
     );
     return entry;
   }
@@ -652,7 +663,11 @@ export class PlaylistWrites {
   }
 
   /** Moves the entry to `position`, counted from 0 at the top. */
-  async move(entry: Pick<EntryRow, 'id' | 'itemId' | 'collectionId'>, playlistId: string, position: number) {
+  async move(
+    entry: Pick<EntryRow, 'id' | 'itemId' | 'collectionId'>,
+    playlistId: string,
+    position: number,
+  ) {
     const profileId = this.profileId;
     const rank = await this.replica.read((db) => rankAt(db, playlistId, entry.id, position));
     await this.queue.act(
@@ -762,7 +777,9 @@ async function insertEntry(
   await db.run(
     `INSERT INTO playlist_entry(id, playlist_id, item_id, collection_id, edition_id, rank, added_at,
        created_at, modified_at, created_by, modified_by)
-     VALUES (${ID}, ${ID}, ${blob(e.itemId)}, ${blob(e.collectionId)}, ${blob(e.editionId)}, ?, ?, ?, ?, ${ID}, ${ID})`,
+     VALUES (${ID}, ${ID}, ${blob(e.itemId)}, ${blob(e.collectionId)}, ${blob(
+      e.editionId,
+    )}, ?, ?, ?, ?, ${ID}, ${ID})`,
     [
       entry,
       playlistId,
@@ -775,6 +792,23 @@ async function insertEntry(
       profileId,
     ],
   );
+}
+
+/** Whether the profile starred the playlist. */
+export async function readFavorite(replica: Replica, profileId: string, playlistId: string) {
+  const rows = await replica.read((db) =>
+    db.all(
+      `SELECT 1 AS n FROM favorite_playlist WHERE account_id = ${ID} AND playlist_id = ${ID}`,
+      [profileId, playlistId],
+    ),
+  );
+  return rows.length > 0;
+}
+
+/** What marking the playlist's titles does next: unwatched once they all are watched, else watched. */
+export function allWatched(entries: Pick<EntryRow, 'status'>[]): boolean {
+  const marked = entries.filter((e) => e.status !== undefined);
+  return marked.length > 0 && marked.every((e) => e.status === 'watched');
 }
 
 // Occasions
@@ -793,7 +827,11 @@ export async function readOccasion(replica: Replica, id: string): Promise<Occasi
   );
   if (!r) return undefined;
   const colors = [r.color1, r.color2, r.color3].map((c) => String(c ?? ''));
-  return {id, name: String(r.name), colors: colors.every((c) => /^#[0-9a-fA-F]{6}$/.test(c)) ? colors : []};
+  return {
+    id,
+    name: String(r.name),
+    colors: colors.every((c) => /^#[0-9a-fA-F]{6}$/.test(c)) ? colors : [],
+  };
 }
 
 export interface OccasionTitle {
