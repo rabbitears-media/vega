@@ -453,7 +453,7 @@ export class PlayerController {
     this.phase = 'failed';
     this.error =
       e instanceof ApiError && e.status === 409
-        ? `This title can't play on this ${this.o.device ?? 'Fire TV'}.`
+        ? `This title can’t play on this ${this.o.device ?? 'Fire TV'}.`
         : e instanceof Error
         ? e.message
         : String(e);

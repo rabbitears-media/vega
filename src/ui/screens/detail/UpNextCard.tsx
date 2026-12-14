@@ -37,7 +37,7 @@ export function UpNextCard(p: UpNextCardProps) {
   }, [autoplay, play, wait]);
   return (
     <View style={styles.card}>
-      <Text numberOfLines={2} style={styles.title}>{`Up next: ${p.title}`}</Text>
+      <Text numberOfLines={2} style={styles.title}>{`Next up: ${p.title}`}</Text>
       {p.line ? (
         <Text numberOfLines={1} style={styles.line}>
           {p.line}

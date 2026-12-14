@@ -111,7 +111,7 @@ test('details offers Join naming the earliest member, under the usual actions', 
   expect(screen.getByText('The lobby will stay open until someone presses play.')).toBeTruthy();
 });
 
-test('the lobby lists only those the server names, and Play Together and Leave act on it', async () => {
+test('the lobby lists only those the server names, and Play together and Leave act on it', async () => {
   const lobby = together(22, {members: [me, member(2, 'Helga')]});
   server.on('GET /watch-together', () => ({body: {items: [lobby]}}));
   server.on(`PUT /watch-together/${uid(72)}/state`, () => ({
@@ -122,7 +122,7 @@ test('the lobby lists only those the server names, and Play Together and Leave a
   expect(await screen.findByTestId('lobby-member-1')).toBeTruthy();
   expect(screen.queryByTestId('lobby-member-2')).toBeNull();
   expect(screen.queryByText('Jason')).toBeNull();
-  fireEvent.press(screen.getByText('Play Together'));
+  fireEvent.press(screen.getByText('Play together'));
   await waitFor(() => expect(server.paths('PUT')).toEqual([`/watch-together/${uid(72)}/state`]));
   // Started: the lobby gives way to the actions and the sync row.
   expect(await screen.findByText('In sync with Helga')).toBeTruthy();

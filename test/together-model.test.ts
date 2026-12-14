@@ -109,7 +109,7 @@ test('a refused action shows the server’s words and changes nothing', async ()
   expect(t.current).toBeUndefined();
 });
 
-test('Play Together plays for every member from the shared position and the start opens the player once', async () => {
+test('Play together plays for every member from the shared position and the start opens the player once', async () => {
   const lobby = together({members: [mine(), member(2, 'Helga')], positionMs: 5000});
   const playing = {...lobby, playing: true, started: true, version: 2, effectivePositionMs: 5000};
   server.on('POST /watch-together', () => ({status: 201, body: lobby}));

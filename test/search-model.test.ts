@@ -205,6 +205,20 @@ test('typing in a burst asks once, for the last text', async () => {
   expect(server.sent.map((x) => x.query.get('q'))).toEqual(['abc']);
 });
 
+test('the pause before asking is 300 ms unless told otherwise', async () => {
+  server.queue('GET /search', {body: EMPTY});
+  const s = new SearchModel({
+    api: server.api(),
+    replica: await seeded(),
+    base: BASE,
+    profileId: ADA,
+  });
+  const timers = jest.spyOn(global, 'setTimeout');
+  await s.type('abc');
+  expect(timers.mock.calls.map((c) => c[1])).toContain(300);
+  timers.mockRestore();
+});
+
 test('an answer that comes after a newer question is dropped', async () => {
   let release: () => void = () => {};
   const slow = new Promise<void>((r) => (release = r));

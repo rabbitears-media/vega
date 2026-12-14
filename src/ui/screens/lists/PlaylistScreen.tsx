@@ -148,7 +148,7 @@ export function PlaylistScreen({params}: {params: Params}) {
           {order.length ? <Button title="Shuffle" onPress={() => playAll(true)} /> : null}
           {!music && marked && order.length ? (
             <Button
-              title={watched ? 'Mark unwatched' : 'Mark watched'}
+              title={watched ? 'Mark as unwatched' : 'Mark as watched'}
               onPress={() =>
                 marks.watched(
                   order.map((r) => r.itemId),

@@ -95,7 +95,7 @@ function Buttons({together: t}: {together: TogetherModel}) {
   );
 }
 
-/** In place of the details actions until someone plays: who is here, Play Together and Leave. */
+/** In place of the details actions until someone plays: who is here, Play together and Leave. */
 function Lobby({together: t}: {together: TogetherModel}) {
   return (
     <View>
@@ -112,7 +112,7 @@ function Lobby({together: t}: {together: TogetherModel}) {
         <Text style={styles.hint}>The lobby will stay open until someone presses play.</Text>
       </View>
       <View style={styles.buttons}>
-        <Button title="Play Together" preferred onPress={() => t.playTogether()} />
+        <Button title="Play together" preferred onPress={() => t.playTogether()} />
         <Button title="Leave" onPress={() => t.leave()} />
       </View>
     </View>

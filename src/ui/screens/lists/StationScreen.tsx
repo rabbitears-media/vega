@@ -125,7 +125,7 @@ function Upcoming({station}: {station: Station}) {
   const rows = station.onAir.upNext;
   return (
     <View style={styles.upNext}>
-      <Text style={styles.heading}>Up next</Text>
+      <Text style={styles.heading}>Next up</Text>
       <Text style={styles.sub}>{`On ${station.name}. The station sets the order.`}</Text>
       {rows.length ? (
         rows.map((p, i) => (
