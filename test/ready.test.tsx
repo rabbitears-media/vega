@@ -4,7 +4,7 @@ import React from 'react';
 import type {AppModel} from '../src/app/model';
 import type {Found} from '../src/app/server';
 import {ModelContext} from '../src/ui/model-context';
-import {useReady} from '../src/ui/ready';
+import {relogReady, useReady} from '../src/ui/ready';
 import {ServerScreen, UnencryptedScreen} from '../src/ui/screens/ServerScreen';
 import {SignInScreen} from '../src/ui/screens/SignInScreen';
 import {WhoScreen} from '../src/ui/screens/WhoScreen';
@@ -29,6 +29,14 @@ test('a marker is logged each time it appears or changes, not on every draw', ()
   r.rerender(<Probe marker={false} />);
   r.rerender(<Probe marker="detail 1" />);
   expect(takeMarkers()).toEqual(['detail 1', 'detail 1']);
+});
+
+test('the latest marker can be logged again, as the device log drops the app’s first lines', () => {
+  const r = render(<Probe marker="who" />);
+  r.rerender(<Probe marker="home" />);
+  takeMarkers();
+  relogReady();
+  expect(takeMarkers()).toEqual(['home']);
 });
 
 const found = {base: BASE, health: {}} as unknown as Found;

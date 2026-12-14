@@ -5,10 +5,18 @@ import {KPLogger} from '@amazon-devices/react-native-kepler';
 import {useEffect} from 'react';
 
 const log = new KPLogger('rabbit-ears-ready');
+let last: string | undefined;
 
 /** Logs marker each time it turns truthy or changes. */
 export function useReady(marker: string | false | null | undefined) {
   useEffect(() => {
-    if (marker) log.info(marker);
+    if (!marker) return;
+    last = marker;
+    log.info(marker);
   }, [marker]);
+}
+
+/** Logs the latest marker again: the device log drops what the app logs in its first moments. */
+export function relogReady() {
+  if (last) log.info(last);
 }
