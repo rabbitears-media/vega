@@ -156,7 +156,9 @@ export class MusicPlayer {
     tuned?: Tuned<Schemas['StationPlayback'] | undefined>,
   ): Promise<void> {
     const mine = ++this.attempt;
-    this.station = {id: stationId, name};
+    // Tuning the same station again keeps what was on until the answer says what is.
+    const was = this.station?.id === stationId ? this.station.onAir : undefined;
+    this.station = {id: stationId, name, onAir: was};
     this.starting = true;
     this.emit();
     const s = new PlaybackSession(this.o.api, {stationId, snapshot: () => this.o.snapshot()});

@@ -437,8 +437,13 @@ describe('a music station', () => {
       body: {code: 'off_air', message: 'Off'},
     });
     await p.tune(STATION, 'Late Songs');
+    const songs: (string | undefined)[] = [];
+    const off = p.subscribe(() => songs.push(p.state.song?.title));
     audio.emit({kind: 'ended'});
     await flush();
+    off();
+    // Between the two, what was on stays the song: Now playing never sees nothing playing.
+    expect(songs).not.toContain(undefined);
     expect(p.state.song?.title).toBe('Second');
     server.on(`GET /stations/${STATION}`, () => ({
       body: {name: 'Late Songs', kind: 'music', onAir: {status: 'off_schedule', upNext: []}},
