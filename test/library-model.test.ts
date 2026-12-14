@@ -1,0 +1,267 @@
+// The server's seeded fixture, household 7: movies 1-9, shows Tots (10, two
+// episodes), Teen (14), Family (17), General (20) and Unrated Show (23). Ada
+// (101) browses everything; Bo (102) hides kids' content, so G Movie (1),
+// Unrated Kids (7) and R Kids (9) are held apart for the Kids filter alone.
+import {
+  LibraryModel,
+  forgetLibraryMemory,
+  grid,
+  noFilters,
+  readTitles,
+  type Title,
+} from '../src/app/library';
+import {Fixture, sqlId, uid} from './support/fixture';
+import type {Db} from '../src/sync/db';
+
+// A replica adopted from the server's snapshot takes seconds on a cold cache.
+jest.setTimeout(30000);
+
+let fixture: Fixture;
+beforeEach(() => {
+  fixture = new Fixture();
+  forgetLibraryMemory();
+});
+afterEach(() => fixture.remove());
+
+const ADA = uid(0x65);
+const BO = uid(0x66);
+
+const seeded = (rows?: (db: Db) => Promise<void>) => fixture.v1(rows, true);
+
+const model = async (profileId: string, kind: 'movie' | 'show', rows?: (db: Db) => Promise<void>) =>
+  new LibraryModel({
+    replica: await seeded(rows),
+    profileId,
+    kind,
+    adult: true,
+  });
+
+const ids = (titles: Title[]) => titles.map((t) => t.id);
+
+const title = (n: string, over: Partial<Title> = {}): Title => ({
+  id: uid(n.charCodeAt(0)),
+  kind: 'movie',
+  title: n,
+  sortTitle: n,
+  addedAt: 0,
+  line: '',
+  genres: [],
+  apart: false,
+  unwatched: 1,
+  inProgress: false,
+  status: 'unwatched',
+  favorite: false,
+  ...over,
+});
+
+describe('grid', () => {
+  const a = title('A', {addedAt: 3, year: 2001});
+  const b = title('B', {addedAt: 1});
+  const c = title('C', {addedAt: 2, year: 1999, lastPlayedAt: 50});
+  const d = title('d10', {id: uid(200), addedAt: 0, year: 2010, lastPlayedAt: 90});
+  const e = title('d9', {id: uid(100), addedAt: 0});
+  const all = [a, b, c, d, e];
+  const by = (sort: Parameters<typeof grid>[2], reversed = false, f = noFilters) =>
+    grid(all, f, sort, reversed).map((t) => t.title);
+
+  test('recently added runs newest first; ties fall to the id, largest first', () => {
+    expect(by('added')).toEqual(['A', 'C', 'B', 'd10', 'd9']);
+    expect(by('added', true)).toEqual(['d9', 'd10', 'B', 'C', 'A']);
+  });
+
+  test('title runs A to Z by the sort title with numbers in order, case ignored', () => {
+    expect(by('title')).toEqual(['A', 'B', 'C', 'd9', 'd10']);
+    expect(by('title', true)).toEqual(['d10', 'd9', 'C', 'B', 'A']);
+    const sorted = grid(
+      [title('Zed', {sortTitle: 'alpha'}), title('Beta', {sortTitle: 'Beta'})],
+      noFilters,
+      'title',
+      false,
+    );
+    expect(sorted.map((t) => t.title)).toEqual(['Zed', 'Beta']);
+  });
+
+  test('released and last watched run most first, and what lacks them goes last either way', () => {
+    expect(by('released')).toEqual(['d10', 'A', 'C', 'B', 'd9']);
+    expect(by('released', true)).toEqual(['C', 'A', 'd10', 'd9', 'B']);
+    expect(by('watched')).toEqual(['d10', 'C', 'A', 'B', 'd9']);
+    expect(by('watched', true)).toEqual(['C', 'd10', 'd9', 'B', 'A']);
+  });
+
+  test('every filter must match; apart titles show only under Kids', () => {
+    const fav = title('F', {favorite: true, unwatched: 0, status: 'watched'});
+    const started = title('S', {inProgress: true, status: 'partial', favorite: true});
+    const apart = title('K', {apart: true, audience: 'kids'});
+    const list = [fav, started, apart, title('U', {audience: 'adults', genres: ['g1']})];
+    const f = (over: Partial<typeof noFilters>) => ({...noFilters, ...over});
+    const names = (x: typeof noFilters) => grid(list, x, 'added', false).map((t) => t.title);
+    expect(names(noFilters).sort()).toEqual(['F', 'S', 'U']);
+    expect(names(f({on: ['unwatched']})).sort()).toEqual(['S', 'U']);
+    expect(names(f({on: ['inProgress']}))).toEqual(['S']);
+    expect(names(f({on: ['favorites']})).sort()).toEqual(['F', 'S']);
+    expect(names(f({on: ['favorites', 'unwatched']}))).toEqual(['S']);
+    expect(names(f({genre: 'g1'}))).toEqual(['U']);
+    expect(names(f({audience: 'adults'}))).toEqual(['U']);
+    expect(names(f({audience: 'kids'}))).toEqual(['K']);
+  });
+});
+
+describe('LibraryModel', () => {
+  test('movies and what the replica holds for them: caption, art, status, progress, favorite', async () => {
+    const m = await model(ADA, 'movie', async (db) => {
+      await db.run(
+        "UPDATE item_metadata SET runtime_minutes = 100, release_date = '2004-05-06' " +
+          `WHERE item_id = ${sqlId(3)}`,
+      );
+      await db.run(`UPDATE item SET parsed_year = 1999 WHERE id = ${sqlId(2)}`);
+      await db.run(`INSERT INTO favorite VALUES (${sqlId(0x65)}, ${sqlId(2)}, 0)`);
+      await db.run(
+        'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+          `last_played_at, changed_at) VALUES (${sqlId(0x65)}, ${sqlId(
+            3,
+          )}, 1800000, 0, 0, 5000, 1), ` +
+          `(${sqlId(0x65)}, ${sqlId(4)}, 0, 1, 1, 9000, 1)`,
+      );
+    });
+    expect(await m.load()).toBe(true);
+    const by = new Map(m.titles.map((t) => [t.id, t]));
+    expect(m.titles).toHaveLength(9);
+    expect(by.get(uid(2))).toMatchObject({title: 'PG Movie', year: 1999, favorite: true});
+    expect(by.get(uid(3))).toMatchObject({
+      line: '1h 40m · 2004',
+      status: 'partial',
+      inProgress: true,
+      progress: 0.3,
+      lastPlayedAt: 5000,
+    });
+    expect(by.get(uid(4))).toMatchObject({status: 'watched', unwatched: 0, inProgress: false});
+    expect(by.get(uid(5))).toMatchObject({status: 'unwatched', unwatched: 1});
+    expect(by.get(uid(1))).toMatchObject({audience: 'kids', genres: [uid(1)]});
+    expect(m.genres).toEqual([{id: uid(1), name: 'Drama'}]);
+  });
+
+  test('a show is marked by its episodes and counted in seasons', async () => {
+    const m = await model(ADA, 'show', async (db) => {
+      await db.run(
+        'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+          `changed_at) VALUES (${sqlId(0x65)}, ${sqlId(0xc)}, 0, 1, 1, 1), ` +
+          `(${sqlId(0x65)}, ${sqlId(0x10)}, 0, 1, 1, 1), (${sqlId(0x65)}, ${sqlId(
+            0x13,
+          )}, 4000, 0, 0, 1)`,
+      );
+    });
+    await m.load();
+    const by = new Map(m.titles.map((t) => [t.title, t]));
+    expect([...by.keys()].sort()).toEqual(['Family', 'General', 'Teen', 'Tots', 'Unrated Show']);
+    expect(by.get('Tots')).toMatchObject({status: 'partial', unwatched: 1, inProgress: true});
+    expect(by.get('Tots')!.line).toBe('1 season');
+    expect(by.get('Teen')).toMatchObject({status: 'watched', unwatched: 0, inProgress: false});
+    expect(by.get('Family')).toMatchObject({status: 'partial', inProgress: true});
+    expect(by.get('General')).toMatchObject({status: 'unwatched', unwatched: 1});
+  });
+
+  test('an adult hiding kids’ content has those titles apart, reached by the Kids filter alone', async () => {
+    const m = await model(BO, 'movie');
+    await m.load();
+    expect(
+      m.titles
+        .filter((t) => t.apart)
+        .map((t) => t.id)
+        .sort(),
+    ).toEqual([uid(1), uid(7), uid(9)].sort());
+    expect(m.shown).toHaveLength(6);
+    expect(ids(m.shown)).not.toContain(uid(1));
+    expect(m.caption).toBe('6 movies');
+    // Drama is carried only by G Movie, which Bo holds apart.
+    expect(m.genres).toEqual([]);
+    m.setAudience('kids');
+    expect(ids(m.shown).sort()).toEqual([uid(1), uid(7), uid(9)].sort());
+    expect(m.caption).toBe('3 of 9 movies');
+    m.setAudience(undefined);
+    expect(m.caption).toBe('6 movies');
+  });
+
+  test('the caption counts what shows of what the filters leave', async () => {
+    const m = await model(ADA, 'movie');
+    await m.load();
+    expect(m.caption).toBe('9 movies');
+    m.toggle('unwatched');
+    m.pickGenre(uid(1));
+    expect(ids(m.shown)).toEqual([uid(1)]);
+    expect(m.caption).toBe('1 of 9 movies');
+    m.clear();
+    expect(m.caption).toBe('9 movies');
+    expect(m.summary).toBe('None');
+    m.toggle('favorites');
+    m.pickGenre(uid(1));
+    m.setAudience('kids');
+    expect(m.summary).toBe('Favorites · Drama · Kids');
+    expect(m.caption).toBe('0 of 9 movies');
+  });
+
+  test('a sort and its direction are remembered for the profile, and a genre no longer carried is dropped', async () => {
+    const replica = await seeded();
+    const open = (profileId: string) =>
+      new LibraryModel({replica, profileId, kind: 'movie', adult: true});
+    const first = open(ADA);
+    await first.load();
+    expect(first.sort).toBe('added');
+    await first.setSort('title');
+    await first.setReversed(true);
+    expect(ids(first.shown)[0]).toBe(uid(7)); // Unrated Kids sorts last of the nine
+    const again = open(ADA);
+    await again.load();
+    expect([again.sort, again.reversed]).toEqual(['title', true]);
+    const other = open(BO);
+    await other.load();
+    expect([other.sort, other.reversed]).toEqual(['added', false]);
+    again.pickGenre(uid(99));
+    await again.load();
+    expect(again.filters.genre).toBeUndefined();
+  });
+
+  test('filters and the title last opened outlive the screen, for the same profile and list', async () => {
+    const replica = await seeded();
+    const open = (profileId: string, kind: 'movie' | 'show') =>
+      new LibraryModel({replica, profileId, kind, adult: true});
+    const first = open(ADA, 'movie');
+    await first.load();
+    first.toggle('unwatched');
+    first.opened(uid(4));
+    const again = open(ADA, 'movie');
+    expect(again.filters.on).toEqual(['unwatched']);
+    expect(again.takeFocus()).toBe(uid(4));
+    expect(again.takeFocus()).toBeUndefined();
+    expect(open(ADA, 'show').filters.on).toEqual([]);
+    expect(open(BO, 'movie').filters.on).toEqual([]);
+  });
+
+  test('before the first snapshot there is nothing to read, and a snapshot loads it', async () => {
+    const replica = await fixture.open();
+    const m = new LibraryModel({replica, profileId: ADA, kind: 'movie', adult: true});
+    expect(await m.load()).toBe(false);
+    expect(m.waiting).toBe(true);
+    await replica.adopt(await fixture.v1File(undefined, true));
+    expect(await m.load()).toBe(true);
+    expect([m.waiting, m.titles.length]).toEqual([false, 9]);
+  });
+
+  test('the Kids pick is offered to an adult alone', async () => {
+    const replica = await seeded();
+    expect(
+      new LibraryModel({replica, profileId: ADA, kind: 'movie', adult: false}).offersAudience,
+    ).toBe(false);
+    expect(
+      new LibraryModel({replica, profileId: ADA, kind: 'movie', adult: true}).offersAudience,
+    ).toBe(true);
+  });
+});
+
+describe('readTitles', () => {
+  test('reads named ids alone, in any kind of title, leaving out one the profile cannot open', async () => {
+    const replica = await seeded();
+    const named = [uid(2), uid(0x0e), uid(0x0c), uid(0x1f)];
+    const found = await readTitles(replica, BO, {ids: [...named, uid(1)]});
+    expect(found.map((t) => t.id).sort()).toEqual([...named.slice(0, 3), uid(1)].sort());
+  });
+});
