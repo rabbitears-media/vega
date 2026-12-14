@@ -12,10 +12,31 @@ id = "enterprises.legitimate.rabbitears"
 min = "2.0"
 target = "2.0"
 
+# A server is typed by its LAN address and may answer only plain http; a
+# direct-play file streams through the platform's player, which needs this.
+[network-traffic-policy.cleartext]
+allowed-domains = ["*"]
+
 [needs]
 [wants]
 [[wants.module]]
 id = "/com.amazon.kepler.net.net_manager@INetManager"
+
+# The W3C media player's services.
+[[wants.service]]
+id = "com.amazon.mediametrics.service"
+[[wants.service]]
+id = "com.amazon.mediabuffer.service"
+[[wants.service]]
+id = "com.amazon.mediatransform.service"
+[[wants.service]]
+id = "com.amazon.audio.stream"
+[[wants.service]]
+id = "com.amazon.audio.control"
+[[wants.service]]
+id = "com.amazon.media.server"
+[[wants.service]]
+id = "com.amazon.media.playersession.service"
 
 [components]
 [[components.interactive]]

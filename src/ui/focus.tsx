@@ -1,12 +1,13 @@
 // What the D-pad lands on. Focus is the platform's: each of these is a
 // Pressable the remote moves between, drawn lifted while it holds focus.
-import React, {useState, type ReactNode} from 'react';
+import React, {useEffect, useRef, useState, type ReactNode} from 'react';
 import {
   Pressable,
   Text,
   TextInput,
   type StyleProp,
   type TextInputProps,
+  type View,
   type ViewStyle,
 } from 'react-native';
 import {colors, type, sheet} from './theme';
@@ -28,17 +29,28 @@ export interface FocusableProps {
 
 export function Focusable(p: FocusableProps) {
   const [focused, setFocused] = useState(false);
+  // Kepler re-applies hasTVPreferredFocus whenever the Pressable's props change
+  // (its focused style among them), pulling focus back as the remote moves on,
+  // so the prop holds only until first focus; turning preferred later asks
+  // for focus outright.
+  const [held, setHeld] = useState(false);
+  const ref = useRef<View & {requestTVFocus?: () => void}>(null);
+  useEffect(() => {
+    if (p.preferred) ref.current?.requestTVFocus?.();
+  }, [p.preferred]);
   return (
     <Pressable
+      ref={ref}
       testID={p.testID}
       role="button"
       aria-label={p.label}
       accessibilityHint={p.hint}
       disabled={p.disabled}
-      hasTVPreferredFocus={p.preferred}
+      hasTVPreferredFocus={!!p.preferred && !held}
       onPress={p.onPress}
       onFocus={() => {
         setFocused(true);
+        setHeld(true);
         p.onFocus?.();
       }}
       onBlur={() => setFocused(false)}
