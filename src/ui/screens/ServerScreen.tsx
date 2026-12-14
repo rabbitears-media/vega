@@ -28,7 +28,7 @@ export function ServerScreen() {
       <Field
         testID="server-address"
         aria-label="Server address"
-        accessibilityHint="Your Rabbit Ears server's address"
+        accessibilityHint="Your Rabbit Ears server’s address"
         style={pageStyles.input}
         value={address}
         onChangeText={setAddress}

@@ -14,14 +14,22 @@
   "dependencies": {
     "@amazon-devices/expo-file-system": "~3.0.0",
     "@amazon-devices/expo-sqlite": "~3.0.0",
+    "@amazon-devices/kepler-graphics": "~2.4.0",
+    "@amazon-devices/keplerscript-audio-lib": "~2.0.18",
     "@amazon-devices/keplerscript-turbomodule-api": "~1.2.5",
     "@amazon-devices/react-native-kepler": "~4.0.0",
     "@amazon-devices/react-native-mmkv": "^1.0.11-rn-83",
     "@amazon-devices/react-native-w3cmedia": "~2.3.5",
     "@rabbit-ears/core": "file:../rabbit-ears/web/packages/core",
     "expo": "~50.0.0",
+    "moment-timezone": "0.6.6",
     "react": "19.2.0",
     "react-native": "0.83.0"
+  },
+  "overrides": {
+    "react-native-tscodegen-types": {
+      "react-native": "$react-native"
+    }
   },
   "engines": {
     "node": ">=24"

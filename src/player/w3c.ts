@@ -11,8 +11,8 @@ import {
   decodingInfo,
   // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 } from '@amazon-devices/react-native-w3cmedia';
-import {Dimensions} from 'react-native';
 import type {Env} from './capabilities';
+import {audioRoute, displayHdr, displayMode} from './system';
 import type {Output, OutputEvent, OutputState, Source, Telemetry} from './player';
 
 // Required after the polyfills above, which the bundle reads as it loads.
@@ -225,7 +225,6 @@ const decodes = new Map<string, ReturnType<Env['decodingInfo']>>();
 
 /** This device as the capability snapshot reads it; the decoder's answers are kept for the launch. */
 export function vegaEnv(base: string): Env {
-  const screen = Dimensions.get('screen');
   return {
     decodingInfo: (config) => {
       const key = JSON.stringify(config);
@@ -240,7 +239,9 @@ export function vegaEnv(base: string): Env {
       }
       return answer;
     },
-    screen: {width: screen.width * screen.scale, height: screen.height * screen.scale},
+    displayMode,
     host: /^\w+:\/\/(\[[^\]]+\]|[^:/]+)/.exec(base)?.[1] ?? '',
+    hdrFormats: displayHdr,
+    audioRoute,
   };
 }

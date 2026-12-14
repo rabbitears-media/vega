@@ -3,6 +3,8 @@
 // content, may not browse never shows. A playlist's edits and its place are
 // queued actions that change the replica at once.
 import {API_BASE, type Schemas} from '@rabbit-ears/core';
+import {hms, join, minutes, plural, runtime as runtimeText} from '@rabbit-ears/core/format';
+import {count} from '@rabbit-ears/core/playlists';
 import {watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
 import {ID, uuid, type Db} from '../sync/db';
 import type {ActionQueue} from '../sync/queue';
@@ -21,22 +23,6 @@ export const seen = (column: string) =>
 /** Sorts titles as the server's listings do. */
 const NAME = "COALESCE(NULLIF(m.title, ''), i.parsed_title)";
 
-const noun: Record<PlaylistKind, string> = {
-  movies: 'movie',
-  tv: 'episode',
-  music: 'song',
-  youtube: 'video',
-};
-
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
-/** `1h 5m`, `45m`; under a minute is `0m`. */
-export function duration(ms: number): string {
-  const minutes = Math.floor((ms + 30000) / 60000);
-  const h = Math.floor(minutes / 60);
-  return h ? `${h}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
-}
-
 export interface PlaylistSummary {
   id: string;
   name: string;
@@ -54,9 +40,9 @@ export interface PlaylistSummary {
   imageUrl?: string;
 }
 
-/** `3 movies · 6h 10m`. */
+/** `3 movies · 6h 10m`; an empty total reads `0m`. */
 export const summary = (p: Pick<PlaylistSummary, 'kind' | 'itemCount' | 'durationMs'>) =>
-  `${count(p.itemCount, noun[p.kind])} · ${duration(p.durationMs)}`;
+  `${count(p)} · ${minutes(p.durationMs) || '0m'}`;
 
 /** Whether the profile adds to, removes from and reorders the playlist; a smart one follows its rules. */
 export const editable = (p: Pick<PlaylistSummary, 'access' | 'smart'>) =>
@@ -159,9 +145,6 @@ export interface TitleFields {
   detail: string;
 }
 
-const join = (...parts: unknown[]) =>
-  parts.filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(' · ');
-
 const rowTitle = (r: Record<string, unknown>): string => {
   const title = String(r.title ?? '');
   return r.kind === 'episode' && r.show_title
@@ -169,33 +152,33 @@ const rowTitle = (r: Record<string, unknown>): string => {
     : title;
 };
 
-const runtimeOf = (ms: number | null | undefined, minutes: unknown) =>
-  ms ? duration(ms) : minutes ? duration(Number(minutes) * 60000) : undefined;
+const runtimeOf = (ms: number | null | undefined, min: unknown) =>
+  ms ? hms(ms) : min ? runtimeText(Number(min)) : undefined;
 
 /** An entry's subline: what it stands for, by kind. */
 function detailOf(kind: EntryKind, r: Record<string, unknown>, n: number, ms: number): string {
-  const year = r.released || r.year;
+  const year = (r.released || r.year) as string | number | null;
   switch (kind) {
     case 'movie':
       return join(runtimeOf(ms, r.runtime_minutes), year);
     case 'show':
       return join(runtimeOf(undefined, r.runtime_minutes), year);
     case 'season':
-      return join(count(n, 'episode'), year);
+      return join(plural(n, 'episode'), year);
     case 'episode':
-      return join(runtimeOf(ms, r.runtime_minutes), r.show_title);
+      return join(runtimeOf(ms, r.runtime_minutes), r.show_title as string);
     case 'artist':
-      return count(n, 'song');
+      return plural(n, 'song');
     case 'album':
-      return join(r.album_artist, count(n, 'song'));
+      return join(r.album_artist as string, plural(n, 'song'));
     case 'song':
-      return join(r.artist_name, r.album_title);
+      return join(r.artist_name as string, r.album_title as string);
     case 'collection':
-      return count(n, 'movie');
+      return plural(n, 'movie');
     case 'video':
-      return join(runtimeOf(ms, undefined), r.channel_title);
+      return join(runtimeOf(ms, undefined), r.channel_title as string);
     case 'channel':
-      return count(n, 'video');
+      return plural(n, 'video');
   }
 }
 

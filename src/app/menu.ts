@@ -35,7 +35,7 @@ export function title(e: Entry): string {
   return {
     startOver: 'Start over',
     dismiss: 'Dismiss',
-    watchTogether: 'Watch together',
+    watchTogether: 'Watch Together',
     goToShow: 'Go to show',
     goToSeason: 'Go to season',
     addToPlaylist: 'Add to playlist',
@@ -55,7 +55,7 @@ export interface MenuOptions {
   hasProgress?: boolean;
   /** The mark of the movie or show whose For this is. */
   audience?: Audience;
-  /** A Watch together can open on this title. */
+  /** A Watch Together can open on this title. */
   watchTogether?: boolean;
 }
 

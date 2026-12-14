@@ -371,7 +371,7 @@ export function PlayerScreen({params}: {params: Params}) {
           title={c.asking!}
           buttons={[
             {title: 'Move here', onPress: () => c.answer('move')},
-            {title: 'Watch together', onPress: () => c.answer('together')},
+            {title: 'Watch Together', onPress: () => c.answer('together')},
             {title: 'Cancel', onPress: () => c.answer(undefined)},
           ]}
         />

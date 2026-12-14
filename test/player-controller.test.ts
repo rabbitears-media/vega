@@ -171,7 +171,7 @@ test('a stream the player refuses is reported, and the next entry the server ans
   output.emit('failed', 'Decoder error 3');
   await settle();
   expect(c.phase).toBe('failed');
-  expect(c.error).toBe("This title can't play on this Fire TV.");
+  expect(c.error).toBe('This title can’t play on this Fire TV.');
   c.close();
 });
 
@@ -397,7 +397,7 @@ test('a station the tune screen tuned plays the session it started, starting non
   );
 });
 
-test('a Watch together loads held at the shared position for its sync to start', async () => {
+test('a Watch Together loads held at the shared position for its sync to start', async () => {
   const {server, output, c} = setup({together: uid(90)});
   server.on(`GET /watch-together/${uid(90)}`, () => ({
     body: {
@@ -425,7 +425,7 @@ test('a Watch together loads held at the shared position for its sync to start',
   await c.close();
 });
 
-test('the details’ Watch together keeps the player in step: its end closes it with who ended it', async () => {
+test('the details’ Watch Together keeps the player in step: its end closes it with who ended it', async () => {
   const wt = {
     id: uid(90),
     itemId: uid(11),
@@ -552,7 +552,7 @@ test('Cancel on the handoff question closes the player without playing', async (
   await c.close();
 });
 
-test('Watch together on the handoff question opens one from that session and plays in it', async () => {
+test('Watch Together on the handoff question opens one from that session and plays in it', async () => {
   const {server, output, c} = setup({});
   playing(server);
   server.on('POST /watch-together', () => ({status: 201, body: together()}));
@@ -570,7 +570,7 @@ test('Watch together on the handoff question opens one from that session and pla
   await c.close();
 });
 
-test('a route that says where to start, and a Watch together, never ask', async () => {
+test('a route that says where to start, and a Watch Together, never ask', async () => {
   const {server, c} = setup({startMs: '0'});
   playing(server);
   await c.open();
@@ -609,7 +609,7 @@ test('a session another device moved closes the player saying where it went', as
   expect(output.stopped).toBe(true);
 });
 
-test('a Watch together another device opened from this session is joined, playing from here', async () => {
+test('a Watch Together another device opened from this session is joined, playing from here', async () => {
   const {server, output, c} = setup({startMs: '0'});
   playing(server);
   let tell: (a: {status?: number; body?: unknown}) => void = () => {};

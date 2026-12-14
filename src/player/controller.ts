@@ -39,7 +39,7 @@ import {PlaybackSession, type ItemStart, type Start} from './session';
 /** off, the forced track the server always sends, or a subtitle track's id. */
 export type SubtitleChoice = 'off' | 'forced' | string;
 
-export type Phase =
+type Phase =
   /** The title plays on another device of the profile: Move here, Watch together or Cancel. */
   | 'asking'
   | 'starting'
@@ -51,13 +51,13 @@ export type Phase =
   | 'closed';
 
 /** What plays next once a title ends; the screen's card counts down to it. */
-export interface UpNextCard {
+interface UpNextCard {
   title: string;
   start: ItemStart;
 }
 
 /** An answer to the handoff question; undefined is Cancel. */
-export type Handoff = 'move' | 'together' | undefined;
+type Handoff = 'move' | 'together' | undefined;
 
 type Session = Schemas['PlaybackSession'];
 
@@ -67,7 +67,7 @@ const ASK_LIMIT_MS = 3000;
 /** What the route was given; every value a string. */
 export type Params = Record<string, string | undefined>;
 
-export interface ControllerOptions {
+interface ControllerOptions {
   api: Api;
   /** The server's origin, which stream and sidecar paths are relative to. */
   base: string;
@@ -86,7 +86,7 @@ export interface ControllerOptions {
 }
 
 /** The part of the details' TogetherModel the player uses. */
-export interface SharedTogether {
+interface SharedTogether {
   current: Together | undefined;
   ending: {notice?: string} | undefined;
   attach(port: Port): Sync | undefined;
@@ -458,7 +458,7 @@ export class PlayerController {
     this.phase = 'failed';
     this.error =
       e instanceof ApiError && e.status === 409
-        ? `This title can't play on this ${this.o.device ?? 'Fire TV'}.`
+        ? `This title can’t play on this ${this.o.device ?? 'Fire TV'}.`
         : e instanceof Error
         ? e.message
         : String(e);

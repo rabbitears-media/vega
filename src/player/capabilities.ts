@@ -15,10 +15,14 @@ interface Decodes {
 /** The slice of the platform the snapshot reads, so tests can supply a fake. */
 export interface Env {
   decodingInfo(config: unknown): Promise<Decodes>;
-  /** The panel in physical pixels. */
-  screen: {width: number; height: number};
+  /** The output mode in physical pixels and hertz; undefined without a display. */
+  displayMode(): {width: number; height: number; refreshRate: number} | undefined;
   /** The server's host name, as the person typed or picked it. */
   host: string;
+  /** What the display shows; empty for SDR or with HDR turned off. */
+  hdrFormats(): Schemas['HdrFormat'][];
+  /** What the current audio output takes. */
+  audioRoute(): Promise<Schemas['AudioRouteCapabilities']>;
 }
 
 // One probe per codec profile; profile is ffprobe's name, cs the RFC 6381 string.
@@ -45,6 +49,42 @@ const AUDIO: Record<string, string> = {
   flac: 'audio/mp4; codecs="flac"',
   opus: 'audio/mp4; codecs="opus"',
 };
+
+/**
+ * The HDR a decoder takes at its own ceiling: HDR10 and HLG asked by transfer
+ * function in the wide gamut, Dolby Vision as a profile 5 stream, whose base
+ * layer an HDR10 decoder cannot show. HDR10+ rides on HDR10, which the server
+ * already accepts for it.
+ */
+async function hdrFormats(env: Env, d: Schemas['VideoDecoder']): Promise<Schemas['HdrFormat'][]> {
+  const ten = PROBES.find((p) => p.codec === d.codec && p.depth === 10);
+  if (!ten || d.maxBitDepth < 10) return [];
+  const takes = (cs: string, over: object = {}) =>
+    env
+      .decodingInfo({
+        type: 'media-source',
+        video: {
+          contentType: `video/mp4; codecs="${cs}"`,
+          width: d.maxWidth,
+          height: d.maxHeight,
+          bitrate: 20_000_000,
+          framerate: d.maxFrameRate,
+          ...over,
+        },
+      })
+      .then((i) => i.supported)
+      .catch(() => false);
+  const [hdr10, hlg, dolbyVision] = await Promise.all([
+    takes(ten.cs, {colorGamut: 'rec2020', transferFunction: 'pq', hdrMetadataType: 'smpteSt2086'}),
+    takes(ten.cs, {colorGamut: 'rec2020', transferFunction: 'hlg'}),
+    d.codec === 'hevc' ? takes('dvh1.05.06') : false,
+  ]);
+  const found: Schemas['HdrFormat'][] = [];
+  if (hdr10) found.push('hdr10');
+  if (hlg) found.push('hlg');
+  if (dolbyVision) found.push('dolby_vision');
+  return found;
+}
 
 export async function decoder(env: Env): Promise<Schemas['DecoderCapabilities']> {
   const found = new Map<string, Schemas['VideoDecoder']>();
@@ -95,6 +135,7 @@ export async function decoder(env: Env): Promise<Schemas['DecoderCapabilities']>
       maxFrameRate: 30,
       maxBitDepth: 8,
     });
+  for (const d of found.values()) d.hdrFormats = await hdrFormats(env, d);
   const audioCodecs: string[] = [];
   for (const [codec, contentType] of Object.entries(AUDIO)) {
     const info = await env
@@ -115,19 +156,16 @@ export async function decoder(env: Env): Promise<Schemas['DecoderCapabilities']>
   };
 }
 
+/** Without a usable display the answer is 1080p at 60 Hz, as on Android. */
 export function display(env: Env): Schemas['DisplayCapabilities'] {
+  const m = env.displayMode();
+  const sized = !!m && m.width > 0 && m.height > 0;
   return {
-    width: Math.max(1, Math.round(env.screen.width)),
-    height: Math.max(1, Math.round(env.screen.height)),
-    refreshRate: 60,
-    // shortcut: Vega's React Native exposes no HDR query; report SDR until one is found.
-    hdrFormats: [],
+    width: sized ? Math.max(m.width, m.height) : 1920,
+    height: sized ? Math.min(m.width, m.height) : 1080,
+    refreshRate: sized && m.refreshRate > 0 ? m.refreshRate : 60,
+    hdrFormats: env.hdrFormats(),
   };
-}
-
-export function audioRoute(): Schemas['AudioRouteCapabilities'] {
-  // shortcut: no channel count or passthrough query is exposed; stereo PCM plays everywhere.
-  return {channels: 2, passthroughCodecs: []};
 }
 
 // Whole-host match: loopback, RFC 1918 and link-local literals, single-label
@@ -151,7 +189,7 @@ export async function snapshot(env: Env, q?: Quality): Promise<Snapshot> {
   return {
     decoder: await decoder(env),
     display: display(env),
-    audioRoute: audioRoute(),
+    audioRoute: await env.audioRoute(),
     network: network(env, q),
   };
 }

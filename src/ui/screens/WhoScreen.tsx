@@ -1,12 +1,12 @@
 // Who's watching: the household's profiles, a PIN pad for one that has a PIN.
 import {ApiError} from '@rabbit-ears/core';
-import {tint} from '@rabbit-ears/core/uid';
+import {color} from '@rabbit-ears/core/data';
 import React, {useState} from 'react';
 import {Text, View} from 'react-native';
 import type {Profile} from '../../app/model';
 import {Button, Focusable, FocusRow} from '../focus';
 import {useModel} from '../model-context';
-import {colors, gutter, profileColors, type, sheet} from '../theme';
+import {colors, gutter, type, sheet} from '../theme';
 import {useReady} from '../ready';
 
 export function WhoScreen() {
@@ -51,7 +51,7 @@ export function WhoScreen() {
                 <View
                   style={[
                     styles.circle,
-                    {backgroundColor: p.color ?? profileColors[tint(p.id, profileColors.length)]},
+                    {backgroundColor: p.color ?? color(p.id)},
                     focused && styles.circleFocused,
                   ]}>
                   <Text style={styles.initial}>{p.name.slice(0, 1).toUpperCase()}</Text>

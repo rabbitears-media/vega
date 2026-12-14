@@ -6,7 +6,7 @@ import {countdown} from '../../../app/watch';
 import {Button, FocusRow} from '../../focus';
 import {colors, type, sheet} from '../../theme';
 
-export interface UpNextCardProps {
+interface UpNextCardProps {
   /** What the card names: "Up next: title". */
   title: string;
   /** `5 of 27 in MCU Chronological` while it plays in a playlist or collection. */
@@ -37,7 +37,7 @@ export function UpNextCard(p: UpNextCardProps) {
   }, [autoplay, play, wait]);
   return (
     <View style={styles.card}>
-      <Text numberOfLines={2} style={styles.title}>{`Up next: ${p.title}`}</Text>
+      <Text numberOfLines={2} style={styles.title}>{`Next up: ${p.title}`}</Text>
       {p.line ? (
         <Text numberOfLines={1} style={styles.line}>
           {p.line}

@@ -149,7 +149,7 @@ export function NowPlaying() {
       </View>
       <View style={styles.next}>
         <View style={styles.nextHeader}>
-          <Text style={styles.heading}>Up next</Text>
+          <Text style={styles.heading}>Next up</Text>
           {state.upNext.length ? (
             <Button title="Clear" onPress={() => player.clearUpNext()} />
           ) : null}
@@ -177,7 +177,7 @@ export function NowPlaying() {
                 )}
               </Focusable>
               <Focusable
-                label={`Remove ${entry.title} from Up next`}
+                label={`Remove ${entry.title} from Next up`}
                 hint="Removes it"
                 style={styles.remove}
                 focusedStyle={styles.removeFocused}

@@ -16,14 +16,14 @@ test('an adult sees Add to playlist; progress adds Start over and Dismiss', () =
   expect(going).toEqual(expect.arrayContaining(['Add to playlist', 'Start over', 'Dismiss']));
 });
 
-test('Watch together follows Start over and Dismiss on a title it can open on, and nowhere else', () => {
+test('Watch Together follows Start over and Dismiss on a title it can open on, and nowhere else', () => {
   expect(
     moreMenu({subject: 'movie', adult: false, inProgress: true, watchTogether: true})[0].map(title),
-  ).toEqual(['Start over', 'Dismiss', 'Watch together']);
+  ).toEqual(['Start over', 'Dismiss', 'Watch Together']);
   expect(titles({subject: 'episode', adult: true, watchTogether: false})).not.toContain(
-    'Watch together',
+    'Watch Together',
   );
   expect(titles({subject: 'season', adult: true, watchTogether: true})).not.toContain(
-    'Watch together',
+    'Watch Together',
   );
 });

@@ -27,13 +27,13 @@ export class ReplicaEmpty extends Error {
   }
 }
 
-export class ReplicaDamaged extends Error {
+class ReplicaDamaged extends Error {
   constructor() {
     super('The replica is damaged.');
   }
 }
 
-export class ReplicaUnsupported extends Error {
+class ReplicaUnsupported extends Error {
   constructor(readonly schema: number) {
     super(`Sync schema ${schema} is not read here.`);
   }
@@ -43,7 +43,7 @@ export class ReplicaUnsupported extends Error {
 export const SCHEMAS = [1];
 
 /** The replica's tables by the group a change to them names; a table the replica lacks is passed over. */
-export const GROUPS: Record<Group, string[]> = {
+const GROUPS: Record<Group, string[]> = {
   library: [
     'library',
     'item',

@@ -16,7 +16,7 @@ import {FocusRow} from '../focus';
 import {useReady} from '../ready';
 
 /** A HomeModel for the active profile, loading again as the replica changes. */
-export function useHome(model: AppModel): HomeModel | undefined {
+function useHome(model: AppModel): HomeModel | undefined {
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
   const home = useMemo(

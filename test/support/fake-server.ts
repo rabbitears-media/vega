@@ -2,7 +2,7 @@
 // every request it was sent.
 import {API_BASE, createApi} from '@rabbit-ears/core';
 
-export type Answer = {status?: number; body?: unknown};
+type Answer = {status?: number; body?: unknown};
 type Route = (url: URL, body: unknown) => Answer | Promise<Answer>;
 
 export const BASE = 'http://server.test';

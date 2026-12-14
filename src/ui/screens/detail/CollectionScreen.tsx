@@ -195,7 +195,7 @@ export function Collection({params}: {params: Params}) {
           <Tile
             item={item}
             preferred={i === index}
-            line={join(itemLine(item), resumes && i === index && 'Up next')}
+            line={join(itemLine(item), resumes && i === index && 'Next up')}
             status={watchStatus(states.get(item.id))}
             onPress={() => play(i, 0)}
           />

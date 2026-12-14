@@ -56,7 +56,7 @@ export function useTogetherDetails(itemId: string): TogetherModel | undefined {
 }
 
 /** A member's picture where the server names one, else the profile's initial on its color. */
-export function MemberFace({member, size}: {member: Member; size: number}) {
+function MemberFace({member, size}: {member: Member; size: number}) {
   const model = useModel();
   return member.avatarUrl ? (
     <Image
@@ -97,7 +97,7 @@ function Buttons({together: t}: {together: TogetherModel}) {
   );
 }
 
-/** In place of the details actions until someone plays: who is here, Play Together and Leave. */
+/** In place of the details actions until someone plays: who is here, Play together and Leave. */
 function Lobby({together: t}: {together: TogetherModel}) {
   return (
     <View>
@@ -114,14 +114,14 @@ function Lobby({together: t}: {together: TogetherModel}) {
         <Text style={styles.hint}>The lobby will stay open until someone presses play.</Text>
       </View>
       <FocusRow style={styles.buttons}>
-        <Button title="Play Together" preferred onPress={() => t.playTogether()} />
+        <Button title="Play together" preferred onPress={() => t.playTogether()} />
         <Button title="Leave" onPress={() => t.leave()} />
       </FocusRow>
     </View>
   );
 }
 
-export function SyncChip({text}: {text: string}) {
+function SyncChip({text}: {text: string}) {
   return (
     <View style={styles.chip} aria-label={text}>
       <Text style={styles.chipText}>{text}</Text>
@@ -139,7 +139,7 @@ export function MemberNotice({text}: {text: string}) {
 }
 
 /** The banner model for the active profile, asked again every 15 seconds while it shows. */
-export function useTogetherBanner(): TogetherBannerModel | undefined {
+function useTogetherBanner(): TogetherBannerModel | undefined {
   const model = useModel();
   const profileId = model.profile?.id;
   const banner = useMemo(
@@ -257,7 +257,7 @@ function Choice(p: {title: string; preferred?: boolean; danger?: boolean; onPres
 }
 
 /** What a device in the waiting list is doing. */
-export const waitDetails = (status: string): string =>
+const waitDetails = (status: string): string =>
   ({
     opening: '(opening the player)',
     starting: '(starting the stream)',
@@ -269,7 +269,7 @@ export const waitDetails = (status: string): string =>
 type HoldDevice = NonNullable<Together['hold']>['devices'][number];
 
 /** "Alex · Fire TV" in the waiting list: the profile, and its device when the server names that. */
-export const waitName = (d: HoldDevice) => (d.deviceName ? `${d.name} · ${d.deviceName}` : d.name);
+const waitName = (d: HoldDevice) => (d.deviceName ? `${d.name} · ${d.deviceName}` : d.name);
 
 /** Over the paused player while a start waits for everyone: each device and how far along it is. */
 export function WaitingCard({devices}: {devices: HoldDevice[]}) {

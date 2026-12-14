@@ -83,7 +83,7 @@ export function ChannelScreen({params}: {params: Params}) {
             />
           ) : null}
           <Button
-            title={allWatched ? 'Mark unwatched' : 'Mark watched'}
+            title={allWatched ? 'Mark as unwatched' : 'Mark as watched'}
             hint="Marks every video of the channel"
             onPress={() => act(youtube.setChannelWatched(channel.id, !allWatched))}
           />

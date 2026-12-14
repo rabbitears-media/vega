@@ -10,18 +10,6 @@ export const colors = {
   error: '#ff6b6b',
 };
 
-/** The server's eight profile colors, by tint(id, 8) where a profile names none. */
-export const profileColors = [
-  '#3C4170',
-  '#2E6B5B',
-  '#6B3A2E',
-  '#5B4A8A',
-  '#8A5A2B',
-  '#2E5B8A',
-  '#6B2E5A',
-  '#4A6B2E',
-];
-
 export const type = {
   title: 72,
   heading: 40,
