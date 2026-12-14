@@ -381,6 +381,10 @@ test('Back ends the session at its position and releases the player', async () =
 });
 
 test('a station plays its live stream, and off the air says when it is back', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'],
+    now: new Date('2026-12-14T20:10:00Z'),
+  });
   const onAir = {
     status: 'on_air',
     now: {
@@ -388,7 +392,7 @@ test('a station plays its live stream, and off the air says when it is back', as
       editionId: uid(31),
       kind: 'movie',
       startsAt: '2026-12-14T20:00:00Z',
-      endsAt: '2099-12-14T22:00:00Z',
+      endsAt: '2026-12-14T22:00:00Z',
       durationMs: 7_200_000,
       item: item(11, {parsedTitle: 'Antenna'}),
     },
@@ -415,8 +419,36 @@ test('a station plays its live stream, and off the air says when it is back', as
   }));
   output.emit('ended');
   await settle();
+  // The stream runs ahead of the schedule: it asks again once the program is over by it.
+  jest.advanceTimersByTime(6_600_000);
+  await settle();
   expect(c.phase).toBe('off-air');
   expect(c.offAir.length).toBeGreaterThan(0);
+  c.close();
+});
+
+test('a station stream that ends between programs is asked for again no sooner than a second later', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const ident = {status: 'between_programs', upNext: []};
+  const {server, output, c} = setup({station: uid(80)});
+  server.on(`GET /stations/${uid(80)}`, () => ({
+    body: {name: 'Late Movies', kind: 'movies', onAir: ident},
+  }));
+  server.on(`POST /stations/${uid(80)}/playback`, () => ({
+    status: 201,
+    body: {stream: stream(201, {live: true}), onAir: ident},
+  }));
+  const posts = () => body(server, 'POST', `/stations/${uid(80)}/playback`).length;
+  await c.open();
+  expect(posts()).toBe(1);
+  output.emit('ended');
+  await settle();
+  jest.advanceTimersByTime(999);
+  await settle();
+  expect(posts()).toBe(1);
+  jest.advanceTimersByTime(1);
+  await settle();
+  expect(posts()).toBe(2);
   c.close();
 });
 
