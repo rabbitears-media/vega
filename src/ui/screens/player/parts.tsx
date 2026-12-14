@@ -1,6 +1,5 @@
 // The player's overlays: the seek bar and its buttons, the track and quality
 // menus, and the cards that take the screen (Up next, errors, leaving).
-import '../../../player/intl';
 import {clock, language} from '@rabbit-ears/core/format';
 import {pillText, qualityMenu, type Pick, type Stream} from '@rabbit-ears/core/quality';
 import type {Schemas} from '@rabbit-ears/core';
