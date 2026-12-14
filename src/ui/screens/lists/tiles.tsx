@@ -163,7 +163,8 @@ export function StationTiles(p: {kind: PlaylistKind}) {
   const model = useModel();
   const {value, reload} = useLive(
     model,
-    (replica, profileId) => readStations(replica, profileId, {kind: p.kind}),
+    (replica, profileId) =>
+      readStations(replica, profileId, {kind: p.kind, zone: model.serverZone}),
     ['stations', 'library', 'playlists'],
     p.kind,
   );

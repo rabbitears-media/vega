@@ -37,7 +37,7 @@ export interface ModelOptions {
   deviceModel: string;
 }
 
-const KEYS = {base: 'server', token: 'token', me: 'me'};
+const KEYS = {base: 'server', token: 'token', me: 'me', zone: 'zone'};
 
 export class AppModel {
   phase: Phase = {kind: 'starting'};
@@ -67,6 +67,14 @@ export class AppModel {
   /** The household's profiles Who's watching offers. */
   get profiles(): Profile[] {
     return (this.me?.profiles ?? []).filter((p) => !p.pending && !p.revokedAt);
+  }
+
+  /**
+   * The IANA time zone the server keeps local time in, as it last reported
+   * it, for station days and hours; none when it names none.
+   */
+  get serverZone(): string | undefined {
+    return this.o.storage.get(KEYS.zone);
   }
 
   /** What this device keeps across launches, for the settings that are its own. */
@@ -134,6 +142,7 @@ export class AppModel {
     this.o.storage.set(KEYS.base, found.base);
     this.o.storage.set(KEYS.token, result.token);
     this.o.reporter.version = found.health.version;
+    this.o.storage.set(KEYS.zone, found.health.timeZone);
     this.connect(found.base, result.token);
     this.keepMe(result.me);
     await this.openSession();
@@ -276,6 +285,7 @@ export class AppModel {
       this.keepMe(await ok(this.api.GET('/me')));
       const health = await ok(this.api.GET('/health'));
       this.o.reporter.version = health.version;
+      this.o.storage.set(KEYS.zone, health.timeZone);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) await this.signOut();
     }
