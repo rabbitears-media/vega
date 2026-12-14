@@ -22,6 +22,7 @@ import {colors, gutter, type, sheet} from '../../theme';
 import {Tile} from '../library/Tile';
 import {Art, px} from './art';
 import {useLive} from './use-live';
+import {useReady} from '../../ready';
 
 /** A tile's art by the shape of what it holds. */
 const SHAPE = {
@@ -203,6 +204,7 @@ export function StationTiles(p: {kind: PlaylistKind}) {
     const timer = setInterval(reload, 60000);
     return () => clearInterval(timer);
   }, [reload]);
+  useReady(!!value && `stations ${p.kind}`);
   if (!value) return <Text style={styles.empty}>Loading…</Text>;
   if (!value.length) return <Text style={styles.empty}>No stations yet.</Text>;
   return (

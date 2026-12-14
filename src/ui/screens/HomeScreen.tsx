@@ -13,6 +13,7 @@ import {colors, gutter, type, sheet} from '../theme';
 import {Tile as LibraryTile} from './library/Tile';
 import {StationTile} from './lists/tiles';
 import {FocusRow} from '../focus';
+import {useReady} from '../ready';
 
 /** A HomeModel for the active profile, loading again as the replica changes. */
 export function useHome(model: AppModel): HomeModel | undefined {
@@ -54,6 +55,7 @@ export function useHome(model: AppModel): HomeModel | undefined {
 export function HomeScreen() {
   const model = useModel();
   const home = useHome(model);
+  useReady(home?.loaded && 'home');
   if (!home?.loaded) return <Text style={styles.empty}>Loading…</Text>;
   if (!home.rows.length)
     return <Text style={styles.empty}>Nothing here yet. Add some media on your server.</Text>;

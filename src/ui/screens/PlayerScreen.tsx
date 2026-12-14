@@ -30,6 +30,7 @@ import {
 } from './player/parts';
 import {VideoSurface} from './player/surface';
 import {FocusRow} from '../focus';
+import {useReady} from '../ready';
 
 /** Controls fade this long after the last press while playing. */
 const IDLE_MS = 5000;
@@ -217,6 +218,9 @@ export function PlayerScreen({params}: {params: Params}) {
   const cue = c.cue(position);
   const stream = c.stream;
   const controls = shown || popup || strip || target !== undefined || output.paused();
+  useReady(
+    c.phase === 'playing' && c.rolling && (output.paused() ? 'player paused' : 'player playing'),
+  );
   const chapters = c.chapters;
   const frame = (ms: number) => {
     const f = previewFrame(stream?.previews, ms);

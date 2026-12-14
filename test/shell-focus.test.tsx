@@ -10,6 +10,7 @@ import {Stack} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
 import {askedFocus, trappingRow} from './support/focus';
 import {Fixture, account, sqlId, uid} from './support/fixture';
+import {takeMarkers} from './support/ready';
 
 // The shell's playback is not what these draw.
 jest.mock('../src/player/w3c', () => ({W3cOutput: class {}, vegaEnv: () => ({})}));
@@ -90,6 +91,7 @@ test('Dismiss with focus on it sends focus to the shown tab, then into its scree
   );
   const dismiss = await screen.findByLabelText('Dismiss', {}, {timeout: 10000});
   await screen.findByLabelText('Antenna', {}, {timeout: 10000});
+  expect(takeMarkers()).toEqual(expect.arrayContaining(['tab home', 'home']));
   // Each row keeps Left and Right at its ends: the banner's, the tabs', and Home's.
   for (const [a, b] of [
     ['Join', 'Dismiss'],

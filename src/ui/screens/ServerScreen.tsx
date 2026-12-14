@@ -4,12 +4,14 @@ import {findServer} from '../../app/server';
 import {Button, Field, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {Page, pageStyles} from './Page';
+import {useReady} from '../ready';
 
 export function ServerScreen() {
   const model = useModel();
   const [address, setAddress] = useState('');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string>();
+  useReady('server');
   const check = async () => {
     setChecking(true);
     setError(undefined);
@@ -50,6 +52,7 @@ export function ServerScreen() {
 export function UnencryptedScreen() {
   const model = useModel();
   const phase = model.phase;
+  useReady(phase.kind === 'unencrypted' && 'unencrypted');
   if (phase.kind !== 'unencrypted') return null;
   return (
     <Page title="This connection isn’t encrypted">

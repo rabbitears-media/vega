@@ -10,6 +10,7 @@ import {PlayerScreen} from '../src/ui/screens/PlayerScreen';
 import {BASE, FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
 import {FakeOutput, item, settle, stream} from './player-support';
+import {takeMarkers} from './support/ready';
 
 const remote: {send?: (e: {eventType: string; eventKeyAction?: number}) => void} = {};
 const outputs: FakeOutput[] = [];
@@ -104,6 +105,15 @@ test('plays, skips back by the profile’s amount to a pending position, and pla
   fireEvent.press(screen.getByLabelText('Subtitles'));
   expect(screen.getByLabelText('Only for non-English')).toBeTruthy();
   expect(screen.getByLabelText('English')).toBeTruthy();
+
+  expect(takeMarkers()).not.toContain('player playing');
+  act(() => out.emit('playing'));
+  expect(takeMarkers()).toEqual(['player playing']);
+  act(() => {
+    out.pause();
+    out.emit('paused');
+  });
+  expect(takeMarkers()).toEqual(['player paused']);
 
   view.unmount();
   await act(settle);

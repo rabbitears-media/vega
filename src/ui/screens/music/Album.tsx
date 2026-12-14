@@ -10,6 +10,7 @@ import {colors, gutter, type, sheet} from '../../theme';
 import {useMusicPlayer} from './context';
 import {useCatalog, useDetail, useFavorites} from './hooks';
 import {Art, NowPlayingChip, TrackRow} from './parts';
+import {useReady} from '../../ready';
 
 export function Album({params}: {params: Params}) {
   const catalog = useCatalog();
@@ -17,6 +18,7 @@ export function Album({params}: {params: Params}) {
   const nav = useNav();
   const favorites = useFavorites(catalog);
   const {value, loaded} = useDetail<AlbumDetail>(catalog, (c) => c.album(params.id), params.id);
+  useReady(!!value && `album ${params.id}`);
   if (!value)
     return (
       <View style={styles.page}>

@@ -15,6 +15,7 @@ import {Occasion, Playlist, PlaylistTiles, Station, StationTiles} from '../src/u
 import {household} from './lists-support';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, sqlId, uid} from './support/fixture';
+import {takeMarkers} from './support/ready';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -203,6 +204,7 @@ test('a station off schedule offers no way to tune in', async () => {
 test('station tiles list the kind’s stations with what is on and open the tuning screen', async () => {
   show(<StationTiles kind="movies" />);
   expect(await screen.findByLabelText('Movie night', {}, {timeout: 10000})).toBeTruthy();
+  expect(takeMarkers()).toContain('stations movies');
   expect(screen.getByText('On now: Antenna')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Movie night'));
   expect(pushed()).toEqual([{name: 'station', params: {id: uid(51)}}]);

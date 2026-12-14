@@ -293,6 +293,23 @@ test('with nothing next the player closes at the end', async () => {
   expect(c.done).toBe(true);
 });
 
+test('the picture rolls once the player plays, and not while it waits for data', async () => {
+  const {server, output, c} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  await c.open();
+  await settle();
+  expect(c.phase).toBe('playing');
+  expect(c.rolling).toBe(false);
+  output.emit('playing');
+  expect(c.rolling).toBe(true);
+  output.emit('buffering');
+  expect(c.rolling).toBe(false);
+  output.emit('paused');
+  expect(c.rolling).toBe(true);
+  c.close();
+});
+
 test('a Shuffle plays its own next row, never the server’s', async () => {
   const {server, output, c} = setup({run: [uid(11), uid(14), uid(12)].join(',')});
   server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));

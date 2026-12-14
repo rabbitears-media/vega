@@ -62,10 +62,12 @@ import {
   type ChoiceRow,
 } from './parts';
 import {useDetail, useMarks} from './use-detail';
+import {useReady} from '../../ready';
 
 export function Detail({params}: {params: Params}) {
   const model = useModel();
   const d = useDetail(model, params.id);
+  useReady(d?.loaded && d.item && `detail ${d.item.id}`);
   if (!d?.loaded) return <Message text="Loading…" />;
   if (!d.item) return <Message text="Not available" />;
   switch (d.item.kind) {

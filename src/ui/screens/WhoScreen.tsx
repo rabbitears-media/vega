@@ -7,11 +7,13 @@ import type {Profile} from '../../app/model';
 import {Button, Focusable, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {colors, gutter, profileColors, type, sheet} from '../theme';
+import {useReady} from '../ready';
 
 export function WhoScreen() {
   const model = useModel();
   const [pinFor, setPinFor] = useState<Profile>();
   const [error, setError] = useState<string>();
+  useReady(!pinFor && model.profiles.length > 0 && 'who');
   const choose = async (profile: Profile, pin?: string) => {
     setError(undefined);
     try {

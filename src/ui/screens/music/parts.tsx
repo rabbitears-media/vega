@@ -10,6 +10,7 @@ import {useNav} from '../../nav';
 import {colors, type, sheet} from '../../theme';
 import {useMusicPlayer, useMusicSelect} from './context';
 import type {Favorites} from './hooks';
+import {useReady} from '../../ready';
 
 /** A size given at 1920×1080, for a style written inline. */
 export const px = (n: number) => (n * Dimensions.get('window').width) / 1920;
@@ -221,6 +222,7 @@ export function NowPlayingChip() {
   const song = useMusicSelect((s) => s.song);
   const active = useMusicSelect((s) => s.active);
   const alert = useMusicSelect((s) => s.alert);
+  useReady(!!player && !!song && active && `music ${song.id}`);
   if (!player) return null;
   return (
     <View style={styles.chipBox}>

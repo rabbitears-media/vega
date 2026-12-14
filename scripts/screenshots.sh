@@ -10,8 +10,9 @@
 # sign-ins are kept between runs. The server is left as found: the movie's resume position at 2:48 and
 # no Watch Together this run opened.
 #
-# Vega has no UI tree to read, so each step waits a fixed time for the screen it expects; a slow
-# server shows up as a wrong screen in the set, not as a failure.
+# Vega has no UI tree to read, so the app writes `[rabbit-ears-ready] <marker>` to the device log as
+# each screen's content is in place (src/ui/ready.ts), and each step waits for the marker it expects;
+# one that does not come in time fails the run.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
@@ -81,6 +82,29 @@ type_text() {
     sleep 0.6
 }
 
+# The markers the app has logged since the Virtual Device booted, oldest first.
+ready_lines() {
+    timeout 60 vega device run-cmd -d VirtualDevice -c "loggingctl log | grep -F '[rabbit-ears-ready] '" |
+        sed -n 's/.*\[rabbit-ears-ready\] //p' | tr -d '\r'
+}
+seen=0
+# Waits up to seconds for the marker, or with `prefix` for one starting with it, newer than the last
+# one waited for.
+wait_for() { # marker [seconds] [prefix]
+    local lines n deadline=$((SECONDS + ${2:-30}))
+    while :; do
+        lines="$(ready_lines || true)"
+        n="$(tail -n "+$((seen + 1))" <<<"$lines" |
+            awk -v m="$1" -v p="${3:-}" 'index($0, m) == 1 && (p || $0 == m) { print NR; exit }' || true)"
+        if [ -n "$n" ]; then
+            seen=$((seen + n))
+            return
+        fi
+        ((SECONDS < deadline)) || { echo "screenshots: the app never showed $1; see make screenshot" >&2; exit 1; }
+        sleep 1
+    done
+}
+
 # The emulator console of the Virtual Device's qemu, whose -ports flag names it.
 console_port() {
     local pid
@@ -92,7 +116,7 @@ raw="$root/build/screenshots/tv"
 out="$root/screenshots/tv"
 wanted() { [ -z "$only" ] || [[ ",$only," == *",$1,"* ]]; }
 # shellcheck disable=SC2012 # The console names its files Screenshot_<n>.png.
-shoot() { # name [wait]: waits, then writes screenshots/tv/<name>.png
+shoot() { # name [wait]: waits for the art to load, then writes screenshots/tv/<name>.png
     local name="$1" before after
     wanted "${name%%-*}" || return 0
     sleep "${2:-3}"
@@ -153,9 +177,10 @@ put_position
 make --no-print-directory -C "$root" sims-up >/dev/null
 port="$(console_port)"
 mkdir -p "$raw" "$out"
+seen="$(ready_lines | wc -l)"
 echo "Installing on the Virtual Device"
 timeout 180 vega run-app "$vpkg" "$component" -d VirtualDevice >/dev/null
-sleep 8
+wait_for server 60
 
 # Sign in: the server, past the warning an unencrypted one brings, then by password from the code screen.
 server="$SCREENSHOTS_SERVER"
@@ -164,57 +189,59 @@ server="${server/\/\/127.0.0.1/\/\/10.0.2.2}"
 server="${server/\/\/localhost/\/\/10.0.2.2}"
 type_text "$server"
 press DOWN ENTER
-sleep 4
-[[ "$server" == http://* ]] && { press LEFT ENTER; sleep 3; }
+if [[ "$server" == http://* ]]; then
+    wait_for unencrypted
+    press LEFT ENTER
+fi
+wait_for 'link ' 30 prefix
 press ENTER
-sleep 5
+sleep 3
 type_text "$SCREENSHOTS_EMAIL"
 press DOWN
 type_text "$SCREENSHOTS_PASSWORD"
 press DOWN ENTER
 # The one step the server can confirm: the app's sign-in adds its device.
-for _ in $(seq 15); do
-    [ -n "$(comm -13 <(printf '%s\n' "$devices_before") <(fire_tvs))" ] && break
-    sleep 2
-done
-[ -n "$(comm -13 <(printf '%s\n' "$devices_before") <(fire_tvs))" ] ||
-    { echo "screenshots: the app did not sign in; see make screenshot" >&2; exit 1; }
+wait_for who
 
 # Home from anywhere: a relaunch asks who is watching, and the first profile is the signed-in one.
 relaunch() {
     timeout 60 vega device terminate-app -d VirtualDevice --appName "$component" >/dev/null
     timeout 60 vega device launch-app -d VirtualDevice --appName "$component" >/dev/null
-    sleep 8
+    wait_for who 60
     press ENTER
-    sleep 8
+    wait_for home
 }
 
 # 05 Who's watching: Remember profile starts off, so a new sign-in asks.
-shoot 05-whos-watching 8
+shoot 05-whos-watching
 press ENTER
 
 # 01 Home, its first tile the movie in progress.
-shoot 01-home 10
+wait_for home
+shoot 01-home
 
 # 02 Details, from that tile.
 press ENTER
-shoot 02-movie-details 5
+wait_for "detail $movie_id"
+shoot 02-movie-details
 
 # 03 Player, paused with its controls showing.
 press ENTER
-sleep 12
+wait_for 'player playing' 60
 press PLAYPAUSE
-shoot 03-player 2
+wait_for 'player paused'
+shoot 03-player 1
 press BACK
-sleep 3
+wait_for "detail $movie_id"
 put_position
 
 # 07 Watch Together: the guest opens it, and the profile joins from the details page.
 if wanted 07; then
     together="$(call "$guest_token" POST /watch-together "{\"itemId\":\"$movie_id\"}" | jq -r .id)"
-    sleep 4
+    wait_for 'together join'
     press DOWN ENTER
-    shoot 07-watch-together 4
+    wait_for 'together lobby'
+    shoot 07-watch-together
     call "$guest_token" DELETE "/watch-together/$together?scope=everyone" >/dev/null || true
 fi
 
@@ -234,18 +261,21 @@ if wanted 04; then
     # Right past Search reaches the profile; Left from it is Search.
     # shellcheck disable=SC2046 # Word splitting is the point, here and below.
     press UP $(times 8 RIGHT) LEFT
-    sleep 2
+    wait_for 'tab search'
     press DOWN
     type_text "$song_title"
-    sleep 4
+    wait_for "search $song_title"
     press DOWN ENTER
-    sleep 5
+    wait_for "album $album_id"
     # Play, Shuffle and Star, then a song; Up stops at the first while nothing plays.
     # shellcheck disable=SC2046
     press RIGHT RIGHT RIGHT $(times "$count" UP) $(times "$track" DOWN)
     # Playing it shows the Now playing chip above the songs.
-    press ENTER UP ENTER
-    shoot 04-now-playing 1
+    press ENTER
+    wait_for "music $song_id"
+    press UP ENTER
+    wait_for "now-playing $song_id"
+    shoot 04-now-playing
 fi
 
 # 06 Stations, the Movies tab's last view.
@@ -253,8 +283,10 @@ if wanted 06; then
     relaunch
     # shellcheck disable=SC2046
     press UP $(times "$(has tv && echo 2 || echo 1)" RIGHT)
-    sleep 2
-    # Left stops at the first view: Movies, then Playlists and Stations.
-    press DOWN LEFT LEFT LEFT LEFT RIGHT RIGHT ENTER
-    shoot 06-stations 4
+    wait_for 'tab movies'
+    # The views hold focus at their ends, and Stations is always the last.
+    # shellcheck disable=SC2046
+    press DOWN $(times 4 RIGHT) ENTER
+    wait_for 'stations movies'
+    shoot 06-stations
 fi

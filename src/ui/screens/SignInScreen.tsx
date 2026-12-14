@@ -8,6 +8,7 @@ import {Button, Field, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {colors, sheet} from '../theme';
 import {Page, pageStyles} from './Page';
+import {useReady} from '../ready';
 
 export function SignInScreen({found}: {found: Found}) {
   const [password, setPassword] = useState(false);
@@ -36,6 +37,7 @@ function LinkView({found, password}: {found: Found; password: () => void}) {
       }),
     [model, found, attempt],
   );
+  useReady(state.kind === 'waiting' && `link ${state.link.code}`);
   const status =
     state.kind === 'expired'
       ? 'This code has expired.'

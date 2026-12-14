@@ -9,6 +9,7 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Tile} from './Tile';
+import {useReady} from '../../ready';
 
 /** A SearchModel for the active profile, and the hit to take focus once the kept answer is drawn. */
 function useSearch(model: AppModel): {search?: SearchModel; focus?: string} {
@@ -45,8 +46,9 @@ export function SearchScreen() {
   const model = useModel();
   const nav = useNav();
   const {search, focus} = useSearch(model);
+  const q = search?.query.trim() ?? '';
+  useReady(search && q && search.answered && !search.searching && `search ${q}`);
   if (!search) return null;
-  const q = search.query.trim();
   const open = (h: Hit) => {
     search.opened(h.id);
     nav.push(h.route);

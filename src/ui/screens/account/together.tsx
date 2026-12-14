@@ -16,6 +16,7 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Face} from './parts';
+import {useReady} from '../../ready';
 
 /** The Watch Together of the title for the active profile, kept current while the screen shows; none without a title. */
 export function useTogether(itemId: string | undefined): TogetherModel | undefined {
@@ -71,6 +72,7 @@ export function MemberFace({member, size}: {member: Member; size: number}) {
 /** A details page's actions with Watch Together's row under them, or the lobby in their place. */
 export function TogetherActions(p: {together?: TogetherModel; children: ReactNode}) {
   const t = p.together;
+  useReady(t?.inLobby ? 'together lobby' : t?.joinLabel ? 'together join' : false);
   return (
     <View>
       {t?.inLobby ? <Lobby together={t} /> : p.children}

@@ -9,6 +9,7 @@ import {NavProvider, useNav} from '../src/ui/nav';
 import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, account, sqlId, uid} from './support/fixture';
+import {takeMarkers} from './support/ready';
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -67,6 +68,7 @@ test('Home shows the replica’s items in the server’s rows and opens one on p
     </ModelContext.Provider>,
   );
   expect(await screen.findByText('Recently added', {}, {timeout: 10000})).toBeTruthy();
+  expect(takeMarkers()).toContain('home');
   expect(screen.getAllByText('Antenna').length).toBeGreaterThan(0);
   expect(screen.queryByText('Comet')).toBeNull();
   fireEvent.press(screen.getByLabelText('Antenna'));

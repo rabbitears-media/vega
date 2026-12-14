@@ -11,6 +11,7 @@ import {NavProvider, useNav} from '../src/ui/nav';
 import {Search} from '../src/ui/screens/library';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
+import {takeMarkers} from './support/ready';
 
 jest.setTimeout(60000);
 
@@ -83,6 +84,7 @@ test('typing shows a row for each kind of match, and a press opens one', async (
   draw(await fixture.v1(undefined, true));
   fireEvent.changeText(screen.getByTestId('search-field'), 'te');
   expect(await screen.findByText('Movies', {}, wait)).toBeTruthy();
+  expect(takeMarkers()).toContain('search te');
   for (const heading of ['TV', 'Songs', 'People']) expect(screen.getByText(heading)).toBeTruthy();
   expect(screen.queryByText('Albums')).toBeNull();
   fireEvent.press(screen.getByLabelText('Teen'));

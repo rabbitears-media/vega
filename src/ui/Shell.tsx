@@ -15,6 +15,7 @@ import {ROUTES, TABS} from './routes';
 import {TogetherBanner} from './screens/account/together';
 import {MusicPlayerContext} from './screens/music/context';
 import {colors, gutter, type, sheet} from './theme';
+import {useReady} from './ready';
 
 /** The library kinds the household has, as the replica holds them. */
 function useLibraryKinds(): Set<string> | undefined {
@@ -90,6 +91,8 @@ export function Stack() {
   const kinds = useLibraryKinds();
   const tabs = TABS.filter((t) => !t.library || kinds?.has(t.library));
   const top = nav.stack[nav.stack.length - 1];
+  const shown = tabs.find((t) => t.key === tab) ?? tabs[0];
+  useReady(!top && `tab ${shown.key}`);
   // A screen pushed from the bar leaves it; Back shows the tab with focus restored.
   useEffect(() => {
     if (top) setOnBar(false);
@@ -103,7 +106,7 @@ export function Stack() {
       </View>
     );
   }
-  const Current = (tabs.find((t) => t.key === tab) ?? tabs[0]).screen;
+  const Current = shown.screen;
   return (
     <View style={styles.page}>
       {/* Above the screen, as on Apple TV, not over its top bar. */}

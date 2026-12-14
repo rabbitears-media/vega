@@ -16,6 +16,7 @@ import {
 } from '../src/ui/screens/account';
 import {BASE, FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
+import {takeMarkers} from './support/ready';
 
 let server: FakeServer;
 beforeEach(() => (server = new FakeServer()));
@@ -102,8 +103,11 @@ test('details offers Join naming the earliest member, under the usual actions', 
   }));
   mount(<Details itemId={21} />);
   expect(screen.getByText('Play')).toBeTruthy();
-  fireEvent.press(await screen.findByLabelText('Join Helga'));
+  const join = await screen.findByLabelText('Join Helga');
+  expect(takeMarkers()).toContain('together join');
+  fireEvent.press(join);
   expect(await screen.findByText('Watch Together · 2 here')).toBeTruthy();
+  expect(takeMarkers()).toContain('together lobby');
   // The lobby takes the place of the actions.
   expect(screen.queryByText('Play')).toBeNull();
   expect(screen.getByText('You')).toBeTruthy();

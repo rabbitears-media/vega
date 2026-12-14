@@ -11,6 +11,7 @@ import {world} from './detail-world';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {trappingRow} from './support/focus';
+import {takeMarkers} from './support/ready';
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -74,7 +75,9 @@ test('an episode with a position offers Resume, which plays from watch state', a
 
 test('a movie with no position offers Play, which plays from watch state', async () => {
   await open(12);
-  fireEvent.press(await screen.findByText('Play', {}, {timeout: 10000}));
+  const play = await screen.findByText('Play', {}, {timeout: 10000});
+  expect(takeMarkers()).toContain(`detail ${uid(12)}`);
+  fireEvent.press(play);
   expect(pushed()).toEqual([{name: 'player', params: {id: uid(12)}}]);
 }, 30000);
 

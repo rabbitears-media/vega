@@ -9,6 +9,7 @@ import {colors, gutter, type, sheet} from '../../theme';
 import {useMusicPlayer, useMusicState} from './context';
 import {useCatalog, useFavorites} from './hooks';
 import {Art} from './parts';
+import {useReady} from '../../ready';
 
 /** Up next shows this many of the songs after the one playing. */
 const UP_NEXT = 8;
@@ -22,6 +23,7 @@ export function NowPlaying() {
   const [details, setDetails] = useState(false);
   const had = useRef(false);
   const {song} = state;
+  useReady(!!player && !!song && `now-playing ${song.id}`);
 
   // Stop, or the queue running out, leaves nothing to show.
   useEffect(() => {

@@ -391,6 +391,11 @@ export class PlayerController {
     }
   }
 
+  /** The picture has played since it loaded and is not waiting for data. */
+  get rolling() {
+    return this.played && !this.buffering;
+  }
+
   private heard(state: OutputState, reason?: string) {
     if (this.stopped) return;
     if (state === 'playing') this.played = true;

@@ -12,6 +12,7 @@ import {MusicPlayerContext} from '../src/ui/screens/music/context';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {FakeAudio, ids, musicReplica} from './music-support';
+import {takeMarkers} from './support/ready';
 
 jest.setTimeout(60000);
 // A cold transform cache spends most of the first render on React Native.
@@ -161,6 +162,7 @@ test('Artists list each with its albums, and Songs play from the one pressed', a
 test('an album shows its discs, plays from the top, from a song, and stars', async () => {
   await show({name: 'album', params: {id: ids.zed}});
   expect(await screen.findByText('Disc 1')).toBeTruthy();
+  expect(takeMarkers()).toContain(`album ${ids.zed}`);
   expect(screen.getByText('Disc 2')).toBeTruthy();
   expect(screen.getByText('2001 · 3 songs · 4m')).toBeTruthy();
   press('Play');
@@ -204,8 +206,11 @@ test('Now playing follows the song, pauses, jumps, removes and stops', async () 
   press('Play');
   await waitFor(() => expect(audio.loaded).toHaveLength(1));
   act(() => audio.emit({kind: 'playing', positionMs: 30000, durationMs: 60000}));
-  fireEvent.press(await screen.findByLabelText('Now playing: One, Beta Band'));
+  const chip = await screen.findByLabelText('Now playing: One, Beta Band');
+  expect(takeMarkers()).toContain(`music ${ids.one}`);
+  fireEvent.press(chip);
   expect(await screen.findByText('Playing from Zed')).toBeTruthy();
+  expect(takeMarkers()).toContain(`now-playing ${ids.one}`);
   // The position, and Disc Two Opener's length in Up next.
   expect(screen.getAllByText('0:30')).toHaveLength(2);
   expect(screen.getByText('-0:30')).toBeTruthy();
