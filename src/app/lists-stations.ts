@@ -13,6 +13,7 @@ import {
 import {ID, uuid} from '../sync/db';
 import type {Replica} from '../sync/replica';
 import {TITLE_COLUMNS, WITH_ME, seen, type PlaylistKind} from './lists';
+import {wallClock} from './zone';
 
 type Item = Schemas['Item'];
 type Weekday = Schemas['Weekday'];
@@ -37,21 +38,26 @@ const clock = (minutes: number) =>
 /**
  * Whether the schedule is open at `now`: inside a window of its days and
  * ranges, where no days is every day, no ranges all day, and a range ending at
- * or before its start runs past midnight from the day it starts on.
- *
- * shortcut: read on the device's calendar, where the server reads Health.timeZone; upgrade
- * when the model keeps the server's zone.
+ * or before its start runs past midnight from the day it starts on. Days and
+ * ranges are on the wall clock of `zone`, the server's (Health.timeZone); the
+ * device's own when none is given.
  */
-export function isOpen(days: number[], times: {from: number; to: number}[], now: Date): boolean {
+export function isOpen(
+  days: number[],
+  times: {from: number; to: number}[],
+  now: Date,
+  zone?: string,
+): boolean {
   if (!days.length && !times.length) return true;
   const ranges = times.length ? times : [{from: 0, to: 0}];
-  const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
+  const {day, minute} = wallClock(now, zone);
   for (const offset of [-1, 0]) {
-    if (days.length && !days.includes(new Date(y, m, d + offset, 12).getDay())) continue;
+    if (days.length && !days.includes((day + 7 + offset) % 7)) continue;
+    // Minutes since midnight of the day the window starts on.
+    const since = minute - offset * 1440;
     for (const r of ranges) {
-      const start = new Date(y, m, d + offset, 0, r.from);
-      const end = new Date(y, m, d + (r.to <= r.from ? offset + 1 : offset), 0, r.to);
-      if (start <= now && now < end) return true;
+      const end = r.to <= r.from ? r.to + 1440 : r.to;
+      if (r.from <= since && since < end) return true;
     }
   }
   return false;
@@ -176,12 +182,13 @@ async function readOnAir(
 
 /**
  * The stations the profile may see, by name, of one kind or any, or the one
- * `stationId`, each with what is on at `now`.
+ * `stationId`, each with what is on at `now`, their days and hours read in
+ * `zone`, the server's.
  */
 export async function readStations(
   replica: Replica,
   profileId: string,
-  o: {kind?: PlaylistKind; stationId?: string; now?: Date} = {},
+  o: {kind?: PlaylistKind; stationId?: string; now?: Date; zone?: string} = {},
 ): Promise<Station[]> {
   const now = o.now ?? new Date();
   const rows = await replica.read(async (db) => {
@@ -221,6 +228,7 @@ export async function readStations(
         days.map((d) => Number(d.weekday)),
         times.map((t) => ({from: Number(t.from_minute), to: Number(t.to_minute)})),
         now,
+        o.zone,
       );
       return {
         id: String(s.id),
@@ -282,6 +290,8 @@ export interface TunerOptions {
   replica: Replica;
   profileId: string;
   station: Station;
+  /** The server's time zone, in which the station's days and hours are read. */
+  zone?: string;
   now?: () => Date;
 }
 
@@ -297,6 +307,7 @@ export class StationTuner {
   async read(): Promise<boolean> {
     const [fresh] = await readStations(this.o.replica, this.o.profileId, {
       stationId: this.station.id,
+      zone: this.o.zone,
       now: (this.o.now ?? (() => new Date()))(),
     });
     if (fresh) this.station = fresh;

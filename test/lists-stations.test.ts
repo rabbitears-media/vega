@@ -101,6 +101,83 @@ test('a schedule window may run past midnight from the day it starts', () => {
   expect(isOpen([], [], at(12))).toBe(true);
 });
 
+describe('a schedule in the server’s time zone', () => {
+  // 20:00 to 23:00, and 22:00 to 02:00 the next morning.
+  const evening = [{from: 20 * 60, to: 23 * 60}];
+  const overnight = [{from: 22 * 60, to: 2 * 60}];
+  // Tuesday 2026-03-03 02:00 UTC: Monday 21:00 in New York, Tuesday 11:00 in Tokyo.
+  const instant = new Date(Date.UTC(2026, 2, 3, 2, 0));
+
+  test('days and ranges are read in the zone, whatever zone this machine is in', () => {
+    expect(isOpen([1], evening, instant, 'America/New_York')).toBe(true);
+    expect(isOpen([1], evening, instant, 'Asia/Tokyo')).toBe(false);
+    expect(isOpen([2], evening, instant, 'Asia/Tokyo')).toBe(false);
+    expect(isOpen([], evening, instant, 'Asia/Tokyo')).toBe(false);
+    expect(isOpen([], [], instant, 'Asia/Tokyo')).toBe(true);
+  });
+
+  test('an overnight window belongs to the day it starts on in that zone', () => {
+    // 2026-03-03T06:30Z is Tuesday 01:30 in New York, Monday 22:30 in Los Angeles, Tuesday 15:30 in Tokyo.
+    const late = new Date(Date.UTC(2026, 2, 3, 6, 30));
+    expect(isOpen([1], overnight, late, 'America/New_York')).toBe(true);
+    expect(isOpen([2], overnight, late, 'America/New_York')).toBe(false);
+    expect(isOpen([1], overnight, late, 'America/Los_Angeles')).toBe(true);
+    expect(isOpen([2], overnight, late, 'America/Los_Angeles')).toBe(false);
+    expect(isOpen([1], overnight, late, 'Asia/Tokyo')).toBe(false);
+    expect(isOpen([2], overnight, late, 'Asia/Tokyo')).toBe(false);
+    // Three hours later it is past 02:00 in New York and Monday's window is over.
+    expect(
+      isOpen([1], overnight, new Date(late.getTime() + 3 * 3600_000), 'America/New_York'),
+    ).toBe(false);
+  });
+
+  test('a zone off the hour and a daylight saving change are applied', () => {
+    // Kolkata is UTC+5:30: 15:00 UTC Monday is 20:30 there.
+    expect(isOpen([1], evening, new Date(Date.UTC(2026, 2, 2, 15, 0)), 'Asia/Kolkata')).toBe(true);
+    expect(isOpen([1], evening, new Date(Date.UTC(2026, 2, 2, 14, 29)), 'Asia/Kolkata')).toBe(
+      false,
+    );
+    // New York springs forward on 2026-03-08 at 02:00, so Sunday 03:00 is 07:00 UTC; a week before it is 08:00 UTC.
+    const sunday = [{from: 3 * 60, to: 4 * 60}];
+    expect(isOpen([0], sunday, new Date(Date.UTC(2026, 2, 8, 7, 0)), 'America/New_York')).toBe(
+      true,
+    );
+    expect(isOpen([0], sunday, new Date(Date.UTC(2026, 2, 8, 6, 59)), 'America/New_York')).toBe(
+      false,
+    );
+    expect(isOpen([0], sunday, new Date(Date.UTC(2026, 2, 1, 8, 0)), 'America/New_York')).toBe(
+      true,
+    );
+  });
+
+  test('no zone, or one the tz data does not know, reads the device’s calendar', () => {
+    expect(isOpen([1], evening, at(21))).toBe(true);
+    expect(isOpen([1], evening, at(21), 'Not/AZone')).toBe(true);
+    expect(isOpen([1], evening, at(19), 'Not/AZone')).toBe(false);
+  });
+
+  test('the zone rules do not come from Intl', () => {
+    const spy = jest.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => {
+      throw new Error('Intl.DateTimeFormat is not for zones on Vega');
+    });
+    try {
+      expect(isOpen([1], evening, instant, 'America/New_York')).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('stations are open or off schedule by the zone given to readStations', async () => {
+    // Weeknights is open Mondays 20:00 to 23:00: 2026-03-03T02:00Z is Monday 21:00 in New York.
+    const status = async (zone: string) =>
+      (await readStations(replica, uid(1), {now: instant, zone})).find(
+        (s) => s.name === 'Weeknights',
+      )!.onAir.status;
+    expect(await status('America/New_York')).toBe('between_programs');
+    expect(await status('Asia/Tokyo')).toBe('off_schedule');
+  });
+});
+
 describe('tuning in', () => {
   const tuner = async (now: Date) => {
     const [station] = await readStations(replica, uid(1), {now});

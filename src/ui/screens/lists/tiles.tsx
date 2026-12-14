@@ -163,7 +163,8 @@ export function StationTiles(p: {kind: PlaylistKind}) {
   const model = useModel();
   const {value, reload} = useLive(
     model,
-    (replica, profileId) => readStations(replica, profileId, {kind: p.kind}),
+    (replica, profileId) =>
+      readStations(replica, profileId, {kind: p.kind, zone: model.serverZone}),
     ['stations', 'library', 'playlists'],
     p.kind,
   );
@@ -188,7 +189,7 @@ export function useOnNow(): Station[] | undefined {
   const [now] = useState(() => new Date());
   return useLive(
     model,
-    (replica, profileId) => readStations(replica, profileId, {now}),
+    (replica, profileId) => readStations(replica, profileId, {now, zone: model.serverZone}),
     ['stations', 'library', 'playlists'],
     'on-now',
   ).value;
