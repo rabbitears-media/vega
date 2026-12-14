@@ -6,7 +6,7 @@ import {countdown} from '../../../app/watch';
 import {Button} from '../../focus';
 import {colors, type, sheet} from '../../theme';
 
-export interface UpNextCardProps {
+interface UpNextCardProps {
   /** What the card names: "Up next: title". */
   title: string;
   /** `5 of 27 in MCU Chronological` while it plays in a playlist or collection. */

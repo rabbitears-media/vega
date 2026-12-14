@@ -27,7 +27,7 @@ const SHAPE = {
   youtube: {width: 440, height: 248},
 } as const;
 
-export function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
+function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
   const model = useModel();
   const nav = useNav();
   const shape = SHAPE[p.playlist.kind];

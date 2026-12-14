@@ -4,11 +4,9 @@
 // episodes 22 (watched) and 23 (half watched), Season 2 (24) of episode 25,
 // and Specials (26) of episode 27.
 import type {Db} from '../src/sync/db';
-import {account, sqlId, uid} from './support/fixture';
+import {account, sqlId} from './support/fixture';
 
-export {uid};
-
-export const item = (
+const item = (
   db: Db,
   n: number,
   kind: string,
@@ -22,7 +20,7 @@ export const item = (
     [kind, title, more.year ?? null, more.season ?? null, more.episode ?? null, title, n * 1000],
   );
 
-export const described = (
+const described = (
   db: Db,
   n: number,
   more: {title?: string; overview?: string; minutes?: number; rating?: string; date?: string} = {},
@@ -41,7 +39,7 @@ export const described = (
     ],
   );
 
-export const watch = (db: Db, id: number, positionMs: number, watched: boolean, at: number) =>
+const watch = (db: Db, id: number, positionMs: number, watched: boolean, at: number) =>
   db.run(
     'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, last_played_at, ' +
       `changed_at) VALUES (${sqlId(1)}, ${sqlId(id)}, ?, ?, ?, ?, ?)`,

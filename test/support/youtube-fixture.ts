@@ -6,8 +6,8 @@ import {ActionQueue} from '../../src/sync/queue';
 import {FakeServer} from './fake-server';
 import {Fixture, account, sqlId, uid} from './fixture';
 
-export const DAY = 86_400_000;
-export const JAN1 = Date.UTC(2026, 0, 1);
+const DAY = 86_400_000;
+const JAN1 = Date.UTC(2026, 0, 1);
 
 export async function build(fixture: Fixture, profile = 1) {
   const replica = await fixture.v1(async (db) => {

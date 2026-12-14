@@ -87,7 +87,7 @@ function Art(p: {
   );
 }
 
-export function Progress({video, style}: {video: Video; style?: object}) {
+function Progress({video, style}: {video: Video; style?: object}) {
   const done =
     video.positionMs > 0 && video.durationMs && !video.watched
       ? Math.min(1, video.positionMs / video.durationMs)
@@ -104,7 +104,7 @@ export function VideoArt(p: {video: Video; style: object}) {
   );
 }
 
-export const videoLine = (v: Video, withChannel: boolean) => videoSub(v, withChannel);
+const videoLine = (v: Video, withChannel: boolean) => videoSub(v, withChannel);
 
 export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: boolean}) {
   const nav = useNav();
@@ -179,7 +179,7 @@ export const headerStyles = sheet({
 });
 
 const TILE = 400;
-export const GAP = 32;
+const GAP = 32;
 
 const styles = sheet({
   message: {color: colors.secondary, fontSize: type.heading, margin: gutter},

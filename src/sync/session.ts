@@ -9,7 +9,7 @@ import {Replica} from './replica';
 /** The longest a sign-out waits for the queue to reach the server. */
 const LAST_FLUSH = 3000;
 
-export interface SessionOptions {
+interface SessionOptions {
   folder: Folder;
   api: Api;
   /** The server's origin. */
@@ -22,7 +22,7 @@ export interface SessionOptions {
 }
 
 /** The line a person reads when the server refused one of their changes. */
-export function rejected(operation: string): string {
+function rejected(operation: string): string {
   const named: [string, string][] = [
     ['Share', 'a playlist share'],
     ['Playlist', 'a playlist'],

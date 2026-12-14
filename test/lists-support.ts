@@ -6,7 +6,7 @@ import {account, sqlId} from './support/fixture';
 
 const MIN = 60000;
 
-export async function title(
+async function title(
   db: Db,
   n: number,
   kind: string,
@@ -54,7 +54,7 @@ export async function title(
   }
 }
 
-export async function entry(
+async function entry(
   db: Db,
   n: number,
   playlist: number,
@@ -69,7 +69,7 @@ export async function entry(
   );
 }
 
-export const playlist = (db: Db, n: number, name: string, owner = 1, kind = 'movies') =>
+const playlist = (db: Db, n: number, name: string, owner = 1, kind = 'movies') =>
   db.run(
     'INSERT INTO playlist(id, account_id, owner_id, name, kind, station_owned, created_at, modified_at) ' +
       `VALUES (${sqlId(n)}, ${sqlId(owner)}, ${sqlId(owner)}, ?, ?, 0, 0, 0)`,
