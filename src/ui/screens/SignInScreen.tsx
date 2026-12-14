@@ -112,8 +112,11 @@ function PasswordView({found, back}: {found: Found; back: () => void}) {
         placeholder="Password"
         secureTextEntry
       />
+      {/* One per row: Down from the password reaches Sign in, not the button nearer its middle. */}
       <View style={pageStyles.row}>
         <Button title="Sign in" onPress={signIn} disabled={busy || !email || !secret} />
+      </View>
+      <View style={styles.next}>
         <Button title="Link with a code instead" onPress={back} />
       </View>
     </Page>
@@ -122,6 +125,7 @@ function PasswordView({found, back}: {found: Found; back: () => void}) {
 
 const styles = sheet({
   columns: {flexDirection: 'row', justifyContent: 'space-between', marginTop: 24},
+  next: {flexDirection: 'row', marginTop: 24},
   code: {color: colors.text, fontSize: 96, fontWeight: '700', letterSpacing: 8, marginTop: 24},
   qr: {width: 360, height: 360, backgroundColor: '#fff', marginRight: 40},
 });
