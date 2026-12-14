@@ -345,13 +345,15 @@ export class TogetherModel {
   }
 }
 
-/** One model per title and profile, shared by the screens that show it. */
-const models = new Map<string, TogetherModel>();
+/** One model per title and profile on a server client, shared by the screens that show it. */
+const models = new WeakMap<Api, Map<string, TogetherModel>>();
 
 export function togetherFor(o: TogetherOptions): TogetherModel {
   const key = `${o.profileId}:${o.itemId}`;
-  let model = models.get(key);
-  if (!model) models.set(key, (model = new TogetherModel(o)));
+  let onApi = models.get(o.api);
+  if (!onApi) models.set(o.api, (onApi = new Map()));
+  let model = onApi.get(key);
+  if (!model) onApi.set(key, (model = new TogetherModel(o)));
   return model;
 }
 

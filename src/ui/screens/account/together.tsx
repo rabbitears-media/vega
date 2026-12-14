@@ -10,18 +10,19 @@ import {
   type Member,
   type Together,
 } from '../../../app/together';
+import {playRoute} from '../../../app/watch';
 import {Button, Focusable} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Face} from './parts';
 
-/** The Watch Together of the title for the active profile, kept current while the screen shows. */
-export function useTogether(itemId: string): TogetherModel | undefined {
+/** The Watch Together of the title for the active profile, kept current while the screen shows; none without a title. */
+export function useTogether(itemId: string | undefined): TogetherModel | undefined {
   const model = useModel();
   const profileId = model.profile?.id;
   const together = useMemo(
-    () => (profileId ? togetherFor({api: model.api, itemId, profileId}) : undefined),
+    () => (profileId && itemId ? togetherFor({api: model.api, itemId, profileId}) : undefined),
     [model, itemId, profileId],
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -34,6 +35,22 @@ export function useTogether(itemId: string): TogetherModel | undefined {
       release();
     };
   }, [together]);
+  return together;
+}
+
+/** The title's Watch Together on its details: a start heard while no player shows opens one at the shared place. */
+export function useTogetherDetails(itemId: string): TogetherModel | undefined {
+  const nav = useNav();
+  const together = useTogether(itemId);
+  useEffect(() => {
+    if (!together) return;
+    together.onStart = (positionMs) =>
+      together.current &&
+      nav.push(playRoute({id: itemId, positionMs, together: together.current.id}));
+    return () => {
+      together.onStart = undefined;
+    };
+  }, [together, nav, itemId]);
   return together;
 }
 

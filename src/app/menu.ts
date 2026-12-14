@@ -8,6 +8,7 @@ export type Choice = 'adults' | 'everyone' | 'kids' | 'rating';
 export type Entry =
   | {kind: 'startOver'}
   | {kind: 'dismiss'}
+  | {kind: 'watchTogether'}
   | {kind: 'goToShow'}
   | {kind: 'goToSeason'}
   | {kind: 'addToPlaylist'}
@@ -34,6 +35,7 @@ export function title(e: Entry): string {
   return {
     startOver: 'Start over',
     dismiss: 'Dismiss',
+    watchTogether: 'Watch together',
     goToShow: 'Go to show',
     goToSeason: 'Go to season',
     addToPlaylist: 'Add to playlist',
@@ -53,6 +55,8 @@ export interface MenuOptions {
   hasProgress?: boolean;
   /** The mark of the movie or show whose For this is. */
   audience?: Audience;
+  /** A Watch together can open on this title. */
+  watchTogether?: boolean;
 }
 
 export function moreMenu(o: MenuOptions): Entry[][] {
@@ -67,7 +71,10 @@ export function moreMenu(o: MenuOptions): Entry[][] {
     o.subject === 'collection' && o.hasProgress
       ? [{kind: 'startOverProgress'}, {kind: 'skipToNext'}, {kind: 'clearProgress'}]
       : [],
-    item && o.inProgress ? [{kind: 'startOver'}, {kind: 'dismiss'}] : [],
+    [
+      ...(item && o.inProgress ? [{kind: 'startOver'}, {kind: 'dismiss'}] : []),
+      ...(item && o.watchTogether ? [{kind: 'watchTogether'}] : []),
+    ] as Entry[],
     [...goTo, ...(o.adult ? [{kind: 'addToPlaylist'} as Entry] : [])],
     o.adult && o.subject !== 'collection' ? [{kind: 'for', checked: choiceOf(o.audience)}] : [],
   ];

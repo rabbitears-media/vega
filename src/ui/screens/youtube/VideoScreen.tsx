@@ -8,12 +8,14 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {sheet} from '../../theme';
+import {TogetherActions, useTogetherDetails} from '../account/together';
 import {headerStyles as h, Message, useLive, useYouTube, VideoArt, VideoTile} from './parts';
 
 export function VideoScreen({params}: {params: Params}) {
   const app = useModel();
   const nav = useNav();
   const youtube = useYouTube(app);
+  const together = useTogetherDetails(params.id);
   const {data, loaded, reload} = useLive(
     app,
     async () => {
@@ -52,22 +54,27 @@ export function VideoScreen({params}: {params: Params}) {
             hint="Opens the channel"
             onPress={() => nav.push({name: 'channel', params: {id: video.channelId}})}
           />
-          <View style={h.actions}>
-            <Button
-              title={video.positionMs > 0 && !video.watched ? 'Resume' : 'Play'}
-              preferred
-              hint="Plays the video"
-              onPress={() => nav.push({name: 'player', params: {id: video.id}})}
-            />
-            <Button
-              title={video.watched ? 'Mark unwatched' : 'Mark watched'}
-              onPress={() => save(youtube.setWatched(video, !video.watched))}
-            />
-            <Button
-              title={favorite ? 'Unfavorite' : 'Favorite'}
-              onPress={() => save(youtube.setFavorite(video.id, !favorite))}
-            />
-          </View>
+          <TogetherActions together={together}>
+            <View style={h.actions}>
+              <Button
+                title={video.positionMs > 0 && !video.watched ? 'Resume' : 'Play'}
+                preferred
+                hint="Plays the video"
+                onPress={() => nav.push({name: 'player', params: {id: video.id}})}
+              />
+              <Button
+                title={video.watched ? 'Mark unwatched' : 'Mark watched'}
+                onPress={() => save(youtube.setWatched(video, !video.watched))}
+              />
+              <Button
+                title={favorite ? 'Unfavorite' : 'Favorite'}
+                onPress={() => save(youtube.setFavorite(video.id, !favorite))}
+              />
+              {together?.canOpen ? (
+                <Button title="Watch together" onPress={() => together.open()} />
+              ) : null}
+            </View>
+          </TogetherActions>
           {video.overview ? (
             <Text style={h.overview} numberOfLines={4}>
               {video.overview}

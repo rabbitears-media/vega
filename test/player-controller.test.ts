@@ -230,7 +230,7 @@ test('reports throughput with the position every ten seconds', async () => {
   c.close();
 });
 
-test('at the end Up next counts down, then plays what the server named from the start', async () => {
+test('at the end Up next offers what the server named, and Play now plays it from the start', async () => {
   jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
   const {server, output, c} = setup({playlist: uid(70), index: '3'});
   server.queue(
@@ -250,11 +250,9 @@ test('at the end Up next counts down, then plays what the server named from the 
   output.emit('ended');
   await settle();
   expect(c.phase).toBe('up-next');
-  expect(c.upNext).toMatchObject({title: 'Movie 12', secondsLeft: 10});
+  expect(c.upNext?.title).toBe('Movie 12');
   expect(server.sent.find((s) => s.method === 'DELETE')?.query.get('positionMs')).toBe('5400000');
-  jest.advanceTimersByTime(9_000);
-  expect(c.upNext?.secondsLeft).toBe(1);
-  jest.advanceTimersByTime(1_000);
+  await c.playNext();
   await settle();
   expect(body(server, 'POST', '/playback/sessions')[1]).toMatchObject({
     itemId: uid(12),
@@ -268,7 +266,7 @@ test('at the end Up next counts down, then plays what the server named from the 
   c.close();
 });
 
-test('with Autoplay off Up next waits until Cancel closes the player', async () => {
+test('Cancel on Up next closes the player', async () => {
   const {server, output, c} = setup({}, {autoplay: false});
   server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
   server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
@@ -279,7 +277,6 @@ test('with Autoplay off Up next waits until Cancel closes the player', async () 
   output.emit('ended');
   await settle();
   expect(c.upNext?.title).toBe('Movie 12');
-  expect(c.upNext?.secondsLeft).toBeUndefined();
   expect(c.done).toBe(false);
   c.cancelUpNext();
   expect(c.done).toBe(true);
@@ -409,4 +406,57 @@ test('a Watch together loads held at the shared position for its sync to start',
   expect(output.loads[0].paused).toBe(true);
   expect(c.next).toBeUndefined();
   await c.close();
+});
+
+test('the details’ Watch together keeps the player in step: its end closes it with who ended it', async () => {
+  const wt = {
+    id: uid(90),
+    itemId: uid(11),
+    status: 'started',
+    started: true,
+    members: [],
+    playing: false,
+    positionMs: 0,
+    effectivePositionMs: 0,
+    version: 3,
+    serverTimeMs: Date.now(),
+    effectiveAtMs: Date.now(),
+  };
+  const listeners = new Set<() => void>();
+  const ports: unknown[] = [];
+  const left: string[] = [];
+  const shared = {
+    current: wt as never,
+    ending: undefined as {notice?: string} | undefined,
+    attach: (port: unknown) => {
+      ports.push(port);
+      return {local() {}, ready() {}, stop() {}} as never;
+    },
+    detach: () => left.push('detach'),
+    leave: async () => {
+      left.push('leave');
+    },
+    endForAll: async () => {
+      left.push('everyone');
+    },
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+  const {server, c} = setup({together: uid(90)}, {}, {shared});
+  server.on(`GET /watch-together/${uid(90)}`, () => ({body: wt}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  await c.open();
+  await settle();
+  expect(ports).toHaveLength(1);
+  expect(server.sent.filter((x) => x.path.startsWith('/watch-together'))).toHaveLength(1);
+  shared.current = undefined as never;
+  shared.ending = {notice: 'Helga ended Watch Together'};
+  listeners.forEach((l) => l());
+  expect(c.done).toBe(true);
+  expect(c.notice).toBe('Helga ended Watch Together');
+  await c.close('everyone');
+  expect(left).toEqual(['everyone', 'detach']);
+  expect(listeners.size).toBe(0);
 });

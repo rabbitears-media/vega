@@ -12,6 +12,7 @@ import {Focusable} from './focus';
 import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
+import {TogetherBanner} from './screens/account/together';
 import {MusicPlayerContext} from './screens/music/context';
 import {colors, gutter, type, sheet} from './theme';
 
@@ -87,13 +88,19 @@ function Stack() {
   const top = nav.stack[nav.stack.length - 1];
   if (top) {
     const Screen = ROUTES[top.name];
-    return <View style={styles.page}>{Screen ? <Screen params={top.params ?? {}} /> : null}</View>;
+    return (
+      <View style={styles.page}>
+        {Screen ? <Screen params={top.params ?? {}} /> : null}
+        {top.name === 'player' ? null : <TogetherBanner />}
+      </View>
+    );
   }
   const Current = (tabs.find((t) => t.key === tab) ?? tabs[0]).screen;
   return (
     <View style={styles.page}>
       <Bar tabs={tabs} tab={tab} onTab={setTab} />
       <Current params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}} />
+      <TogetherBanner />
     </View>
   );
 }

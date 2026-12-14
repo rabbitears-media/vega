@@ -41,7 +41,7 @@ run: ## Install the release build on DEVICE and launch it
 	$(VEGA) timeout 180 vega run-app $(VPKG) $(COMPONENT) -d $(DEVICE)
 
 sims-up: ## Start the Vega Virtual Device with a window, leaving a running one alone
-	$(VEGA) (timeout 30 vega virtual-device status | grep -q 'is running' || timeout 420 vega virtual-device start --timeout 360)
+	$(VEGA) timeout 30 vega virtual-device status | grep -q 'is running' || { $(VEGA) timeout 420 vega virtual-device start --timeout 360; }
 
 sims-down: ## Stop the Vega Virtual Device
 	$(VEGA) timeout 120 vega virtual-device stop

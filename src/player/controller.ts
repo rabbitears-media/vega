@@ -40,10 +40,9 @@ export type Phase =
   | 'failed'
   | 'closed';
 
+/** What plays next once a title ends; the screen's card counts down to it. */
 export interface UpNextCard {
   title: string;
-  /** Seconds until it plays by itself; undefined while Autoplay is off. */
-  secondsLeft?: number;
   start: ItemStart;
 }
 
@@ -64,12 +63,24 @@ export interface ControllerOptions {
   device?: string;
   /** A station the tune screen already tuned in to: its session plays first, unstarted again. */
   tuned?: Tuned<Schemas['StationPlayback'] | undefined>;
+  /** The title's Watch together, which keeps the player in step once attached. */
+  shared?: SharedTogether;
+}
+
+/** The part of the details' TogetherModel the player uses. */
+export interface SharedTogether {
+  current: Together | undefined;
+  ending: {notice?: string} | undefined;
+  attach(port: Port): Sync | undefined;
+  detach(): void;
+  leave(): Promise<void>;
+  endForAll(): Promise<void>;
+  subscribe(listener: () => void): () => void;
 }
 
 const REPORT_MS = 10_000;
 /** setTimeout's longest wait; a later instant is read again when the station is next tuned. */
 const MAX_TIMER = 2 ** 31 - 1;
-export const COUNTDOWN_SECONDS = 10;
 
 export class PlayerController {
   phase: Phase = 'starting';
@@ -100,8 +111,8 @@ export class PlayerController {
   private cueLoads = 0;
   private reporter: ReturnType<typeof setInterval> | undefined;
   private wake: ReturnType<typeof setTimeout> | undefined;
-  private countdown: ReturnType<typeof setInterval> | undefined;
   private sync: Sync | undefined;
+  private offShared: (() => void) | undefined;
   private played = false;
   private buffering = false;
   private stopped = false;
@@ -186,7 +197,6 @@ export class PlayerController {
   /** Play now on the Up next card, or Next ahead of the end. */
   async playNext(start = this.upNext?.start ?? this.next) {
     if (!start) return;
-    this.clearCountdown();
     await this.endSession();
     this.start = start;
     this.upNext = undefined;
@@ -204,7 +214,6 @@ export class PlayerController {
 
   /** Cancel on the Up next card: the player closes. */
   cancelUpNext() {
-    this.clearCountdown();
     this.upNext = undefined;
     this.finish();
   }
@@ -223,9 +232,13 @@ export class PlayerController {
     const at = this.phase === 'playing' ? this.o.output.positionMs() : undefined;
     this.stopped = true;
     this.phase = 'closed';
-    this.clearCountdown();
     clearTimeout(this.wake);
-    if (this.sync) await this.sync.leave(scope).catch(() => {});
+    const shared = this.o.shared;
+    if (this.offShared && shared) {
+      this.offShared();
+      await (scope === 'everyone' ? shared.endForAll() : shared.leave()).catch(() => {});
+      shared.detach();
+    } else if (this.sync) await this.sync.leave(scope).catch(() => {});
     else if (this.together) await quit(this.o.api, this.together.id, scope).catch(() => {});
     await this.endSession(at);
     this.off();
@@ -384,24 +397,7 @@ export class PlayerController {
     if (!next) return this.finish();
     this.upNext = {title: next.title, start: next.start};
     this.phase = 'up-next';
-    if (this.o.profile.autoplay !== false) this.startCountdown();
     this.changed();
-  }
-
-  private startCountdown() {
-    const card = this.upNext;
-    if (!card) return;
-    card.secondsLeft = COUNTDOWN_SECONDS;
-    this.countdown = setInterval(() => {
-      card.secondsLeft = (card.secondsLeft ?? 1) - 1;
-      if (card.secondsLeft <= 0) this.bg(this.playNext(card.start));
-      else this.changed();
-    }, 1000);
-  }
-
-  private clearCountdown() {
-    clearInterval(this.countdown);
-    this.countdown = undefined;
   }
 
   private async endSession(at = this.phase === 'playing' ? this.o.output.positionMs() : undefined) {
@@ -588,6 +584,20 @@ export class PlayerController {
       loaded: () =>
         this.phase !== 'playing' ? 'starting' : this.buffering ? 'buffering' : 'ready',
     };
+    const shared = this.o.shared;
+    const attached = shared?.attach(port);
+    if (shared && attached) {
+      this.sync = attached;
+      this.offShared = shared.subscribe(() => {
+        if (shared.current) this.together = shared.current;
+        if (shared.ending && !this.stopped) {
+          this.notice = shared.ending.notice;
+          this.finish();
+        }
+        this.changed();
+      });
+      return;
+    }
     this.sync = new Sync(this.o.api, wt, port, (next) => {
       this.together = next;
       if (next.status === 'ended' && !this.stopped) {

@@ -44,6 +44,7 @@ import {Button, Focusable} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
+import {TogetherActions, useTogetherDetails} from '../account/together';
 import {AddToPlaylist, type AddTarget} from './AddToPlaylist';
 import {
   Art,
@@ -229,6 +230,7 @@ function Cast(p: {d: DetailModel; episode?: boolean}) {
 function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   const model = useModel();
   const go = useOpen();
+  const together = useTogetherDetails(item.id);
   const marks = useMarks();
   const {overlay, open, close} = useOverlay();
   const [pickedEdition, pickEdition] = useState<string>();
@@ -268,10 +270,12 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
     adult,
     inProgress: inProgress(state),
     audience: holder?.audience,
+    watchTogether: together?.canOpen,
   });
   const perform = (e: Entry) => {
     close();
     if (e.kind === 'startOver') play(0);
+    else if (e.kind === 'watchTogether') together?.open();
     else if (e.kind === 'dismiss') marks.dismiss(item.id);
     else if (e.kind === 'goToShow' && d.show) go.open(d.show);
     else if (e.kind === 'goToSeason' && d.season) go.open(d.season);
@@ -376,25 +380,29 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
             left={resuming && minutes && state ? left(minutes, state.positionMs) : undefined}
             format={join(...formatParts(tracks).map((p) => p.text))}
           />
-          <View style={L.controls}>
-            <Button
-              preferred
-              title={resuming ? 'Resume' : 'Play'}
-              onPress={() => play(resuming && state ? state.positionMs : 0)}
-            />
-            <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
-            <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
-            {sections.length ? <Button title="More" onPress={() => open({kind: 'more'})} /> : null}
-            {editions.length > 1 ? (
+          <TogetherActions together={together}>
+            <View style={L.controls}>
               <Button
-                title={`Edition: ${chosen?.name ?? ''}`}
-                onPress={() => open({kind: 'edition'})}
+                preferred
+                title={resuming ? 'Resume' : 'Play'}
+                onPress={() => play(resuming && state ? state.positionMs : 0)}
               />
-            ) : null}
-            {audio.length > 1 ? (
-              <Button title="Audio" onPress={() => open({kind: 'audio'})} />
-            ) : null}
-          </View>
+              <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
+              <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
+              {sections.length ? (
+                <Button title="More" onPress={() => open({kind: 'more'})} />
+              ) : null}
+              {editions.length > 1 ? (
+                <Button
+                  title={`Edition: ${chosen?.name ?? ''}`}
+                  onPress={() => open({kind: 'edition'})}
+                />
+              ) : null}
+              {audio.length > 1 ? (
+                <Button title="Audio" onPress={() => open({kind: 'audio'})} />
+              ) : null}
+            </View>
+          </TogetherActions>
           {item.metadata?.overview ? (
             <Text numberOfLines={4} style={L.overview}>
               {item.metadata.overview}

@@ -6,11 +6,14 @@
 import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
 import React, {useCallback, useEffect, useReducer, useRef, useState} from 'react';
 import {BackHandler, Text, View} from 'react-native';
+import {savePreferences} from '../../app/account';
 import {takeHandoff} from '../../app/lists-stations';
 import {PlayerController, type Params} from '../../player/controller';
 import {W3cOutput, vegaEnv} from '../../player/w3c';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
+import {MemberNotice, WaitingCard, useTogether} from './account/together';
+import {UpNextCard} from './detail/UpNextCard';
 import {useMusicPlayer} from './music/context';
 import {
   Card,
@@ -34,6 +37,7 @@ export function PlayerScreen({params}: {params: Params}) {
   const model = useModel();
   const nav = useNav();
   const music = useMusicPlayer();
+  const shared = useTogether(params.together ? params.id : undefined);
   const [{c, output}] = useState(() => {
     const out = new W3cOutput('video');
     return {
@@ -46,6 +50,7 @@ export function PlayerScreen({params}: {params: Params}) {
         env: vegaEnv(model.base!),
         params,
         tuned: params.station ? takeHandoff(params.station) : undefined,
+        shared,
         report: (context, e) => model.fail(context, e),
       }),
     };
@@ -55,6 +60,7 @@ export function PlayerScreen({params}: {params: Params}) {
   const [popup, setPopup] = useState<Popup>();
   const [target, setTarget] = useState<number>();
   const [leaving, setLeaving] = useState<string>();
+  const [autoplay, setAutoplay] = useState(model.profile?.autoplay !== false);
   const onBar = useRef(true);
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -113,6 +119,9 @@ export function PlayerScreen({params}: {params: Params}) {
     else c.seek(target);
     setTarget(undefined);
   };
+
+  const playNext = useCallback(() => c.playNext(), [c]);
+  const cancelUpNext = useCallback(() => c.cancelUpNext(), [c]);
 
   const back = () => {
     poke();
@@ -265,15 +274,25 @@ export function PlayerScreen({params}: {params: Params}) {
           })}
         />
       ) : null}
+      {c.together?.hold ? <WaitingCard devices={c.together.hold.devices} /> : null}
+      {shared?.pausedNotice ?? shared?.leftNotice ? (
+        <MemberNotice text={(shared.pausedNotice ?? shared.leftNotice)!} />
+      ) : null}
       {c.upNext ? (
-        <Card
-          title={`Up next: ${c.upNext.title}`}
-          lines={c.upNext.secondsLeft ? [`Playing in ${c.upNext.secondsLeft}`] : []}
-          buttons={[
-            {title: 'Play now', onPress: () => c.playNext()},
-            {title: 'Cancel', onPress: () => c.cancelUpNext()},
-          ]}
-        />
+        <View style={styles.scrim}>
+          <UpNextCard
+            title={c.upNext.title}
+            autoplay={autoplay}
+            onAutoplay={(on) => {
+              setAutoplay(on);
+              savePreferences(model, model.profile!, {autoplay: on}).catch((e) =>
+                model.fail('player.autoplay', e, 'Couldn’t save Autoplay.'),
+              );
+            }}
+            play={playNext}
+            cancel={cancelUpNext}
+          />
+        </View>
       ) : null}
       {c.phase === 'failed' ? (
         <Card
