@@ -20,7 +20,7 @@
     "@amazon-devices/react-native-kepler": "~4.0.0",
     "@amazon-devices/react-native-mmkv": "^1.0.11-rn-83",
     "@amazon-devices/react-native-w3cmedia": "~2.3.5",
-    "@rabbit-ears/core": "file:../rabbit-ears/web/packages/core",
+    "@rabbit-ears/core": "https://github.com/legitimate-enterprises/rabbit-ears/releases/download/v0.53.0/rabbit-ears-core-0.53.0.tgz",
     "expo": "~50.0.0",
     "moment-timezone": "0.6.6",
     "react": "19.2.0",
