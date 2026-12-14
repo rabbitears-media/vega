@@ -7,6 +7,6 @@
   },
   "roots": ["<rootDir>/src/", "<rootDir>/test/"],
   "transformIgnorePatterns": [
-    "node_modules/(?!(react-native|@react-native|@amazon-devices|@rabbit-ears|openapi-fetch)/)"
+    "node_modules/(?!(react-native|@react-native|@amazon-devices|@rabbit-ears|openapi-fetch|iso-639-2)/)"
   ]
 }

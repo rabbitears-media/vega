@@ -250,7 +250,7 @@ export class TogetherModel {
         this.o.api.GET('/watch-together/{watchTogetherId}', {
           params: {
             path: {watchTogetherId: wt.id},
-            query: {...(held && {after: wt.version}), waits: true},
+            query: {...(held && {afterVersion: wt.version}), waits: true},
           },
         }),
       );
