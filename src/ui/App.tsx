@@ -4,6 +4,7 @@ import React, {useEffect, useMemo} from 'react';
 import {Text, View} from 'react-native';
 import type {AppModel} from '../app/model';
 import {ModelContext, useModel} from './model-context';
+import {HouseholdChoiceScreen} from './screens/account/HouseholdChoice';
 import {ServerScreen, UnencryptedScreen} from './screens/ServerScreen';
 import {SignInScreen} from './screens/SignInScreen';
 import {WhoScreen} from './screens/WhoScreen';
@@ -35,12 +36,19 @@ function Phase() {
         return <UnencryptedScreen />;
       case 'sign-in':
         return <SignInScreen found={phase.found} />;
+      case 'household':
+        return (
+          <HouseholdChoiceScreen
+            households={phase.households}
+            choose={(h) => model.chooseHousehold(h)}
+          />
+        );
       case 'who':
         return <WhoScreen />;
       case 'browsing':
         return <Shell />;
     }
-  }, [phase]);
+  }, [phase, model]);
 }
 
 /** The last line the person should read, for a few seconds. */

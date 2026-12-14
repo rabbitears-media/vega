@@ -3,6 +3,7 @@
 // Screens read its state and call its methods; it knows no screen.
 import {API_BASE, ApiError, createApi, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import type {Reporter} from '@rabbit-ears/core/report';
+import {ProfileMemory, moveDevice} from './account';
 import {PLATFORM} from './link';
 import type {Folder} from '../sync/db';
 import {SyncSession} from '../sync/session';
@@ -21,6 +22,8 @@ export type Phase =
   /** The server answered only plain http, which the person must accept. */
   | {kind: 'unencrypted'; found: Found}
   | {kind: 'sign-in'; found: Found}
+  /** A password sign-in of an adult in several households: which one this device is in. */
+  | {kind: 'household'; households: Schemas['HouseholdChoice'][]}
   | {kind: 'who'}
   | {kind: 'browsing'};
 
@@ -95,7 +98,7 @@ export class AppModel {
     this.connect(base, token);
     if (me) this.me = JSON.parse(me);
     await this.openSession();
-    this.go({kind: 'who'});
+    await this.who();
     await this.refreshMe();
   }
 
@@ -134,18 +137,55 @@ export class AppModel {
     this.connect(found.base, result.token);
     this.keepMe(result.me);
     await this.openSession();
+    const households = result.households ?? [];
+    if (households.length > 1) return this.go({kind: 'household', households});
+    await this.who();
+  }
+
+  /** Puts the device in the household picked; a refusal leaves the choice showing. */
+  async chooseHousehold(choice: Schemas['HouseholdChoice']) {
+    if (this.phase.kind !== 'household') return;
+    const me = await moveDevice(
+      {api: this.api, households: this.phase.households, session: this.session},
+      choice,
+    );
+    if (me) this.keepMe(me);
+    await this.who();
+  }
+
+  /**
+   * Continues as the remembered profile, else Who's watching. A PIN profile
+   * continues only while the device stayed unlocked on it, since the server
+   * unlocks one only with its PIN.
+   */
+  private async who() {
+    const p = new ProfileMemory(this.o.storage).resume(this.profiles);
+    const unlocked = !!p && this.me?.activeProfileId === p.id && !this.me?.locked;
+    if (p && (!p.hasPin || unlocked)) {
+      try {
+        return await this.choose(p, undefined, unlocked);
+      } catch (e) {
+        this.o.reporter.report('launch.resume', e);
+      }
+    }
     this.go({kind: 'who'});
   }
 
-  /** Makes profile the server's active one, sending its queue first; the server checks the PIN. */
-  async choose(profile: Profile, pin?: string) {
-    if (this.session && !this.session.replica.isEmpty) await this.session.queue.flush();
-    await ok(
-      this.api.POST('/profiles/{profileId}/unlock', {
-        params: {path: {profileId: profile.id}},
-        body: pin ? {pin} : {},
-      }),
-    );
+  /**
+   * Makes profile the server's active one, sending its queue first; the server
+   * checks the PIN. Already active on an unlocked device, nothing is sent.
+   */
+  async choose(profile: Profile, pin?: string, active = false) {
+    if (!active) {
+      if (this.session && !this.session.replica.isEmpty) await this.session.queue.flush();
+      await ok(
+        this.api.POST('/profiles/{profileId}/unlock', {
+          params: {path: {profileId: profile.id}},
+          body: pin ? {pin} : {},
+        }),
+      );
+    }
+    new ProfileMemory(this.o.storage).lastProfile = profile.id;
     this.profile = profile;
     if (this.session) {
       this.session.replica.profile = profile.id;

@@ -1,0 +1,113 @@
+// The app model from sign-in to a profile: an adult in several households
+// picks this device's, and a launch continues as the last profile when the
+// device remembers it.
+import {Reporter} from '@rabbit-ears/core/report';
+import {ProfileMemory} from '../src/app/account';
+import {AppModel, type Storage} from '../src/app/model';
+import {BASE, FakeServer} from './support/fake-server';
+import {Fixture, uid} from './support/fixture';
+
+let fixture: Fixture;
+let server: FakeServer;
+let kept: Map<string, string>;
+const made: AppModel[] = [];
+
+const storage: Storage = {
+  get: (k) => kept.get(k),
+  set: (k, v) => (v === undefined ? kept.delete(k) : kept.set(k, v)),
+};
+const found = {base: BASE, encrypted: true, health: {version: '0.51.0'}} as never;
+const avery = {id: uid(1), name: 'Avery', kind: 'adult', hasPin: false};
+const kit = {id: uid(2), name: 'Kit', kind: 'kid', hasPin: true};
+const me = (o: object = {}) => ({activeProfileId: uid(1), profiles: [avery, kit], ...o});
+
+function model() {
+  const m = new AppModel({
+    storage,
+    folder: fixture.folder,
+    reporter: new Reporter(),
+    fetch: server.fetch,
+    deviceModel: 'Fire TV',
+  });
+  made.push(m);
+  return m;
+}
+
+beforeEach(() => {
+  fixture = new Fixture();
+  server = new FakeServer();
+  kept = new Map();
+  server.on(`POST /profiles/${uid(1)}/unlock`, () => ({status: 204}));
+  server.on(`POST /profiles/${uid(2)}/unlock`, () => ({status: 204}));
+  server.on('GET /me', () => ({body: me()}));
+  server.on('GET /health', () => ({body: {version: '0.51.0'}}));
+});
+afterEach(async () => {
+  for (const m of made.splice(0)) await m.session?.end(false);
+  fixture.remove();
+});
+
+const unlocks = () => server.sent.filter((s) => s.path.endsWith('/unlock')).map((s) => s.path);
+
+test('an adult in several households picks this device’s before Who’s watching', async () => {
+  const households = [
+    {id: uid(7), name: 'Avery'},
+    {id: uid(8), name: 'Helga'},
+  ];
+  server.on('PUT /me/household', () => ({body: {}}));
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never, households});
+  expect(m.phase).toEqual({kind: 'household', households});
+  await m.chooseHousehold(households[1]);
+  expect(server.sent.find((s) => s.path === '/me/household')?.body).toEqual({householdId: uid(8)});
+  expect(m.phase).toEqual({kind: 'who'});
+
+  const one = model();
+  await one.signedIn(found, {token: 't', me: me() as never, households: [households[0]]});
+  expect(one.phase).toEqual({kind: 'who'});
+});
+
+test('choosing a profile is remembered, and a launch that remembers continues as it', async () => {
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  await m.choose(avery as never);
+  expect(new ProfileMemory(storage).lastProfile).toBe(uid(1));
+
+  const forgetting = model();
+  await forgetting.start();
+  expect(forgetting.phase).toEqual({kind: 'who'});
+
+  new ProfileMemory(storage).remember = true;
+  const launch = model();
+  await launch.start();
+  expect(launch.phase).toEqual({kind: 'browsing'});
+  expect(launch.profile?.id).toBe(uid(1));
+});
+
+test('a PIN profile continues without its PIN only while skipped and the device stayed unlocked on it', async () => {
+  const memory = new ProfileMemory(storage);
+  storage.set('server', BASE);
+  storage.set('token', 't');
+  memory.remember = true;
+  memory.lastProfile = uid(2);
+
+  let mine = me({activeProfileId: uid(2)});
+  server.on('GET /me', () => ({body: mine}));
+  storage.set('me', JSON.stringify(mine));
+  const asking = model();
+  await asking.start();
+  expect(asking.phase).toEqual({kind: 'who'});
+
+  memory.skipPin = true;
+  const skipping = model();
+  await skipping.start();
+  expect(skipping.phase).toEqual({kind: 'browsing'});
+  expect(skipping.profile?.id).toBe(uid(2));
+  expect(unlocks()).toEqual([]);
+
+  mine = me({activeProfileId: uid(2), locked: true});
+  storage.set('me', JSON.stringify(mine));
+  const locked = model();
+  await locked.start();
+  expect(locked.phase).toEqual({kind: 'who'});
+});
