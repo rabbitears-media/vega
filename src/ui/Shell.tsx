@@ -8,7 +8,7 @@ import {audioOutput} from '../player/audio';
 import {snapshot} from '../player/capabilities';
 import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
-import {BarFocus, Focusable} from './focus';
+import {BarFocus, Focusable, Refocus} from './focus';
 import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
@@ -80,10 +80,13 @@ function Playback({children}: {children: ReactNode}) {
   return <MusicPlayerContext.Provider value={player}>{children}</MusicPlayerContext.Provider>;
 }
 
-function Stack() {
+export function Stack() {
   const nav = useNav();
   const [tab, setTab] = useState('home');
   const [onBar, setOnBar] = useState(false);
+  // The banner leaving with focus hands it to the shown tab, then to the tab's screen.
+  const [reclaim, setReclaim] = useState(false);
+  const [refocus, setRefocus] = useState(0);
   const kinds = useLibraryKinds();
   const tabs = TABS.filter((t) => !t.library || kinds?.has(t.library));
   const top = nav.stack[nav.stack.length - 1];
@@ -104,11 +107,23 @@ function Stack() {
   return (
     <View style={styles.page}>
       {/* Above the screen, as on Apple TV, not over its top bar. */}
-      <TogetherBanner />
-      <Bar tabs={tabs} tab={tab} onTab={setTab} onBar={setOnBar} />
-      <BarFocus.Provider value={onBar}>
-        <Current params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}} />
-      </BarFocus.Provider>
+      <TogetherBanner onLeave={() => setReclaim(true)} />
+      <Bar
+        tabs={tabs}
+        tab={tab}
+        onTab={setTab}
+        onBar={setOnBar}
+        reclaim={reclaim}
+        onReclaimed={() => {
+          setReclaim(false);
+          setRefocus((n) => n + 1);
+        }}
+      />
+      <Refocus.Provider value={refocus}>
+        <BarFocus.Provider value={onBar}>
+          <Current params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}} />
+        </BarFocus.Provider>
+      </Refocus.Provider>
     </View>
   );
 }
@@ -118,6 +133,9 @@ function Bar(p: {
   tab: string;
   onTab: (key: string) => void;
   onBar: (on: boolean) => void;
+  /** Asks focus onto the shown tab; onReclaimed once it has it. */
+  reclaim: boolean;
+  onReclaimed: () => void;
 }) {
   const model = useModel();
   const nav = useNav();
@@ -129,9 +147,11 @@ function Bar(p: {
           testID={`tab-${t.key}`}
           label={t.title}
           hint={`Shows ${t.title}`}
+          preferred={p.reclaim && t.key === p.tab}
           onFocus={() => {
             // Focus landing on the shown tab, as at launch, leaves its screen free to take it.
             if (t.key !== p.tab) p.onBar(true);
+            else if (p.reclaim) p.onReclaimed();
             p.onTab(t.key);
           }}
           onBlur={() => p.onBar(false)}

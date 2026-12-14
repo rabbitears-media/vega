@@ -3,7 +3,8 @@
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
-import {BarFocus, Focusable} from '../src/ui/focus';
+import {BarFocus, Focusable, Refocus} from '../src/ui/focus';
+import {askedFocus} from './support/focus';
 
 test('a preferred Focusable asks for focus only until it first has it', () => {
   render(
@@ -33,4 +34,27 @@ test('a preferred Focusable shown while the bar holds focus waits until preferre
   screen.rerender(view(false));
   screen.rerender(view(true));
   expect(screen.getByTestId('f').props.hasTVPreferredFocus).toBe(false);
+});
+
+// Focus sent back to the shown screen, as when the Watch Together banner holding
+// it goes away: its preferred control asks again, and no other.
+test('a Refocus bump makes a preferred Focusable ask for focus again', () => {
+  const asked = askedFocus();
+  const view = (n: number) => (
+    <Refocus.Provider value={n}>
+      <Focusable preferred testID="first">
+        {() => <Text>Antenna</Text>}
+      </Focusable>
+      <Focusable testID="other">{() => <Text>Comet</Text>}</Focusable>
+    </Refocus.Provider>
+  );
+  render(view(0));
+  fireEvent(screen.getByTestId('first'), 'focus');
+  fireEvent(screen.getByTestId('first'), 'blur');
+  asked.length = 0;
+  screen.rerender(view(0));
+  expect(asked).toEqual([]);
+  screen.rerender(view(1));
+  expect(asked).toEqual(['first']);
+  expect(screen.getByTestId('first').props.hasTVPreferredFocus).toBe(true);
 });

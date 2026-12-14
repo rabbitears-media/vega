@@ -1,7 +1,7 @@
 // Watch Together on the screens that show it: the details actions with its
 // row under them, or the lobby in their place; the banner over every screen
 // that offers one this device is not in; and the parts the player draws.
-import React, {useEffect, useMemo, useReducer, type ReactNode} from 'react';
+import React, {useEffect, useMemo, useReducer, useRef, useState, type ReactNode} from 'react';
 import {Image, Text, View} from 'react-native';
 import {
   TogetherBannerModel,
@@ -161,13 +161,23 @@ export function useTogetherBanner(): TogetherBannerModel | undefined {
 /**
  * Over every screen while no player is open: an open Watch Together this
  * device is not in. Join opens the title's details, which take this device
- * into the player when it already plays.
+ * into the player when it already plays. Going away while one of its buttons
+ * holds focus, it stays drawn as it was until onLeave has moved focus off it,
+ * as the platform would otherwise hand focus to the first tab.
  */
-export function TogetherBanner() {
+export function TogetherBanner({onLeave}: {onLeave?: () => void}) {
   const nav = useNav();
   const banner = useTogetherBanner();
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  if (!banner?.text) return null;
+  const [held, setHeld] = useState(false);
+  const last = useRef<{text: string; faces: Member[]}>(undefined);
+  if (banner?.text) last.current = {text: banner.text, faces: banner.faces};
+  const leaving = !banner?.text && held && !!onLeave;
+  useEffect(() => {
+    if (leaving) onLeave?.();
+  }, [leaving, onLeave]);
+  if (!banner || !last.current || !(banner.text || leaving)) return null;
+  const {text, faces} = last.current;
   const join = async () => {
     const joined: Together | undefined = await banner.join();
     redraw();
@@ -177,15 +187,25 @@ export function TogetherBanner() {
   return (
     <View style={styles.banner} testID="together-banner">
       <View style={styles.faces}>
-        {banner.faces.slice(0, 3).map((m) => (
+        {faces.slice(0, 3).map((m) => (
           <MemberFace key={m.accountId} member={m} size={64} />
         ))}
       </View>
       <Text style={styles.bannerText} numberOfLines={2}>
-        {banner.text}
+        {text}
       </Text>
-      <Button title="Join" onPress={join} />
-      <Button title="Dismiss" onPress={() => banner.dismiss()} />
+      <Button
+        title="Join"
+        onPress={join}
+        onFocus={() => setHeld(true)}
+        onBlur={() => setHeld(false)}
+      />
+      <Button
+        title="Dismiss"
+        onPress={() => banner.dismiss()}
+        onFocus={() => setHeld(true)}
+        onBlur={() => setHeld(false)}
+      />
       {banner.error ? <Text style={styles.error}>{banner.error}</Text> : null}
     </View>
   );

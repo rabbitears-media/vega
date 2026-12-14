@@ -18,6 +18,12 @@ import {colors, type, sheet} from './theme';
  */
 export const BarFocus = createContext(false);
 
+/**
+ * Bumped to send focus back into the shown screen, as at launch: each
+ * preferred Focusable under it asks for focus again.
+ */
+export const Refocus = createContext(0);
+
 export interface FocusableProps {
   onPress?: () => void;
   onFocus?: () => void;
@@ -47,6 +53,15 @@ export function Focusable(p: FocusableProps) {
     if (quiet.current) quiet.current = false;
     else if (p.preferred) ref.current?.requestTVFocus?.();
   }, [p.preferred]);
+  const refocus = useContext(Refocus);
+  const asked = useRef(refocus);
+  useEffect(() => {
+    if (refocus === asked.current) return;
+    asked.current = refocus;
+    if (!p.preferred) return;
+    setHeld(false);
+    ref.current?.requestTVFocus?.();
+  }, [refocus, p.preferred]);
   return (
     <Pressable
       ref={ref}
@@ -75,6 +90,8 @@ export function Focusable(p: FocusableProps) {
 export function Button(p: {
   title: string;
   onPress: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   preferred?: boolean;
   disabled?: boolean;
   hint?: string;
@@ -83,6 +100,8 @@ export function Button(p: {
   return (
     <Focusable
       onPress={p.onPress}
+      onFocus={p.onFocus}
+      onBlur={p.onBlur}
       preferred={p.preferred}
       disabled={p.disabled}
       label={p.title}
