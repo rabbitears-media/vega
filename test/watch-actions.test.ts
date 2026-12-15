@@ -7,6 +7,7 @@ import {
   playRoute,
   readFavorites,
   readWatchStates,
+  setAudience,
   setFavorite,
   setWatched,
   toggled,
@@ -120,6 +121,30 @@ test('a star lands in the table of its kind and an unstar takes it away', async 
     'putFavorite',
     'deleteFavorite',
   ]);
+});
+
+test('each write reports the rows it touched', async () => {
+  const {replica, queue} = await setup();
+  const heard: [string, unknown][] = [];
+  replica.subscribe((g, scope) => heard.push([g, scope]));
+  await setWatched(queue, replica, uid(1), [uid(11)], true);
+  await setWatched(queue, replica, uid(1), [uid(20)], true);
+  await dismiss(queue, uid(1), uid(23));
+  await setFavorite(queue, replica, uid(1), uid(11), true);
+  await setAudience(queue, uid(1), uid(11), 'kids');
+  const rows = (g: string) =>
+    heard.filter(([group]) => group === g).map(([, scope]) => (scope as {rows: object}).rows);
+  expect(rows('watched')).toEqual([
+    {watch_state: [[uid(1), uid(11)]]},
+    {
+      watch_state: expect.arrayContaining(
+        [uid(22), uid(23), uid(25), uid(27)].map((i) => [uid(1), i]),
+      ),
+    },
+    {watch_state: [[uid(1), uid(23)]]},
+  ]);
+  expect(rows('favorites')).toEqual([{favorite: [[uid(1), uid(11)]]}]);
+  expect(rows('library')).toEqual([{item: [[uid(11)]]}]);
 });
 
 test('a watched mark is not undone by an older write', async () => {
