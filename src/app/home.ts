@@ -119,6 +119,11 @@ export class HomeModel {
     return this.show(mine, fresh);
   }
 
+  /** Whether a row shows the item or video id. */
+  shows(id: string): boolean {
+    return this.rows.some((r) => r.entries.some((e) => entryId(e) === id));
+  }
+
   /** Asks again for the watch rows alone and puts them in place of those kept; with nothing kept, a whole load. */
   async reloadWatchRows(): Promise<boolean> {
     const kept = await this.kept();

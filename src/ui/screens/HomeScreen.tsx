@@ -7,6 +7,7 @@ import React, {useEffect, useMemo, useReducer} from 'react';
 import {FlatList, ScrollView, Text} from 'react-native';
 import {HomeModel, rowName, type HomeRow} from '../../app/home';
 import type {AppModel} from '../../app/model';
+import {onWatch} from '../../app/watch-changes';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
 import {colors, gutter, type, sheet} from '../theme';
@@ -31,21 +32,24 @@ function useHome(model: AppModel): HomeModel | undefined {
     if (!home || !replica) return;
     const off = home.subscribe(redraw);
     home.load().catch((e) => model.fail('home.load', e));
-    // A burst of commits asks once, for the watch rows alone when only watch states changed.
+    // A burst of commits asks once.
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let whole = false;
     const unsubscribe = replica.subscribe((group) => {
-      whole ||= group !== 'watched';
+      if (group === 'watched' || group === 'progress') return;
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        const all = whole;
-        whole = false;
-        (all ? home.load() : home.reloadWatchRows()).catch((e) => model.fail('home.load', e));
-      }, 500);
+      timer = setTimeout(() => home.load().catch((e) => model.fail('home.load', e)), 500);
+    });
+    // A change to a title Home shows moves its watch rows at once; to any other of the profile's, within a minute.
+    const refresh = () => home.reloadWatchRows().catch((e) => model.fail('home.load', e));
+    const offWatch = onWatch(replica, {
+      shows: (id) => home.shows(id),
+      item: refresh,
+      aggregate: refresh,
     });
     return () => {
       off();
       unsubscribe();
+      offWatch();
       clearTimeout(timer);
     };
   }, [home, replica, model]);

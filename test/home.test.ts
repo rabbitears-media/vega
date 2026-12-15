@@ -119,6 +119,14 @@ test('a watch-state change asks for the watch rows alone and keeps the rest in p
   ]);
 });
 
+test('home shows the items of the rows it holds, and none else', async () => {
+  server.queue(`GET /profiles/${uid(1)}/home`, {body: HOME});
+  const home = await model();
+  expect(home.shows(uid(11))).toBe(false);
+  await home.load();
+  expect([11, 12, 13, 99].map((n) => home.shows(uid(n)))).toEqual([true, true, false, false]);
+});
+
 test('with no settings the rows keep the server’s order; occasions keep theirs', () => {
   const rows = (...kinds: HomeRow['kind'][]) => kinds.map((kind) => ({kind, entries: []}));
   expect(arranged(rows('next_up', 'occasion'), [])).toEqual(rows('next_up', 'occasion'));
