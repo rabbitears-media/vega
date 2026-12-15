@@ -31,6 +31,8 @@ who runs a Rabbit Ears server or is invited to one.
 - The device's token is kept in encrypted MMKV.
 - The app reports errors worth the server admin's attention to the server's
   Logs, through the core package's reporter.
+- `make build` makes the package for `ARCH`: `aarch64`, the default, for
+  the Virtual Device on Apple silicon, or `armv7` for a Fire TV.
 - `make sim` builds the app, starts the Vega Virtual Device and runs it
   there; `make run` installs the last build on `DEVICE`, and `make
   screenshot` captures the Virtual Device's screen.

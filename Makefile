@@ -7,7 +7,10 @@ NPM          := $(shell command -v npm || echo npm)
 DEVICE       ?= VirtualDevice
 APP          := rabbit-ears-vega
 COMPONENT    := enterprises.legitimate.rabbitears.main
-VPKG         := build/aarch64-release/$(APP)_aarch64.vpkg
+# aarch64 runs on the Virtual Device on Apple silicon; armv7 on a Fire TV, and
+# it is the one the Amazon Appstore takes.
+ARCH         ?= aarch64
+VPKG         := build/$(ARCH)-release/$(APP)_$(ARCH).vpkg
 # N, the commit count, is stamped as the build number at build time and never committed.
 N            := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
 CORE_URL      = https://github.com/legitimate-enterprises/rabbit-ears/releases/download/v$(VERSION)/rabbit-ears-core-$(VERSION).tgz
@@ -35,8 +38,8 @@ drift: ## Fail if src/sync/shipped.ts is stale against the snapshot in test/reso
 	@scripts/shipped.sh build/snapshot.sqlite | cmp -s - src/sync/shipped.ts || \
 		{ echo "src/sync/shipped.ts is stale; run make generate" >&2; exit 1; }
 
-build: ## Release .vpkg in build/aarch64-release
-	$(VEGA) timeout 900 $(NPM) run -s build:release -- --build-number $(N)
+build: ## Release .vpkg for ARCH (aarch64 by default, armv7 for a Fire TV) in build/<ARCH>-release
+	$(VEGA) timeout 900 $(NPM) run -s build:release -- --build-number $(N) --target $(ARCH)
 
 run: ## Install the release build on DEVICE and launch it
 	$(VEGA) timeout 180 vega run-app $(VPKG) $(COMPONENT) -d $(DEVICE)
