@@ -3,7 +3,7 @@ schema-version = 1
 [package]
 title = "Rabbit Ears"
 # M.m.0: only the owner raises M.m; make build stamps the build number.
-version = "0.1.0"
+version = "1.0.0"
 # Floor so local builds pass vpt validate; make build passes the commit count.
 build-number = 1
 id = "enterprises.legitimate.rabbitears"
