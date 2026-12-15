@@ -28,8 +28,14 @@ export function ChannelScreen({params}: {params: Params}) {
       const detail = await youtube?.channel(params.id);
       return detail && {...detail, favorite: await youtube!.isFavorite(params.id)};
     },
-    ['library', 'watched', 'favorites'],
+    ['library', 'favorites'],
     `${!!youtube}/${params.id}`,
+    {
+      watch: (v) => {
+        const shown = new Set([params.id, ...(v?.videos.map((x) => x.id) ?? [])]);
+        return v ? (id) => shown.has(id) : undefined;
+      },
+    },
   );
   if (!loaded)
     return (

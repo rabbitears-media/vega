@@ -27,8 +27,16 @@ export function VideoScreen({params}: {params: Params}) {
       const detail = await youtube?.video(params.id);
       return detail && {...detail, favorite: await youtube!.isFavorite(params.id)};
     },
-    ['library', 'watched', 'favorites'],
+    ['library', 'favorites'],
     `${!!youtube}/${params.id}`,
+    {
+      watch: (v) => {
+        const shown = new Set(
+          [v?.video, ...(v?.more ?? []), v?.previous, v?.next].flatMap((x) => (x ? [x.id] : [])),
+        );
+        return v ? (id) => shown.has(id) : undefined;
+      },
+    },
   );
   if (!loaded)
     return (

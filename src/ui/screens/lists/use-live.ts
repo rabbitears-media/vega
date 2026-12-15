@@ -1,10 +1,43 @@
 // A screen's reads of the replica: drawn once, then again, a burst at a time,
-// as the groups it names change.
+// as the groups it names change. Watch states and progress are not groups a
+// screen names: it says how a change to them reaches it, as a Watch.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {AppModel} from '../../../app/model';
+import {onWatch} from '../../../app/watch-changes';
 import type {Group, Replica} from '../../../sync/replica';
 
 const BURST_MS = 300;
+
+/**
+ * How a change to the active profile's watch states reaches a screen: 'aggregate'
+ * for what derives from them across many items, read at most once a minute; a
+ * function for what shows only some items, which says whether id is one; none
+ * for what does not derive from them.
+ */
+export type Watch = 'aggregate' | ((id: string) => boolean) | undefined;
+
+/** Calls run, with the ids changed when the screen shows items, as watch says a change reaches it. */
+export function useWatchChanges(
+  replica: Replica | undefined,
+  watch: Watch,
+  run: (ids: string[] | undefined) => void,
+) {
+  const kind = watch === undefined ? 'none' : watch === 'aggregate' ? 'aggregate' : 'items';
+  const latest = useRef({watch, run});
+  latest.current = {watch, run};
+  useEffect(() => {
+    if (!replica || kind === 'none') return;
+    if (kind === 'aggregate')
+      return onWatch(replica, {aggregate: () => latest.current.run(undefined)});
+    return onWatch(replica, {
+      shows: (id) => {
+        const w = latest.current.watch;
+        return typeof w === 'function' && w(id);
+      },
+      item: (ids) => latest.current.run(ids),
+    });
+  }, [replica, kind]);
+}
 
 /** Calls run once a burst of commits in one of groups has passed. */
 export function useReplicaChanges(
@@ -31,16 +64,25 @@ export function useReplicaChanges(
   }, [replica, watched, ms]);
 }
 
+/** A screen's reaction to watch changes; its items change in place, by patch, when it has one. */
+export interface WatchOf<T> {
+  watch: (value: T | undefined) => Watch;
+  /** The value with the watch states of ids read again, in place of reading all of it. */
+  patch?: (replica: Replica, profileId: string, value: T, ids: string[]) => Promise<T>;
+}
+
 /**
  * What load answers for the active profile, read again when key changes or
- * the replica changes in groups. `loaded` turns true at the first answer or
- * failure; a failure is reported and leaves what was drawn.
+ * the replica changes in groups, or as `watching` says a change to its watch
+ * states does. `loaded` turns true at the first answer or failure; a failure
+ * is reported and leaves what was drawn.
  */
 export function useLive<T>(
   model: AppModel,
   load: (replica: Replica, profileId: string) => Promise<T>,
   groups: Group[],
   key: string,
+  watching?: WatchOf<T>,
 ): {value: T | undefined; loaded: boolean; reload: () => void} {
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
@@ -67,5 +109,16 @@ export function useLive<T>(
     };
   }, [key, reload]);
   useReplicaChanges(replica, groups, reload);
+  const latest = useRef({state, watching});
+  latest.current = {state, watching};
+  useWatchChanges(replica, watching?.watch(state.value), (ids) => {
+    const {state: now, watching: w} = latest.current;
+    if (!ids || !w?.patch || now.value === undefined || !replica || !profileId) return reload();
+    const mine = run.current;
+    w.patch(replica, profileId, now.value, ids).then(
+      (value) => mine === run.current && setState({value, loaded: true}),
+      (e) => model.fail('lists.load', e),
+    );
+  });
   return {value: state.value, loaded: state.loaded, reload};
 }

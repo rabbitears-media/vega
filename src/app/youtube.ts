@@ -5,7 +5,7 @@ import type {Api, Schemas} from '@rabbit-ears/core';
 import {ID, uuid, type Value} from '../sync/db';
 import type {Replica} from '../sync/replica';
 import type {ActionQueue} from '../sync/queue';
-import {setAudience, setFavorite, setWatched} from './watch';
+import {readWatchStates, setAudience, setFavorite, setWatched} from './watch';
 
 export type Video = Schemas['YouTubeVideo'];
 export type Channel = Schemas['YouTubeChannel'];
@@ -53,6 +53,31 @@ export interface VideoDetail {
 export interface ChannelDetail {
   channel: Channel;
   videos: Video[];
+}
+
+/** items with the watch state of each of ids it holds read again; the same items when it holds none. */
+export async function patchVideos(
+  replica: Replica,
+  profileId: string,
+  items: Video[],
+  ids: string[],
+): Promise<Video[]> {
+  const held = new Set(items.map((v) => v.id));
+  const changed = new Set(ids.filter((id) => held.has(id)));
+  if (!changed.size) return items;
+  const states = await readWatchStates(replica, profileId, [...changed]);
+  return items.map((v) => {
+    if (!changed.has(v.id)) return v;
+    const state = states.get(v.id);
+    const patched: Video = {
+      ...v,
+      watched: state?.watched ?? false,
+      positionMs: state?.positionMs ?? 0,
+    };
+    if (state?.lastPlayedAt) patched.lastPlayedAt = state.lastPlayedAt;
+    else delete patched.lastPlayedAt;
+    return patched;
+  });
 }
 
 type Term = [sql: string, desc?: boolean];

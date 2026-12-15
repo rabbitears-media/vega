@@ -59,8 +59,17 @@ export function PlaylistScreen({params}: {params: Params}) {
       const favorite = await readFavorite(replica, profileId, id);
       return {playlist, entries, order, place, favorite};
     },
-    ['playlists', 'library', 'watched', 'progress', 'favorites'],
+    ['playlists', 'library', 'favorites'],
     id,
+    {
+      // A smart playlist's rows are chosen by watch states; another's show them.
+      watch: (v) => {
+        if (!v) return undefined;
+        if (v.playlist.smart) return 'aggregate';
+        const shown = new Set([id, ...v.order.map((r) => r.itemId)]);
+        return (item) => shown.has(item);
+      },
+    },
   );
   if (value === undefined) return <Text style={styles.empty}>Loading…</Text>;
   if (value === null) return <Text style={styles.empty}>This playlist isn’t available.</Text>;

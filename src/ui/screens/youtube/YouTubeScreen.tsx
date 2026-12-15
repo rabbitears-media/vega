@@ -1,7 +1,7 @@
 // The YouTube tab: every video the profile may browse, or its channels.
 import React, {useState} from 'react';
 import {FlatList, ScrollView, View} from 'react-native';
-import {VIDEO_SORTS, type ChannelSort} from '../../../app/youtube';
+import {patchVideos, VIDEO_SORTS, type ChannelSort} from '../../../app/youtube';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {gutter, sheet} from '../../theme';
@@ -43,8 +43,21 @@ export function YouTubeScreen() {
       });
       return {videos};
     },
-    ['library', 'watched', 'favorites'],
+    ['library', 'favorites'],
     `${!!youtube}/${view}/${sort.sort}/${unwatched}/${want}`,
+    {
+      // Channels show unwatched counts; Videos only order or filter by watch state in these two cases.
+      watch: (v) => {
+        if (view === 'channels' || unwatched || sort.sort === 'played') return 'aggregate';
+        const shown = new Set(v?.videos?.items.map((x) => x.id));
+        return v ? (id) => shown.has(id) : undefined;
+      },
+      patch: async (replica, profileId, v, ids) => {
+        if (!v?.videos) return v;
+        const items = await patchVideos(replica, profileId, v.videos.items, ids);
+        return {videos: {...v.videos, items}};
+      },
+    },
   );
   const videos = data?.videos;
   const channels = data?.channels?.filter((c) => !unwatched || c.unwatchedCount > 0);

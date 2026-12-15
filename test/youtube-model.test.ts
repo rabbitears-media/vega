@@ -1,5 +1,7 @@
 // The YouTube catalog read from the replica of test/support/youtube-fixture.ts.
 import {ID} from '../src/sync/db';
+import {patchVideos} from '../src/app/youtube';
+import {Changes} from '../src/sync/replica';
 import {Fixture, uid} from './support/fixture';
 import {build as buildWith} from './support/youtube-fixture';
 
@@ -176,4 +178,28 @@ test('a channel’s audience shows at once and is queued', async () => {
   expect(row).toEqual({audience: 'kids'});
   const [action] = await replica.read((db) => db.all('SELECT operation_id FROM queue.action'));
   expect(action).toEqual({operation_id: 'setAudience'});
+});
+
+test('patching a video list reads only the changed videos’ states, and none for another', async () => {
+  const {model, replica} = await build();
+  const {items} = await model.videos({limit: 50});
+  const before = items.find((v) => v.id === uid(22))!;
+  expect(before.watched).toBe(false);
+  await replica.write(async (db) => {
+    await db.run(
+      `UPDATE watch_state SET watched = 1, position_ms = 0 WHERE account_id = ${ID} AND item_id = ${ID}`,
+      [uid(1), uid(22)],
+    );
+    // Not named as changed, so not read.
+    await db.run(
+      `INSERT OR REPLACE INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) VALUES (${ID}, ${ID}, 0, 1, 1, 0)`,
+      [uid(1), uid(23)],
+    );
+    return [undefined, new Changes()];
+  });
+  const patched = await patchVideos(replica, uid(1), items, [uid(22), uid(99)]);
+  expect(patched.map((v) => v.id)).toEqual(items.map((v) => v.id));
+  expect(patched.find((v) => v.id === uid(22))).toMatchObject({watched: true, positionMs: 0});
+  expect(patched.find((v) => v.id === uid(23))).toEqual(items.find((v) => v.id === uid(23)));
+  expect(await patchVideos(replica, uid(1), items, [uid(99)])).toBe(items);
 });

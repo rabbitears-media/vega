@@ -87,6 +87,7 @@ export function PlaylistTiles(p: {kind: PlaylistKind}) {
     (replica, profileId) => readPlaylists(replica, profileId, p.kind),
     ['playlists', 'library'],
     p.kind,
+    {watch: () => 'aggregate'},
   );
   if (!value) return <Text style={styles.empty}>Loading…</Text>;
   if (!value.length) return <Text style={styles.empty}>No playlists yet.</Text>;
@@ -103,7 +104,9 @@ export function PlaylistTiles(p: {kind: PlaylistKind}) {
 export function CollectionTiles() {
   const model = useModel();
   const nav = useNav();
-  const {value} = useLive(model, listCollections, ['library', 'watched'], 'collections');
+  const {value} = useLive(model, listCollections, ['library'], 'collections', {
+    watch: () => 'aggregate',
+  });
   if (!value) return <Text style={styles.empty}>Loading…</Text>;
   if (!value.length) return <Text style={styles.empty}>No collections yet.</Text>;
   return (

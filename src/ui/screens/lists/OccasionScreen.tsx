@@ -28,8 +28,14 @@ export function OccasionScreen({params}: {params: Params}) {
       const titles = await readOccasionTitles(replica, profileId, id, pages * PAGE, 0);
       return {occasion, titles};
     },
-    ['library', 'watched'],
+    ['library'],
     `${id}/${pages}`,
+    {
+      watch: (v) => {
+        const shown = new Set(v?.titles.map((t) => t.id));
+        return v ? (item) => shown.has(item) : undefined;
+      },
+    },
   );
   if (value === undefined) return <Text style={styles.empty}>Loading…</Text>;
   if (value === null) return <Text style={styles.empty}>This occasion isn’t available.</Text>;
