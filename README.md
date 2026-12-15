@@ -43,8 +43,11 @@ who runs a Rabbit Ears server or is invited to one.
 ------------------------------------------------------------------------
 ## Requirements
 - macOS with `make`, Node 24 and `sqlite3`.
-- The Vega SDK and its Virtual Device, installed with Amazon's installer,
-  whose environment is `~/vega/env`.
+- The Vega SDK and its Virtual Device, installed with Amazon's installer
+  and moved from `~/vega` to `~/.vega`, with the paths in its config files
+  and `env` changed to match, and `env` exporting
+  `VEGA_CONFIG_FILE=$HOME/.vega/config.json`, without which the CLI looks
+  in `~/vega`.
 - `make generate`: Go.
 - `make deps` installs the rest.
 

@@ -37,7 +37,7 @@ done
 vpkg="$root/build/aarch64-release/rabbit-ears-vega_aarch64.vpkg"
 [ -f "$vpkg" ] || { echo "screenshots: no release build; run make build" >&2; exit 1; }
 # shellcheck source=/dev/null # The SDK's own.
-source "${VEGA_ENV:-$HOME/vega/env}" >/dev/null
+source "${VEGA_ENV:-$HOME/.vega/env}" >/dev/null
 export KEPLER_CSAT_DISABLED=true
 component=enterprises.legitimate.rabbitears.main
 
