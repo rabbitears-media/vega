@@ -9,13 +9,20 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {collectionPlace, readCollection, type CollectionPage, type Item} from '../../../app/detail';
 import {moreMenu, title as entryTitle, type Entry} from '../../../app/menu';
-import {playRoute, readFavorites, readWatchStates, type WatchState} from '../../../app/watch';
+import {
+  patchStates,
+  playRoute,
+  readFavorites,
+  readWatchStates,
+  type WatchState,
+} from '../../../app/watch';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {AddToPlaylist} from './AddToPlaylist';
 import {Art, Choices, FavoriteButton, Message, Tile, WatchedButton, layout as L} from './parts';
+import {useWatchChanges} from '../lists/use-live';
 import {useMarks} from './use-detail';
 
 type Place = Awaited<ReturnType<typeof collectionPlace>>;
@@ -57,7 +64,7 @@ export function Collection({params}: {params: Params}) {
     if (!replica) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = replica.subscribe((g) => {
-      if (g !== 'watched' && g !== 'favorites' && g !== 'library') return;
+      if (g !== 'favorites' && g !== 'library') return;
       clearTimeout(timer);
       timer = setTimeout(() => load().catch((e) => model.fail('collection.load', e)), 300);
     });
@@ -66,6 +73,19 @@ export function Collection({params}: {params: Params}) {
       clearTimeout(timer);
     };
   }, [load, model, replica]);
+
+  useWatchChanges(
+    replica,
+    page ? (item) => page.movies.some((m) => m.id === item) : undefined,
+    (ids) => {
+      if (!ids) return load().catch((e) => model.fail('collection.load', e));
+      const mine = ids.filter((item) => page?.movies.some((m) => m.id === item));
+      if (replica && profileId && mine.length)
+        patchStates(replica, profileId, states, mine).then(setStates, (e) =>
+          model.fail('collection.load', e),
+        );
+    },
+  );
 
   if (page === undefined) return <Message text="Loading…" />;
   if (page === null) return <Message text="Not available" />;

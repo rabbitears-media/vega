@@ -8,7 +8,7 @@ import {
   type Track,
 } from '../src/app/detail';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, uid, poke} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
 
 let fixture: Fixture;
@@ -144,4 +144,28 @@ test('an audio track names its language and sound, and only its sound without a 
   expect(audioLabel(track({language: 'und', channels: 6}))).toBe('5.1');
   expect(audioLabel(track({language: 'eng'}))).toBe('English · AAC');
   expect(audioLabel(track({}))).toBe('AAC');
+});
+
+test('a watch change patches only the states it names, and only those the page shows', async () => {
+  const {m, replica} = await model(20);
+  await m.load();
+  const before = new Map(m.states);
+  await poke(replica, async (db) => {
+    await db.run(
+      `UPDATE watch_state SET watched = 1, position_ms = 0 WHERE item_id = ${sqlId(23)}`,
+    );
+    // Changed too, but not named: a patch does not read it.
+    await db.run(`UPDATE watch_state SET play_count = 9 WHERE item_id = ${sqlId(22)}`);
+  });
+  let draws = 0;
+  m.subscribe(() => draws++);
+  await m.patchWatch([uid(23), uid(11)]);
+  expect(draws).toBe(1);
+  expect(m.states.get(uid(23))).toMatchObject({watched: true, positionMs: 0});
+  expect(m.states.get(uid(22))).toEqual(before.get(uid(22)));
+  await m.patchWatch([uid(11), uid(999)]);
+  expect(draws).toBe(1);
+  await poke(replica, (db) => db.run(`DELETE FROM watch_state WHERE item_id = ${sqlId(23)}`));
+  await m.patchWatch([uid(23)]);
+  expect(m.states.has(uid(23))).toBe(false);
 });

@@ -63,6 +63,23 @@ export async function readWatchStates(
   return new Map(rows.map((r) => [String(r.item_id), watchState(r)]));
 }
 
+/** held with the watch state of each of ids read again; one with none is dropped. */
+export async function patchStates(
+  replica: Replica,
+  profileId: string,
+  held: Map<string, WatchState>,
+  ids: string[],
+): Promise<Map<string, WatchState>> {
+  const fresh = await readWatchStates(replica, profileId, ids);
+  const next = new Map(held);
+  for (const id of ids) {
+    const state = fresh.get(id);
+    if (state) next.set(id, state);
+    else next.delete(id);
+  }
+  return next;
+}
+
 /** What the toggle sets: watched from either unfinished state, unwatched from watched. */
 export const toggled = (status: WatchStatus) => status !== 'watched';
 

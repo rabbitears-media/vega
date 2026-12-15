@@ -9,7 +9,7 @@ import {editable} from '@rabbit-ears/core/playlists';
 import {getProgress} from '@rabbit-ears/core/progress';
 import {uuid, type Db} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
-import {readFavorites, readWatchStates, type WatchState} from './watch';
+import {patchStates, readFavorites, readWatchStates, type WatchState} from './watch';
 
 export type Item = Schemas['Item'];
 export type Edition = Schemas['Edition'];
@@ -384,6 +384,24 @@ export class DetailModel {
   /** Reads the replica again, as after its watch states or favorites change. */
   async reload(): Promise<void> {
     await this.read();
+    this.set();
+  }
+
+  /** Whether the page shows the watch state of id: its own, its seasons' and its episodes'. */
+  shows(id: string): boolean {
+    return (
+      id === this.o.itemId ||
+      this.episodes.some((e) => e.id === id) ||
+      this.children.some((c) => c.id === id)
+    );
+  }
+
+  /** Reads the watch states of those of ids the page shows again, and no others; every one when ids is undefined. */
+  async patchWatch(ids: string[] | undefined): Promise<void> {
+    if (!ids) return this.reload();
+    const mine = ids.filter((id) => this.shows(id));
+    if (!mine.length) return;
+    this.states = await patchStates(this.o.replica, this.o.profileId, this.states, mine);
     this.set();
   }
 

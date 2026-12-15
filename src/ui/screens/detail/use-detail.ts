@@ -10,8 +10,9 @@ import {
   type Audience,
 } from '../../../app/watch';
 import {useModel} from '../../model-context';
+import {useWatchChanges} from '../lists/use-live';
 
-/** The page of one title for the active profile, read again as the replica's watch states, stars and library change. */
+/** The page of one title for the active profile, read again as its stars and library change, and its watch states as they do. */
 export function useDetail(model: AppModel, itemId: string): DetailModel | undefined {
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
@@ -29,7 +30,7 @@ export function useDetail(model: AppModel, itemId: string): DetailModel | undefi
     detail.load().catch((e) => model.fail('detail.load', e));
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = replica.subscribe((group) => {
-      if (group !== 'watched' && group !== 'favorites' && group !== 'library') return;
+      if (group !== 'favorites' && group !== 'library') return;
       clearTimeout(timer);
       timer = setTimeout(() => detail.reload().catch((e) => model.fail('detail.load', e)), 300);
     });
@@ -39,6 +40,9 @@ export function useDetail(model: AppModel, itemId: string): DetailModel | undefi
       clearTimeout(timer);
     };
   }, [detail, replica, model]);
+  useWatchChanges(replica, detail && ((id) => detail.shows(id)), (ids) => {
+    detail?.patchWatch(ids).catch((e) => model.fail('detail.load', e));
+  });
   return detail;
 }
 
