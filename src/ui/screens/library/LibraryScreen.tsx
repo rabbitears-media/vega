@@ -13,6 +13,7 @@ import {
 import type {AppModel} from '../../../app/model';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {useWatchChanges} from '../lists/use-live';
 import {colors, gutter, type, sheet} from '../../theme';
 import {
   LIST_VIEW_TITLE,
@@ -47,7 +48,7 @@ function useLibrary(model: AppModel, kind: ItemKind): LibraryModel | undefined {
     // A burst of commits loads once.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = replica.subscribe((group) => {
-      if (group !== 'library' && group !== 'watched' && group !== 'favorites') return;
+      if (group !== 'library' && group !== 'favorites') return;
       clearTimeout(timer);
       timer = setTimeout(load, 500);
     });
@@ -57,6 +58,16 @@ function useLibrary(model: AppModel, kind: ItemKind): LibraryModel | undefined {
       clearTimeout(timer);
     };
   }, [library, replica, model]);
+  // What derives from watch states across the list reads again within a minute; the rest patches the titles named.
+  useWatchChanges(
+    replica,
+    library && (library.dependsOnWatch ? 'aggregate' : (id) => library.has(id)),
+    (ids) => {
+      (library?.dependsOnWatch ? library.load() : library?.patchWatch(ids))?.catch((e) =>
+        model.fail('library.load', e),
+      );
+    },
+  );
   return library;
 }
 

@@ -5,6 +5,7 @@ import {join, plural, runtime} from '@rabbit-ears/core/format';
 import {watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
+import {withAncestors} from './watch-changes';
 
 export type Audience = Schemas['Audience'];
 export type ItemKind = 'movie' | 'show';
@@ -368,6 +369,35 @@ export class LibraryModel {
   async setReversed(reversed: boolean) {
     this.reversed = reversed;
     await this.keepSort();
+  }
+
+  /** Whether its order or membership derives from watch states: Last watched, Unwatched and In progress. */
+  get dependsOnWatch(): boolean {
+    return this.sort === 'watched' || this.filters.on.some((f) => f !== 'favorites');
+  }
+
+  /** Whether the list holds the title id. */
+  has(id: string): boolean {
+    return this.titles.some((t) => t.id === id);
+  }
+
+  /**
+   * Reads again the titles that ids reach, a show's through its episodes, and
+   * no others; every title when ids is undefined.
+   */
+  async patchWatch(ids: string[] | undefined): Promise<void> {
+    if (!ids) {
+      await this.load();
+      return;
+    }
+    const reach = await withAncestors(this.o.replica, ids);
+    const mine = this.titles.filter((t) => reach.includes(t.id)).map((t) => t.id);
+    if (!mine.length) return;
+    const fresh = new Map(
+      (await readTitles(this.o.replica, this.o.profileId, {ids: mine})).map((t) => [t.id, t]),
+    );
+    this.titles = this.titles.map((t) => fresh.get(t.id) ?? t);
+    this.changed();
   }
 
   private async keepSort() {

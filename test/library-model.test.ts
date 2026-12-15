@@ -10,7 +10,7 @@ import {
   readTitles,
   type Title,
 } from '../src/app/library';
-import {Fixture, sqlId, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 import type {Db} from '../src/sync/db';
 
 // A replica adopted from the server's snapshot takes seconds on a cold cache.
@@ -158,6 +158,47 @@ describe('LibraryModel', () => {
     expect(by.get('Teen')).toMatchObject({status: 'watched', unwatched: 0, inProgress: false});
     expect(by.get('Family')).toMatchObject({status: 'partial', inProgress: true});
     expect(by.get('General')).toMatchObject({status: 'unwatched', unwatched: 1});
+  });
+
+  test('a watch change patches the titles it reaches, a show through its episodes, and no others', async () => {
+    const replica = await seeded();
+    const m = new LibraryModel({replica, profileId: ADA, kind: 'show', adult: true});
+    await m.load();
+    const by = () => new Map(m.titles.map((t) => [t.title, t]));
+    expect(by().get('Tots')).toMatchObject({status: 'unwatched', unwatched: 2});
+    const before = by();
+    const mark = (episode: number, position: number, watched: number) =>
+      poke(replica, (db) =>
+        db.run(
+          'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+            `changed_at) VALUES (${sqlId(0x65)}, ${sqlId(
+              episode,
+            )}, ${position}, ${watched}, ${watched}, 1)`,
+        ),
+      );
+    await mark(0xc, 0, 1);
+    // Family's episode changed too, but nothing named it.
+    await mark(0x13, 4000, 0);
+    let draws = 0;
+    m.subscribe(() => draws++);
+    await m.patchWatch([uid(0xc)]);
+    expect(by().get('Tots')).toMatchObject({status: 'partial', unwatched: 1});
+    expect(by().get('Family')).toBe(before.get('Family'));
+    expect(draws).toBe(1);
+    await m.patchWatch([uid(0x7fff)]);
+    expect(draws).toBe(1);
+  });
+
+  test('a list depends on watch states when sorted by Last watched or filtered to Unwatched or In progress', async () => {
+    const m = await model(ADA, 'movie');
+    expect(m.dependsOnWatch).toBe(false);
+    await m.setSort('watched');
+    expect(m.dependsOnWatch).toBe(true);
+    await m.setSort('title');
+    m.toggle('favorites');
+    expect(m.dependsOnWatch).toBe(false);
+    m.toggle('inProgress');
+    expect(m.dependsOnWatch).toBe(true);
   });
 
   test('an adult hiding kids’ content has those titles apart, reached by the Kids filter alone', async () => {
