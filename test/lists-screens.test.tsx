@@ -14,7 +14,7 @@ import {MusicPlayerContext} from '../src/ui/screens/music/context';
 import {Occasion, Playlist, PlaylistTiles, Station, StationTiles} from '../src/ui/screens/lists';
 import {household} from './lists-support';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, sqlId, uid} from './support/fixture';
+import {Fixture, sqlId, uid, poke} from './support/fixture';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -97,7 +97,7 @@ beforeEach(async () => {
 afterEach(() => fixture.remove());
 
 test('a playlist resumes from its place, plays from a row, and starts over', async () => {
-  await replica.write((db) =>
+  await poke(replica, (db) =>
     db.run(
       `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(
         21,
@@ -177,7 +177,11 @@ test('a station on the air shows what is on and next, and hands its tuning to th
 }, 30000);
 
 test('a music station plays in the music player, and Now playing opens', async () => {
-  await replica.write((db) => db.run(`UPDATE playlist SET kind = 'music' WHERE id = ${sqlId(31)}`));
+  await poke(
+    replica,
+    (db) => db.run(`UPDATE playlist SET kind = 'music' WHERE id = ${sqlId(31)}`),
+    ['playlist', uid(31)],
+  );
   const tuned: unknown[] = [];
   const player = {
     tune: async (...a: unknown[]) => {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import type {Db} from '../../src/sync/db';
-import {Replica} from '../../src/sync/replica';
+import {Changes, Replica, type Key} from '../../src/sync/replica';
 import {nodeDb, nodeFolder} from './node-folder';
 
 const resources = path.join(__dirname, '..', 'resources', 'replica');
@@ -52,7 +52,10 @@ export class Fixture {
    * only `server_info`, or with sample the server's seeded test fixture, and
    * then rows.
    */
-  async v1File(rows: (db: Db) => Promise<void> = async () => {}, sample = false): Promise<string> {
+  async v1File(
+    rows: (db: Db) => Promise<unknown> = async () => {},
+    sample = false,
+  ): Promise<string> {
     const name = `v1-${Math.random()}.part`;
     const db = nodeDb(this.folder.path(name));
     await script(db, resource('v1.sql'));
@@ -66,7 +69,7 @@ export class Fixture {
     return name;
   }
 
-  async v1(rows?: (db: Db) => Promise<void>, sample = false): Promise<Replica> {
+  async v1(rows?: (db: Db) => Promise<unknown>, sample = false): Promise<Replica> {
     const replica = await this.open();
     await replica.adopt(await this.v1File(rows, sample));
     return replica;
@@ -86,3 +89,15 @@ export const account = (db: Db, n: number, name: string, kind = 'adult') =>
       `VALUES (${sqlId(n)}, ?, ?, 0, ${sqlId(7)}, 'ratings', 0, 0, 0, 0, 0, 0)`,
     [kind, name],
   );
+
+/** body in one write that reports the rows named, each as its table and then its key. */
+export const poke = async <T>(
+  replica: Replica,
+  body: (db: Db) => Promise<T>,
+  ...rows: [string, ...Key][]
+): Promise<T> =>
+  replica.write(async (db) => {
+    const changes = new Changes();
+    for (const [table, ...key] of rows) changes.add(table, key);
+    return [await body(db), changes];
+  });

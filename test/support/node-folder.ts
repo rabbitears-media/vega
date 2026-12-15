@@ -31,12 +31,10 @@ export function nodeDb(file: string): Db {
         .prepare(sql)
         .all(...bind(args))
         .map((r) => plain(r as Record<string, unknown>)),
-    run: async (sql, args) => {
-      db.prepare(sql).run(...bind(args));
-    },
+    run: async (sql, args) => Number(db.prepare(sql).run(...bind(args)).changes),
     runEach: async (sql, rows) => {
       const s = db.prepare(sql);
-      for (const r of rows) s.run(...bind(r));
+      return rows.map((r) => Number(s.run(...bind(r)).changes));
     },
     close: async () => {
       if (db.isOpen) db.close();

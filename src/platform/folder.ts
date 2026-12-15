@@ -4,23 +4,20 @@ import * as FileSystem from '@amazon-devices/expo-file-system';
 import {openDatabase} from '@amazon-devices/expo-sqlite';
 import type {Db, Folder, Row, Value} from '../sync/db';
 
-type Result = {rows: Row[]} | {error: Error};
+type Result = {rows: Row[]; rowsAffected: number} | {error: Error};
 
 function expoDb(name: string): Db {
   const db = openDatabase(name);
   const exec = async (queries: {sql: string; args: Value[]}[]) => {
     const results = (await db.execAsync(queries, false)) as Result[];
     for (const r of results) if ('error' in r) throw r.error;
-    return results as {rows: Row[]}[];
+    return results as {rows: Row[]; rowsAffected: number}[];
   };
   return {
     all: async (sql, args = []) => (await exec([{sql, args}]))[0].rows,
-    run: async (sql, args = []) => {
-      await exec([{sql, args}]);
-    },
-    runEach: async (sql, rows) => {
-      if (rows.length) await exec(rows.map((args) => ({sql, args})));
-    },
+    run: async (sql, args = []) => (await exec([{sql, args}]))[0].rowsAffected,
+    runEach: async (sql, rows) =>
+      rows.length ? (await exec(rows.map((args) => ({sql, args})))).map((r) => r.rowsAffected) : [],
     close: () => db.closeAsync(),
   };
 }

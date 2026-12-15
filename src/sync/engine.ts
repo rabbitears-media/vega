@@ -6,7 +6,7 @@
 import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {isId, quote, type Db, type Value} from './db';
 import {CHANGES_QUEUED} from './queue';
-import {SCHEMAS, stored, type Replica} from './replica';
+import {Changes, SCHEMAS, stored, type Replica, type Written} from './replica';
 import {API_VERSION} from './version';
 
 /** A page that names what the replica lacks, or keys of another shape. */
@@ -61,7 +61,10 @@ export class SyncEngine {
   /** Replaces the replica with a new snapshot; the queue is kept. */
   async reset() {
     if (!this.o.replica.isEmpty)
-      await this.o.replica.write((db) => db.run('DELETE FROM sync_state'));
+      await this.o.replica.write(async (db) => {
+        await db.run('DELETE FROM sync_state');
+        return [undefined, new Changes()];
+      });
     await this.catchUp();
   }
 
@@ -262,11 +265,17 @@ const placeholder = (declared: string) =>
 /**
  * Applies a diff page whole with the sync state it leads to, or nothing:
  * false, writing nothing, while changes wait in the queue, whose writes the
- * page would overwrite.
+ * page would overwrite. The rows it reports are those it changed: a row equal
+ * to the one held is left as it is and is no change.
  */
-async function apply(page: Schemas['SyncChanges'], version: number, db: Db): Promise<boolean> {
+async function apply(
+  page: Schemas['SyncChanges'],
+  version: number,
+  db: Db,
+): Promise<Written<boolean>> {
+  const changes = new Changes();
   const [queued] = await db.all(CHANGES_QUEUED);
-  if (Number(Object.values(queued)[0]) > 0) return false;
+  if (Number(Object.values(queued)[0]) > 0) return [false, changes];
   for (const table of page.tables ?? []) {
     const name = stored(table.name);
     const {types, key} = await shape(name, db);
@@ -275,18 +284,29 @@ async function apply(page: Schemas['SyncChanges'], version: number, db: Db): Pro
     const declared = table.columns.map((c) => types.get(c)!);
     const rest = table.columns.filter((c) => !key.includes(c));
     const update = rest.length
-      ? 'UPDATE SET ' + rest.map((c) => `${quote(c)} = excluded.${quote(c)}`).join(', ')
+      ? 'UPDATE SET ' +
+        rest.map((c) => `${quote(c)} = excluded.${quote(c)}`).join(', ') +
+        ' WHERE ' +
+        rest.map((c) => `${quote(c)} IS NOT excluded.${quote(c)}`).join(' OR ')
       : 'NOTHING';
     const rows = table.rows.map((row) => {
       if (row.length !== table.columns.length) throw new SyncFailure(`a row of ${table.name}`);
       return row.map((cell, i) => value(cell, declared[i]));
     });
-    await db.runEach(
+    const changed = await db.runEach(
       `INSERT INTO ${quote(name)} (${table.columns.map(quote).join(', ')}) ` +
         `VALUES (${declared.map(placeholder).join(', ')}) ` +
         `ON CONFLICT (${key.map(quote).join(', ')}) DO ${update}`,
       rows,
     );
+    const at = key.map((k) => table.columns.indexOf(k));
+    rows.forEach((row, i) => {
+      if (changed[i] > 0)
+        changes.add(
+          table.name,
+          at.map((j) => row[j] as string | number),
+        );
+    });
   }
   for (const tombstones of page.tombstones ?? []) {
     const name = stored(tombstones.table);
@@ -296,12 +316,15 @@ async function apply(page: Schemas['SyncChanges'], version: number, db: Db): Pro
       if (parts.length !== key.length) throw new SyncFailure(`a key of ${tombstones.table}`);
       return parts.map((cell, i) => value(cell, declared[i]));
     });
-    await db.runEach(
+    const removed = await db.runEach(
       `DELETE FROM ${quote(name)} WHERE ` +
         key.map((k, i) => `${quote(k)} = ${placeholder(declared[i])}`).join(' AND '),
       keys,
     );
+    keys.forEach((parts, i) => {
+      if (removed[i] > 0) changes.add(tombstones.table, parts as (string | number)[]);
+    });
   }
   await db.run('UPDATE sync_state SET version = ?, cursor = ?', [version, page.cursor ?? null]);
-  return true;
+  return [true, changes];
 }

@@ -4,7 +4,7 @@
 // server marks the rows it touched, and catch-up brings them back.
 import {API_BASE, ApiError, createApi, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {ID, id, uuid, type Db, type Value} from './db';
-import {APPLIED_TABLE, type Replica} from './replica';
+import {APPLIED_TABLE, Changes, type Key, type Replica} from './replica';
 import {API_VERSION} from './version';
 
 /** SyncActionBatch's maxItems. */
@@ -132,7 +132,7 @@ export class ActionQueue {
     profileId: string,
     touched: Touched[],
     call: (api: Api, atMs: number) => Promise<unknown>,
-    apply: (db: Db, atMs: number) => Promise<void>,
+    apply: (db: Db, atMs: number) => Promise<unknown>,
     replacing = false,
   ): Promise<void> {
     const at = (this.o.now ?? Date.now)();
@@ -153,6 +153,8 @@ export class ActionQueue {
       return [t.table, ...parts, null, null].slice(0, 4);
     });
     const actionUuid = randomUuid();
+    const changes = new Changes();
+    for (const t of touched) changes.add(t.table, t.key as Key);
     await this.o.replica.write(async (db) => {
       await apply(db, at);
       if (replacing) {
@@ -176,6 +178,7 @@ export class ActionQueue {
       await db.run(`CREATE TABLE IF NOT EXISTS main.${APPLIED_TABLE} (seq INTEGER NOT NULL)`);
       await db.run(`DELETE FROM main.${APPLIED_TABLE}`);
       await db.run(`INSERT INTO main.${APPLIED_TABLE} VALUES (?)`, [seq]);
+      return [undefined, changes];
     });
     this.schedule();
   }
@@ -293,6 +296,7 @@ export class ActionQueue {
     await this.o.replica.write(async (db) => {
       await db.run(`DELETE FROM queue.action_touch WHERE action IN (${list})`, seqs);
       await db.run(`DELETE FROM queue.action WHERE seq IN (${list})`, seqs);
+      return [undefined, new Changes()];
     });
   }
 }

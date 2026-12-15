@@ -8,7 +8,7 @@ import {
   type Track,
 } from '../src/app/detail';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, uid, poke} from './support/fixture';
 import {world} from './detail-world';
 
 let fixture: Fixture;
@@ -105,7 +105,7 @@ test('a title the replica lacks is not found, and a favorite shows as one', asyn
   await gone.m.load();
   expect(gone.m.item).toBeUndefined();
   const {m, replica} = await model(11);
-  await replica.write((db) =>
+  await poke(replica, (db) =>
     db.run(
       `INSERT INTO favorite VALUES (x'00000000000070008000000000000001', x'0000000000007000800000000000000b', 0)`,
     ),

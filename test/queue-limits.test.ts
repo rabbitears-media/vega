@@ -2,7 +2,7 @@ import {ID} from '../src/sync/db';
 import {ActionQueue, TOUCHED_LIMIT, Unreachable, type Touched} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {FakeServer} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, uid, poke} from './support/fixture';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -96,7 +96,7 @@ test('an action over the touched limit goes while only an error report is unsent
   server.on(`PUT ${BATCH}`, () => ({status: 204}));
   server.on('POST /sync/actions', () => ({status: 503, body: {message: 'down'}}));
   const {replica, queue} = await setup();
-  await replica.write((db) =>
+  await poke(replica, (db) =>
     db.run(
       'INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) ' +
         `VALUES ('r', 'reportClientErrors', 'POST', '/client-errors', '{}', ${ID}, 1)`,

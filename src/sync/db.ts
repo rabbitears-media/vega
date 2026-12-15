@@ -10,9 +10,10 @@ export type Row = Record<string, Value>;
 
 export interface Db {
   all(sql: string, args?: Value[]): Promise<Row[]>;
-  run(sql: string, args?: Value[]): Promise<void>;
-  /** sql once for each of rows, in one trip to the driver. */
-  runEach(sql: string, rows: Value[][]): Promise<void>;
+  /** The rows the statement changed; one an upsert left as it was is not counted. */
+  run(sql: string, args?: Value[]): Promise<number>;
+  /** sql once for each of rows, in one trip to the driver; the rows each changed. */
+  runEach(sql: string, rows: Value[][]): Promise<number[]>;
   close(): Promise<void>;
 }
 

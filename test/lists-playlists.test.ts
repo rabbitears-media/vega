@@ -15,7 +15,7 @@ import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {household} from './lists-support';
 import {FakeServer} from './support/fake-server';
-import {Fixture, sqlId, uid} from './support/fixture';
+import {Fixture, sqlId, uid, poke} from './support/fixture';
 
 let fixture: Fixture;
 let replica: Replica;
@@ -48,7 +48,7 @@ test('a summary groups thousands and reads an empty total as 0m, as tvOS does', 
 });
 
 test('an entry’s file runtime shows its seconds, as tvOS does', async () => {
-  await replica.write((db) =>
+  await poke(replica, (db) =>
     db.run(`UPDATE edition SET runtime_ms = ? WHERE item_id = ${sqlId(21)}`, [90 * 60000 + 12000]),
   );
   const [antenna] = await readEntries(replica, uid(1), uid(31));
@@ -95,7 +95,7 @@ test('Play resumes from the profile’s place and starts at the top without one'
   const items = (await readPlayOrder(replica, uid(1), uid(31))).map((r) => r.itemId);
   expect(await readPlace(replica, uid(1), uid(31), items)).toBeUndefined();
   expect(playFrom(undefined, titles)).toEqual({label: 'Play', index: 0, span: '1 of 4 · Antenna'});
-  await replica.write((db) =>
+  await poke(replica, (db) =>
     db.run(
       `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(
         21,
@@ -110,7 +110,7 @@ test('Play resumes from the profile’s place and starts at the top without one'
   const moved = [items[1], items[0], ...items.slice(2)];
   expect((await readPlace(replica, uid(1), uid(31), moved))?.index).toBe(1);
   // Past the last row it is complete.
-  await replica.write((db) => db.run('UPDATE playlist_progress SET item_id = NULL, seq = 4'));
+  await poke(replica, (db) => db.run('UPDATE playlist_progress SET item_id = NULL, seq = 4'));
   expect(await readPlace(replica, uid(1), uid(31), items)).toMatchObject({
     status: 'complete',
     index: 4,
@@ -185,7 +185,7 @@ describe('edits', () => {
     const [weekend] = await readPlaylists(replica, uid(1), undefined, uid(31));
     await writes.rename(weekend, 'Weeknight');
     expect((await readPlaylist(replica, uid(1), uid(31)))?.name).toBe('Weeknight');
-    await replica.write((db) =>
+    await poke(replica, (db) =>
       db.run(
         `INSERT INTO station(id, account_id, playlist_id, name, owner_id, shuffled, visibility, timing, created_at, modified_at) ` +
           `VALUES (${sqlId(51)}, ${sqlId(1)}, ${sqlId(31)}, 'S', ${sqlId(

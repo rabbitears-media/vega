@@ -4,7 +4,7 @@
 // active profile.
 import {ID, uuid, type Db} from '../src/sync/db';
 import type {Replica} from '../src/sync/replica';
-import {Fixture, account, sqlId, uid} from './support/fixture';
+import {Fixture, account, sqlId, uid, poke} from './support/fixture';
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -113,7 +113,7 @@ test('with no profile chosen only the household’s own profiles show', async ()
 test('the active profile’s own writes reach the rows behind the views', async () => {
   const replica = await household();
   replica.profile = uid(1);
-  await replica.write(async (db) => {
+  await poke(replica, async (db) => {
     await db.run(`UPDATE account_card SET color = 'teal' WHERE id = ${ID}`, [uid(1)]);
     await db.run(`DELETE FROM friendship WHERE a_id = ${ID}`, [uid(1)]);
     await db.run(`INSERT OR IGNORE INTO friend_request_decline VALUES (${ID}, ${ID}, 5)`, [
@@ -128,7 +128,7 @@ test('the active profile’s own writes reach the rows behind the views', async 
   expect(await ids(replica, 'request_id', 'friend_request_decline')).toEqual([uid(50)]);
   // A write that leaves a blanked id alone keeps the id behind it.
   replica.profile = uid(3);
-  await replica.write((db) => db.run("UPDATE playlist SET name = 'Renamed'"));
+  await poke(replica, (db) => db.run("UPDATE playlist SET name = 'Renamed'"));
   replica.profile = uid(1);
   expect(await ids(replica, 'owner_id', 'playlist')).toEqual([uid(9)]);
 });

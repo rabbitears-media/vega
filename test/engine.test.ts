@@ -4,7 +4,7 @@ import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {FakeServer, RANGES} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, uid, poke} from './support/fixture';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -97,7 +97,7 @@ test('tombstones delete by key, and a diff names an id only as a canonical strin
 test('a diff meeting queued changes is dropped and the queue is flushed again', async () => {
   const replica = await fixture.open();
   await replica.adopt(fixture.served());
-  await replica.write((db) =>
+  await poke(replica, (db) =>
     db.run(
       'INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) ' +
         `VALUES ('a', 'putWatchState', 'PUT', '/x', NULL, ${ID}, 0)`,
@@ -110,7 +110,7 @@ test('a diff meeting queued changes is dropped and the queue is flushed again', 
     diff(900, {tables: [{name: 'library', columns: ['id', 'name'], rows: [[uid(902), 'Late']]}]}),
   );
   await engine(replica, async () => {
-    if (++flushes === 2) await replica.write((db) => db.run('DELETE FROM queue.action'));
+    if (++flushes === 2) await poke(replica, (db) => db.run('DELETE FROM queue.action'));
   }).catchUp();
   expect(flushes).toBe(2);
   expect((await libraries(replica)).map((r) => r.name)).toContain('Late');

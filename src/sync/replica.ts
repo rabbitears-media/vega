@@ -42,6 +42,34 @@ class ReplicaUnsupported extends Error {
 /** The sync schemas this build reads. */
 export const SCHEMAS = [1];
 
+/** A row's primary key, in key order: ids as canonical strings. */
+export type Key = (string | number)[];
+
+/** What a change reached: every row of the group, or these rows by table. */
+export type Scope = 'all' | {rows: Record<string, Key[]>};
+
+/** The tables whose rows belong to one profile, by the first part of their key. */
+const OWN = new Set(['watch_state', 'playlist_progress', 'collection_progress']);
+
+/** The rows a write changed, by table and key. */
+export class Changes {
+  private byTable = new Map<string, Key[]>();
+
+  add(table: string, key: Key): this {
+    const keys = this.byTable.get(table) ?? [];
+    keys.push(key);
+    this.byTable.set(table, keys);
+    return this;
+  }
+
+  keys(table: string): Key[] {
+    return this.byTable.get(table) ?? [];
+  }
+}
+
+/** A write's result with the rows it changed; a write that changes none says so with an empty Changes. */
+export type Written<T> = [result: T, changes: Changes];
+
 /** The replica's tables by the group a change to them names; a table the replica lacks is passed over. */
 const GROUPS: Record<Group, string[]> = {
   library: [
@@ -193,18 +221,29 @@ export class Replica {
    * watching, where they show only the household's own profiles. A read or
    * write begun after it is set sees it.
    */
-  profile: string | undefined;
+  get profile(): string | undefined {
+    return this.shown;
+  }
+
+  /** A change of profile changes what every group shows. */
+  set profile(profile: string | undefined) {
+    if (profile === this.shown) return;
+    this.shown = profile;
+    this.emitAll();
+  }
+
   /** The queue was damaged at open and replaced by an empty one. */
   lostActions = false;
   /** Why the replica `current` named failed to open at the last open, when it did; it was deleted. */
   unopened: string | undefined;
 
+  private shown: string | undefined;
   private db: Db | undefined;
   private name: string | undefined;
   private queueDb: Db | undefined;
   private shownTo: string | undefined;
   private chain: Promise<unknown> = Promise.resolve();
-  private listeners = new Set<(group: Group) => void>();
+  private listeners = new Set<(group: Group, scope: Scope) => void>();
 
   constructor(readonly folder: Folder) {}
 
@@ -212,8 +251,12 @@ export class Replica {
     return this.db === undefined;
   }
 
-  /** Calls listener with the group of each change committed, and every group on each new replica. */
-  subscribe(listener: (group: Group) => void): () => void {
+  /**
+   * Calls listener with the group and rows of each change committed, and
+   * every group, wholly, on each new replica or profile. A change to another
+   * profile's watch state or progress is not heard.
+   */
+  subscribe(listener: (group: Group, scope: Scope) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -250,6 +293,7 @@ export class Replica {
       const kept = opened ? [QUEUE, named!, POINTER] : [QUEUE];
       await this.removeWhere((f) => !kept.some((k) => f.startsWith(k)));
       await this.install(opened, opened ? named : undefined);
+      if (opened) this.emitAll();
     });
   }
 
@@ -316,7 +360,7 @@ export class Replica {
           const old = this.name;
           await this.install(made, name);
           if (old) await this.removeWhere((f) => f.startsWith(old));
-          (Object.keys(GROUPS) as Group[]).forEach((g) => this.emit(g));
+          this.emitAll();
         } catch (e) {
           await file.close().catch(() => {});
           throw e;
@@ -339,27 +383,24 @@ export class Replica {
   /**
    * The one writer, for applying the server's changes and this device's
    * actions alike: body runs in one `BEGIN IMMEDIATE` transaction, rolled back
-   * when it throws.
+   * when it throws, and says which rows it changed; listeners hear them once
+   * it commits.
    */
-  write<T>(body: (db: Db) => Promise<T>): Promise<T> {
+  write<T>(body: (db: Db) => Promise<Written<T>>): Promise<T> {
     return this.exclusive(async () => {
       const db = this.current();
       await this.show(db);
       await db.run('BEGIN IMMEDIATE');
       let result: T;
-      let touched: string[];
+      let changes: Changes;
       try {
-        result = await body(db);
-        touched = (await db.all('SELECT name FROM temp.touched')).map((r) => String(r.name));
-        await db.run('DELETE FROM temp.touched');
+        [result, changes] = await body(db);
         await db.run('COMMIT');
       } catch (e) {
         await db.run('ROLLBACK').catch(() => {});
         throw e;
       }
-      for (const [group, tables] of Object.entries(GROUPS) as [Group, string[]][]) {
-        if (tables.some((t) => touched.includes(t))) this.emit(group);
-      }
+      this.report(changes);
       return result;
     });
   }
@@ -409,8 +450,21 @@ export class Replica {
     return result;
   }
 
-  private emit(group: Group) {
-    this.listeners.forEach((l) => l(group));
+  private emitAll() {
+    (Object.keys(GROUPS) as Group[]).forEach((g) => this.listeners.forEach((l) => l(g, 'all')));
+  }
+
+  private report(changes: Changes) {
+    for (const [group, tables] of Object.entries(GROUPS) as [Group, string[]][]) {
+      const rows: Record<string, Key[]> = {};
+      for (const table of tables) {
+        const keys = changes
+          .keys(table)
+          .filter((k) => !OWN.has(table) || (this.shown !== undefined && k[0] === this.shown));
+        if (keys.length) rows[table] = keys;
+      }
+      if (Object.keys(rows).length) this.listeners.forEach((l) => l(group, {rows}));
+    }
   }
 
   private current(): Db {
@@ -458,23 +512,9 @@ export class Replica {
       await db.all('PRAGMA journal_mode = WAL');
       // A literal, not a binding: the device's driver is only known to take one here.
       await db.run(`ATTACH DATABASE '${this.folder.path(QUEUE).replace(/'/g, "''")}' AS queue`);
-      await db.run('CREATE TEMP TABLE touched (name TEXT PRIMARY KEY)');
       await db.run('BEGIN IMMEDIATE');
       await hide(db);
       await db.run('COMMIT');
-      const tables = await tableNames(db, "'table'");
-      // Temp triggers see this connection's changes alone, which are all of them. An upsert's
-      // conflict clause overrides a trigger's, so the insert avoids the conflict.
-      for (const table of new Set(Object.values(GROUPS).flat())) {
-        if (!tables.has(stored(table))) continue;
-        for (const event of ['INSERT', 'UPDATE', 'DELETE']) {
-          await db.run(
-            `CREATE TEMP TRIGGER "touched_${table}_${event}" AFTER ${event} ` +
-              `ON main.${quote(stored(table))} BEGIN INSERT INTO touched SELECT '${table}' ` +
-              `WHERE NOT EXISTS (SELECT 1 FROM touched WHERE name = '${table}'); END`,
-          );
-        }
-      }
       for (const statement of await peopleViews(db)) await db.run(statement);
     } catch (e) {
       await db.run('ROLLBACK').catch(() => {});

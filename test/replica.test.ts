@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {scalar, uuid} from '../src/sync/db';
 import {ReplicaEmpty, shipped, stored} from '../src/sync/replica';
-import {Fixture, sqlId, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {nodeDb} from './support/node-folder';
 
 let fixture: Fixture;
@@ -85,15 +85,19 @@ test('a replica that applied an action the queue lost is replaced at open', asyn
   expect(replica.unopened).toContain('damaged');
 });
 
-test('a write tells the groups of the tables it touched', async () => {
+test('a write tells the group of each row it reports, once committed', async () => {
   const replica = await fixture.v1();
-  const told: string[] = [];
-  replica.subscribe((g) => told.push(g));
-  await replica.write((db) =>
-    db.run(
-      `INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ` +
-        `VALUES (${sqlId(1)}, ${sqlId(2)}, 0, 1, 1, 0)`,
-    ),
+  replica.profile = uid(1);
+  const told: [string, unknown][] = [];
+  replica.subscribe((g, scope) => told.push([g, scope]));
+  await poke(
+    replica,
+    (db) =>
+      db.run(
+        `INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ` +
+          `VALUES (${sqlId(1)}, ${sqlId(2)}, 0, 1, 1, 0)`,
+      ),
+    ['watch_state', uid(1), uid(2)],
   );
-  expect(told).toEqual(['watched']);
+  expect(told).toEqual([['watched', {rows: {watch_state: [[uid(1), uid(2)]]}}]]);
 });
