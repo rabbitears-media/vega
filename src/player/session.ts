@@ -106,6 +106,12 @@ export class PlaybackSession {
     return response.status;
   }
 
+  /** The report of playing again: a 404 says the server ended the session, so a new one starts at positionMs. */
+  async resumed(positionMs: number): Promise<Update | undefined> {
+    if ((await this.position(positionMs)) !== 404) return undefined;
+    return {action: 'restart', stream: await this.begin(whole(positionMs))};
+  }
+
   /** The viewer picked a quality: the network group saying so. */
   async network(network: Schemas['NetworkPathCapabilities'], positionMs: number) {
     await this.position(positionMs);

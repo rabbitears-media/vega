@@ -273,6 +273,91 @@ test('reports throughput with the position every ten seconds', async () => {
   c.close();
 });
 
+test('a pause is reported once and nothing is sent while paused; playing again reports on', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const {server, output, c} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/position`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/throughput`, () => ({
+    body: {action: 'continue', stream: stream(201)},
+  }));
+  const position = () => body(server, 'PUT', `/playback/sessions/${uid(201)}/position`);
+  const throughput = () => body(server, 'PUT', `/playback/sessions/${uid(201)}/throughput`);
+  await c.open();
+  output.emit('playing');
+  output.position = 20_000;
+  c.togglePlay();
+  output.emit('paused');
+  await settle();
+  expect(position()).toEqual([{positionMs: 20_000, paused: true}]);
+  jest.advanceTimersByTime(60_000);
+  await settle();
+  expect(throughput()).toHaveLength(0);
+  expect(position()).toHaveLength(1);
+  c.togglePlay();
+  output.emit('playing');
+  await settle();
+  expect(position()).toEqual([
+    {positionMs: 20_000, paused: true},
+    {positionMs: 20_000, paused: false},
+  ]);
+  expect(server.paths('POST').filter((p) => p === '/playback/sessions')).toHaveLength(1);
+  jest.advanceTimersByTime(10_000);
+  await settle();
+  expect(throughput()).toHaveLength(1);
+  c.close();
+});
+
+test('a player held paused, as a Watch together loads, is not reported until it plays', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const {server, output, c} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  await c.open();
+  output.isPaused = true;
+  output.emit('paused');
+  jest.advanceTimersByTime(30_000);
+  await settle();
+  expect(
+    server.sent.filter((s) => s.path.includes('/position') || s.path.includes('/throughput')),
+  ).toEqual([]);
+  c.close();
+});
+
+test('playing on after the server ended the session starts a new one at the paused position', async () => {
+  const {server, output, c} = setup({});
+  server.queue(
+    'POST /playback/sessions',
+    {status: 201, body: stream(201)},
+    {status: 201, body: stream(202, {positionMs: 20_000})},
+  );
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/position`, (_, b) =>
+    (b as {paused: boolean}).paused
+      ? {status: 204}
+      : {status: 404, body: {code: 'not_found', message: 'gone'}},
+  );
+  await c.open();
+  output.emit('playing');
+  output.position = 20_000;
+  c.togglePlay();
+  output.emit('paused');
+  await settle();
+  c.togglePlay();
+  output.emit('playing');
+  await settle();
+  expect(body(server, 'POST', '/playback/sessions')[1]).toMatchObject({
+    itemId: uid(11),
+    positionMs: 20_000,
+  });
+  expect(output.loads[1]).toMatchObject({
+    source: {url: `${BASE}/stream/202/master.m3u8`, startMs: 20_000},
+    paused: false,
+  });
+  c.close();
+});
+
 test('at the end Up next offers what the server named, and Play now plays it from the start', async () => {
   jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
   const {server, output, c} = setup({playlist: uid(70), index: '3'});

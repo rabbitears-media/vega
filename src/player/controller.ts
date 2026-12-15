@@ -140,6 +140,8 @@ export class PlayerController {
   private offLive: (() => void) | undefined;
   private answered: ((h: Handoff) => void) | undefined;
   private played = false;
+  /** Set once a pause has been reported; playing again clears it and checks the session. */
+  private pauseReported = false;
   private buffering = false;
   private stopped = false;
   private listeners = new Set<() => void>();
@@ -304,6 +306,7 @@ export class PlayerController {
   private async load(stream: Stream, paused = false): Promise<void> {
     this.stream = stream;
     this.played = false;
+    this.pauseReported = false;
     this.phase = 'playing';
     this.error = undefined;
     this.changed();
@@ -379,8 +382,9 @@ export class PlayerController {
 
   private async tick() {
     const s = this.session;
-    if (!s || this.stopped || this.phase !== 'playing') return;
     const out = this.o.output;
+    // A paused player is reported once, as it pauses, so the server's watch state stays still.
+    if (!s || this.stopped || this.phase !== 'playing' || out.paused()) return;
     const t = out.telemetry();
     try {
       const u = await s.throughput({
@@ -406,12 +410,27 @@ export class PlayerController {
     if (this.stopped) return;
     if (state === 'playing') this.played = true;
     this.buffering = state === 'buffering';
+    if (state === 'paused' && this.played && !this.pauseReported && this.session) {
+      this.pauseReported = true;
+      this.bg(this.session.position(this.o.output.positionMs(), true));
+    } else if (state === 'playing' && this.pauseReported) {
+      this.pauseReported = false;
+      this.bg(this.resumed());
+    }
     if (state === 'buffering' && this.played && this.session)
       this.bg(this.session.stalled(this.o.output.positionMs()));
     if (state === 'failed') this.bg(this.failed(reason ?? 'The player failed.'));
     if (state === 'ended') this.bg(this.ended());
     this.sync?.ready();
     this.changed();
+  }
+
+  /** Playing again after a pause: when the server ended the session meanwhile, a new one plays from here. */
+  private async resumed() {
+    const s = this.session;
+    if (!s || this.stopped) return;
+    const u = await s.resumed(this.o.output.positionMs());
+    if (u && !this.stopped && this.session === s) await this.load(u.stream, this.o.output.paused());
   }
 
   /** The player refused the stream: the entry is marked bad and the next one plays. */

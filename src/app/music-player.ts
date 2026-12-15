@@ -427,7 +427,10 @@ export class MusicPlayer {
         if (this.stream === stream) this.failed(String(e?.message ?? e)).catch(() => {});
       });
     clearInterval(this.timer);
-    this.timer = setInterval(() => this.report().catch(() => {}), this.o.reportEveryMs ?? 10000);
+    // A paused song is reported once, as it pauses; nothing is sent until it plays again.
+    this.timer = setInterval(() => {
+      if (this.playing) this.report().catch(() => {});
+    }, this.o.reportEveryMs ?? 10000);
     this.emit();
   }
 
@@ -438,6 +441,8 @@ export class MusicPlayer {
       case 'paused':
         this.position = s.positionMs;
         this.duration = s.durationMs;
+        // Pausing through pause() has already cleared playing and reported.
+        if (s.kind === 'paused' && this.playing) this.report(true).catch(() => {});
         this.playing = s.kind === 'playing';
         this.loading = false;
         return this.emit();

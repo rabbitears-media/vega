@@ -333,6 +333,46 @@ test('pausing reports the position; resuming plays on, or starts a new session w
   expect(starts[1].body).toMatchObject({itemId: uid(40), positionMs: 8000});
 });
 
+test('while paused no position goes to the server but the one report of the pause', async () => {
+  jest.useFakeTimers();
+  try {
+    const p = player();
+    await p.play(SONGS, {from: 'Zed'});
+    audio.emit({kind: 'playing', positionMs: 10000, durationMs: 60000});
+    await p.pause();
+    audio.emit({kind: 'paused', positionMs: 10000, durationMs: 60000});
+    await jest.advanceTimersByTimeAsync(60000);
+    expect(sent('PUT', /position$/).map((s) => s.body)).toEqual([
+      {positionMs: 10000, paused: true},
+    ]);
+    await p.resume();
+    audio.emit({kind: 'playing', positionMs: 10000, durationMs: 60000});
+    await jest.advanceTimersByTimeAsync(10000);
+    expect(sent('PUT', /position$/).map((s) => s.body)).toEqual([
+      {positionMs: 10000, paused: true},
+      {positionMs: 10000, paused: false},
+      {positionMs: 10000, paused: false},
+    ]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('a pause the output reports itself is reported once, and stays quiet', async () => {
+  jest.useFakeTimers();
+  try {
+    const p = player();
+    await p.play(SONGS, {from: 'Zed'});
+    audio.emit({kind: 'playing', positionMs: 3000, durationMs: 60000});
+    audio.emit({kind: 'paused', positionMs: 3000, durationMs: 60000});
+    audio.emit({kind: 'paused', positionMs: 3000, durationMs: 60000});
+    await jest.advanceTimersByTimeAsync(60000);
+    expect(sent('PUT', /position$/).map((s) => s.body)).toEqual([{positionMs: 3000, paused: true}]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('every ten seconds the position goes to the server', async () => {
   jest.useFakeTimers();
   try {
