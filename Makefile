@@ -17,7 +17,7 @@ CORE_URL      = https://github.com/legitimate-enterprises/rabbit-ears/releases/d
 SHOTS        ?= build/screenshots
 
 .DEFAULT_GOAL := help
-.PHONY: help deps core generate build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format clean
+.PHONY: help deps core generate build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -81,6 +81,12 @@ format: ## Prettier in place
 lint: drift ## Shipped schema drift, type checking, then ESLint
 	$(NPM) run -s typecheck
 	$(NPM) run -s lint
+
+deploy: ## Tag origin/main v<version> once CI is green there, and push the tag
+	scripts/cut-release.sh --yes
+
+release: ## CI only, on a v* tag: build and attach the armv7 .vpkg and notes to TAG's GitHub release
+	scripts/release.sh $(TAG)
 
 clean: ## Remove build products and node_modules
 	rm -rf build generated buildinfo.json node_modules

@@ -39,6 +39,11 @@ who runs a Rabbit Ears server or is invited to one.
 - The version is `M.m.N`: `M.m` from `manifest.toml`'s `version`, which only
   the owner raises, and `N`, the commit count, which `make build` passes as
   the build number and never commits.
+- `make deploy` tags `origin/main` `v<M.m.N>` once CI is green there. The
+  tag's release job builds and attaches
+  `rabbit-ears-vega-<tag>-armv7.vpkg`, the package the Amazon Appstore
+  takes, to the GitHub release, with the `changelog-vega.json` changes
+  since the previous tag as its notes.
 
 ------------------------------------------------------------------------
 ## Requirements
@@ -58,7 +63,7 @@ who runs a Rabbit Ears server or is invited to one.
 - `src/app/` models: server, sign-in, profiles, Home.
 - `src/ui/` the D-pad shell and its screens.
 - `test/` Jest suites, run in Node.
-- `scripts/` replica fixture and schema tooling.
+- `scripts/` replica fixture, schema and release tooling.
 
 
 ------------------------------------------------------------------------
