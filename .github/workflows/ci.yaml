@@ -1,8 +1,6 @@
 name: ci
 
-# Each job is one `make` target on Linux. The Vega SDK installs only through
-# Amazon's own installer, so `make build` and the Virtual Device run on the
-# owner's Mac, not here.
+# Each job is one `make` target on Linux.
 #
 # `branches` is spelled out: a bare `push:` also matches tags.
 #
@@ -63,3 +61,21 @@ jobs:
       - *npm-cache
       - run: make deps
       - run: make test-unit
+
+  # The armv7 package, the one a release publishes.
+  build:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The build number counts every commit, so the clone holds them all.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - *npm-cache
+      - uses: ./.github/actions/vega-sdk
+      - run: make deps
+      - run: make build ARCH=armv7

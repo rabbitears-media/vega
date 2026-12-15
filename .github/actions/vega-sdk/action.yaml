@@ -1,0 +1,30 @@
+name: vega sdk
+description: >
+  Installs the Vega SDK at ~/vega without the Virtual Device, from Amazon's
+  installer, or restores it from the cache of an earlier run. Linux x86_64 and
+  macOS only.
+inputs:
+  version:
+    description: The SDK version, as `vega sdk list-remote` names it.
+    required: false
+    default: 2.0.15159
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: ~/vega
+        key: vega-sdk-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        NONINTERACTIVE: 'true'
+        SKIP_VVD_INSTALL: 'true'
+        VEGA_SDK_VERSION: ${{ inputs.version }}
+      run: curl --fail --silent --show-error --location https://sdk-installer.vega.labcollab.net/get_vvm.sh | timeout 1200 bash
+    # The installer always uses ~/vega; the Makefile defaults to ~/.vega.
+    - shell: bash
+      run: |
+        echo "VEGA_ENV=$HOME/vega/env" >> "$GITHUB_ENV"
+        source ~/vega/env && vega --version
