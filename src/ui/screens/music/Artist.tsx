@@ -14,7 +14,13 @@ export function Artist({params}: {params: Params}) {
   const catalog = useCatalog();
   const player = useMusicPlayer();
   const favorites = useFavorites(catalog);
-  const {value, loaded} = useDetail<ArtistDetail>(catalog, (c) => c.artist(params.id), params.id);
+  // Popular ranks the artist's songs by plays; a song's album, then the artist, hold it.
+  const {value, loaded} = useDetail<ArtistDetail>(
+    catalog,
+    (c) => c.artist(params.id),
+    params.id,
+    (id) => id === params.id,
+  );
   if (!value)
     return (
       <View style={styles.page}>

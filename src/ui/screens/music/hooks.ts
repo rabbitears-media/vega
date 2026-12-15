@@ -3,7 +3,7 @@ import {MusicCatalog, NotFound} from '../../../app/music';
 import {setFavorite} from '../../../app/watch';
 import type {Group} from '../../../sync/replica';
 import {useModel} from '../../model-context';
-import {useReplicaChanges} from '../lists/use-live';
+import {useReplicaChanges, useWatchChanges, type Watch} from '../lists/use-live';
 
 /** The catalog of the active profile, over the replica. */
 export function useCatalog(): MusicCatalog | undefined {
@@ -56,11 +56,12 @@ export function useFavorites(catalog: MusicCatalog | undefined): Favorites {
   return useMemo(() => ({has: (id: string) => ids.has(id), toggle}), [ids, toggle]);
 }
 
-/** A detail read from the catalog, read again as the replica changes; not loaded until the first answer, absent when it is not available. */
+/** A detail read from the catalog, read again as the replica changes and as `watch` says its watch states do; not loaded until the first answer, absent when it is not available. */
 export function useDetail<T>(
   catalog: MusicCatalog | undefined,
   read: (c: MusicCatalog) => Promise<T>,
   key: string,
+  watch?: Watch,
 ): {value?: T; loaded: boolean} {
   const model = useModel();
   const [state, setState] = useState<{value?: T; loaded: boolean}>({loaded: false});
@@ -79,5 +80,8 @@ export function useDetail<T>(
     load();
   }, [load]);
   useReload(load, ['library']);
+  useWatchChanges(model.session?.replica, watch, () => {
+    load();
+  });
   return state;
 }

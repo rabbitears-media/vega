@@ -8,6 +8,7 @@ import {Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
+import {useWatchChanges} from '../lists/use-live';
 import {useMusicPlayer} from './context';
 import {useCatalog, useFavorites, useReload} from './hooks';
 import {AlbumTile, ArtistTile, NowPlayingChip, TrackRow} from './parts';
@@ -102,12 +103,19 @@ export function Music() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalog, tab, sort?.key, backwards, genre?.id, starred, model]);
 
-  useReload(async () => {
+  const refresh = async () => {
     const p = pager.current;
     if (!p) return;
     await p.refresh();
     if (pager.current === p) show(p, filtered ? await catalog?.total(tab) : undefined);
-  }, ['library', 'favorites']);
+  };
+  useReload(refresh, ['library', 'favorites']);
+  // Songs by Popular are ordered by play counts.
+  useWatchChanges(
+    model.session?.replica,
+    tab === 'songs' && sort?.key === 'popular' ? 'aggregate' : undefined,
+    () => refresh().catch((e) => model.fail('music.load', e)),
+  );
 
   const tabInfo = TABS.find((t) => t.key === tab)!;
   const loaded = list.tab === tab;
