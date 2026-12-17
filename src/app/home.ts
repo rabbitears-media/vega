@@ -6,6 +6,7 @@ import {CONTINUE_WATCHING, NEXT_UP} from '@rabbit-ears/core/copy';
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
+import {WATCH_COLUMNS, watchState} from './watch';
 
 export type HomeRow = Schemas['HomeRow'];
 type Kind = Schemas['HomeRowKind'];
@@ -211,11 +212,7 @@ export class HomeModel {
           list,
         ]);
         const rows = await db.all(
-          `SELECT ${uuid(
-            'item_id',
-          )} AS item_id, position_ms, watched, play_count, last_played_at, ` +
-            `changed_at, ${uuid('edition_id')} AS edition_id FROM watch_state ` +
-            `WHERE account_id = ${ID} AND item_id ${inList}`,
+          `SELECT ${WATCH_COLUMNS} FROM watch_state WHERE account_id = ${ID} AND item_id ${inList}`,
           [this.o.profileId, list],
         );
         return [
@@ -263,20 +260,6 @@ export class HomeModel {
       }))
       .filter((row) => row.entries.length > 0);
   }
-}
-
-const iso = (ms: unknown) => new Date(Number(ms)).toISOString();
-
-function watchState(r: Record<string, unknown>): Schemas['WatchState'] {
-  return {
-    itemId: String(r.item_id),
-    positionMs: Number(r.position_ms),
-    watched: Number(r.watched) === 1,
-    playCount: Number(r.play_count ?? 0),
-    changedAt: iso(r.changed_at),
-    ...(r.last_played_at !== null && {lastPlayedAt: iso(r.last_played_at)}),
-    ...(r.edition_id !== null && {editionId: String(r.edition_id)}),
-  };
 }
 
 function localDay(): string {
