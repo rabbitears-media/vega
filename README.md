@@ -10,12 +10,8 @@ who runs a Rabbit Ears server or is invited to one.
   the server's JavaScript core package, `@rabbit-ears/core`: the typed API
   client generated from the server's spec, and the domain logic every
   JavaScript client shares. The app may assume the API of that package's
-  version, the server release it is built against. Until a server release
-  attaches the package, `package.json` takes it from a sibling checkout of
-  the server at `../rabbit-ears` (`file:../rabbit-ears/web/packages/core`,
-  built there with `make -C ../rabbit-ears/web core-pack`); `make core
-  VERSION=<server version>` switches it to that release's
-  `rabbit-ears-core-<version>.tgz`.
+  version, the server release it is built against. `make core
+  VERSION=<v>` pins that release's package.
 - The app renders from a local SQLite replica of what the household may
   see, kept current by the server's sync API: a snapshot, then pages of
   changes on every start and on each ring of a long poll. A change the
