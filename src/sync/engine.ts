@@ -87,11 +87,11 @@ export class SyncEngine {
 
   /**
    * Catches up, then again on each ring of the server's doorbell, until
-   * stopped or unsupported. A failure is tried again after a wait that
-   * doubles up to LONGEST_WAIT, cut short by wake. A refusal stops; one
-   * saying the server no longer knows the device signs it out first.
-   * `device_locked` is tried again instead: a pass begun at Who's watching
-   * brings it until a profile is picked.
+   * stopped or unsupported. Only a refusal saying the server no longer knows
+   * the device stops it, signing the device out. Any other failure, a refusal
+   * among them, is tried again after a wait that doubles up to LONGEST_WAIT,
+   * cut short by wake; `device_locked` comes of a pass begun at Who's
+   * watching until a profile is picked.
    */
   async follow(): Promise<void> {
     let wait = FIRST_WAIT;
@@ -104,8 +104,8 @@ export class SyncEngine {
         while (!this.stopped && !rang) rang = await this.rang();
       } catch (e) {
         if (this.stopped) return;
-        if (e instanceof ApiError && e.status < 500 && e.code !== 'device_locked') {
-          if (e.code === 'unauthorized' || e.status === 401) await this.o.signOut();
+        if (e instanceof ApiError && (e.code === 'unauthorized' || e.status === 401)) {
+          await this.o.signOut();
           return;
         }
         await this.pause(wait);

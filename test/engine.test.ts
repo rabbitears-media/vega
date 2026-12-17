@@ -202,6 +202,35 @@ test('follow catches up on each ring and signs out when the device is unknown', 
   );
 });
 
+test('follow tries again after any refusal but the one of the device', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  let signedOut = false;
+  server.queue(
+    'GET /sync/changes',
+    {status: 400, body: {code: 'bad_request', message: 'cursor is not one of this pass’s'}},
+    {status: 403, body: {message: 'a proxy refused'}},
+    diff(600),
+    {status: 401, body: {code: 'unauthorized', message: 'no'}},
+  );
+  server.queue('GET /sync/version', {body: {changed: true, ranges: RANGES}});
+  await engine(
+    replica,
+    async () => {},
+    async () => {
+      signedOut = true;
+    },
+  ).follow();
+  expect(server.paths()).toEqual([
+    '/sync/changes',
+    '/sync/changes',
+    '/sync/changes',
+    '/sync/version',
+    '/sync/changes',
+  ]);
+  expect(signedOut).toBe(true);
+});
+
 test('the queue’s writes reach the replica at once and the server as a replayed batch', async () => {
   const replica = await fixture.open();
   await replica.adopt(fixture.served());
