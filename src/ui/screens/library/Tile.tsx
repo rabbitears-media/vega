@@ -4,7 +4,7 @@ import type {WatchStatus} from '@rabbit-ears/core/watched';
 import React from 'react';
 import {Image, Text, View} from 'react-native';
 import {Focusable} from '../../focus';
-import {useModel} from '../../model-context';
+import {useStaticModel} from '../../model-context';
 import {colors, type, sheet} from '../../theme';
 
 export type Shape = 'poster' | 'square' | 'wide' | 'round';
@@ -37,7 +37,7 @@ export function WatchDot({status}: {status?: WatchStatus}) {
 }
 
 export function Tile(p: TileProps) {
-  const source = useModel().image(p.art);
+  const source = useStaticModel().image(p.art);
   const shape = p.shape ?? 'poster';
   const progress = p.progress && p.status !== 'watched' ? p.progress : 0;
   return (
