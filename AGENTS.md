@@ -1,7 +1,7 @@
 @~/.agents/instructions/agents.md
 @./README.md
 @./memory.md
-@../rabbit-ears/AGENTS.md
+@../server/AGENTS.md
 
 - Red-green: write the failing test first, then the minimum code. Judge
   coverage by the defects caught at seams: the API boundary, the replica
