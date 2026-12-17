@@ -81,6 +81,13 @@ export class W3cOutput implements Output {
     this.element = el;
     setMediaElement(el);
     const mine = () => load === this.loads && this.element === el;
+    // One media error reaches here as the element's event and as the rejected load.
+    let failed = false;
+    const fail = (reason: string) => {
+      if (failed || !mine()) return;
+      failed = true;
+      this.emit('failed', reason);
+    };
     try {
       await el.initialize();
       if (!mine()) {
@@ -96,19 +103,19 @@ export class W3cOutput implements Output {
       on('ended', 'ended');
       el.addEventListener('error', () => {
         const e = el.error as {code?: number; message?: string} | null;
-        if (mine()) this.emit('failed', `Media error ${e?.code ?? '?'}: ${e?.message ?? ''}`);
+        fail(`Media error ${e?.code ?? '?'}: ${e?.message ?? ''}`);
       });
-      if (source.kind === 'hls') await this.loadHls(el, source, mine);
+      if (source.kind === 'hls') await this.loadHls(el, source, fail);
       else await this.loadFile(el, source);
       if (!mine()) return;
       if (paused) this.emit('paused');
       else el.play();
     } catch (e) {
-      if (mine()) this.emit('failed', e instanceof Error ? e.message : String(e));
+      fail(e instanceof Error ? e.message : String(e));
     }
   }
 
-  private async loadHls(el: Element, source: Source, mine: () => boolean) {
+  private async loadHls(el: Element, source: Source, fail: (reason: string) => void) {
     setUpShaka();
     const player = new shaka.Player();
     this.player = player;
@@ -127,7 +134,7 @@ export class W3cOutput implements Output {
     // Fragmented MP4 segments carry their own timestamps; sequence mode is for TS.
     player.configure('manifest.hls.sequenceMode', false);
     player.addEventListener('error', (e: {detail?: {code?: number; message?: string}}) => {
-      if (mine()) this.emit('failed', `Shaka error ${e.detail?.code ?? '?'}`);
+      fail(`Shaka error ${e.detail?.code ?? '?'}`);
     });
     el.autoplay = false;
     await player.load(source.url, source.live ? undefined : source.startMs / 1000);
