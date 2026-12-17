@@ -236,6 +236,18 @@ export class YouTubeModel {
     return {channel, videos: items};
   }
 
+  /**
+   * The channel with its counts and the watch states of ids' videos read again, in
+   * place of every video. Its videos go newest first with no filter, so a watch
+   * change never moves or drops one.
+   */
+  async patchChannel(detail: ChannelDetail, ids: string[]): Promise<ChannelDetail> {
+    const [channel] = await this.channels('title', false, detail.channel.id);
+    if (!channel) return detail;
+    const videos = await patchVideos(this.o.replica, this.me, detail.videos, ids);
+    return {channel, videos};
+  }
+
   async video(id: string): Promise<VideoDetail | undefined> {
     const [video] = (await this.videos({id, open: true, limit: 1})).items;
     if (!video) return undefined;

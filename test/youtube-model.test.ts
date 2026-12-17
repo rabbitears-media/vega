@@ -203,3 +203,25 @@ test('patching a video list reads only the changed videos’ states, and none fo
   expect(patched.find((v) => v.id === uid(23))).toEqual(items.find((v) => v.id === uid(23)));
   expect(await patchVideos(replica, uid(1), items, [uid(99)])).toBe(items);
 });
+
+test('patching a channel rereads its header and the changed videos, not the list', async () => {
+  const {model, replica} = await build();
+  const detail = (await model.channel(uid(11)))!;
+  expect(detail.channel.unwatchedCount).toBe(2);
+  await replica.write(async (db) => {
+    await db.run(
+      `UPDATE watch_state SET watched = 1, position_ms = 0 WHERE account_id = ${ID} AND item_id = ${ID}`,
+      [uid(1), uid(22)],
+    );
+    return [undefined, new Changes()];
+  });
+  const videos = jest.spyOn(model, 'videos');
+  const patched = await model.patchChannel(detail, [uid(22)]);
+  expect(videos).not.toHaveBeenCalled();
+  expect(patched.channel.unwatchedCount).toBe(1);
+  expect(patched.videos.map((v) => v.id)).toEqual(detail.videos.map((v) => v.id));
+  expect(patched.videos.find((v) => v.id === uid(22))).toMatchObject({watched: true});
+  expect(patched.videos.find((v) => v.id === uid(21))).toBe(
+    detail.videos.find((v) => v.id === uid(21)),
+  );
+});

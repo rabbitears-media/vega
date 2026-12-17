@@ -35,6 +35,8 @@ export function ChannelScreen({params}: {params: Params}) {
         const shown = new Set([params.id, ...(v?.videos.map((x) => x.id) ?? [])]);
         return v ? (id) => shown.has(id) : undefined;
       },
+      patch: async (_replica, _profileId, v, ids) =>
+        v && youtube ? {...v, ...(await youtube.patchChannel(v, ids))} : v,
     },
   );
   if (!loaded)
