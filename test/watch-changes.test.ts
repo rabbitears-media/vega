@@ -119,6 +119,26 @@ test('a screen acts at once on what it shows, and an aggregate hears the rest', 
   off();
 });
 
+test('a screen stopped while a burst settles neither acts nor waits to read', async () => {
+  const replica = await fixture.v1(world);
+  replica.profile = uid(1);
+  const c = clock();
+  const calls: string[] = [];
+  const offs = [true, false].map((shown) =>
+    onWatch(
+      replica,
+      {shows: () => shown, item: () => calls.push('item'), aggregate: () => calls.push('read')},
+      c,
+    ),
+  );
+  await poke(replica, async () => 0, ['watch_state', uid(1), uid(11)]);
+  c.advance(300);
+  offs.forEach((off) => off());
+  await settle();
+  c.advance(60_000);
+  expect(calls).toEqual([]);
+});
+
 test('a screen with no item scope reads on any change to the profile, a minute apart', async () => {
   const replica = await fixture.v1(world);
   replica.profile = uid(1);

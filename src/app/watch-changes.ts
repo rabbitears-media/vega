@@ -95,6 +95,7 @@ export function onWatch(replica: Replica, h: WatchHandlers, clock: Clock = real)
   const aggregate = h.aggregate && new Aggregate(h.aggregate, clock);
   let ids: Set<string> | undefined = new Set();
   let cancel: (() => void) | undefined;
+  let stopped = false;
   const settle = async () => {
     cancel = undefined;
     const changed = ids && [...ids];
@@ -102,6 +103,7 @@ export function onWatch(replica: Replica, h: WatchHandlers, clock: Clock = real)
     let hit = changed === undefined || !h.shows;
     if (changed && h.shows) {
       const reach = await withAncestors(replica, changed).catch(() => changed);
+      if (stopped) return;
       hit = reach.some(h.shows);
     }
     if (h.item && hit) h.item(changed);
@@ -116,6 +118,7 @@ export function onWatch(replica: Replica, h: WatchHandlers, clock: Clock = real)
     cancel ??= clock.wait(BURST_MS, settle);
   });
   return () => {
+    stopped = true;
     off();
     cancel?.();
     aggregate?.stop();
