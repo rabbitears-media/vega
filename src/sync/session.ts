@@ -6,7 +6,7 @@ import {SyncEngine} from './engine';
 import {ActionQueue} from './queue';
 import {Replica} from './replica';
 
-/** The longest a sign-out waits for the queue to reach the server. */
+/** The longest a sign-out or a profile switch waits for the queue to reach the server. */
 const LAST_FLUSH = 3000;
 
 interface SessionOptions {
@@ -121,10 +121,23 @@ export class SyncSession {
    */
   async end(wipe: boolean) {
     this.engine.stop();
-    if (wipe && !this.replica.isEmpty)
-      await Promise.race([this.queue.flush(), new Promise((r) => setTimeout(r, LAST_FLUSH))]);
+    if (wipe) await this.lastFlush();
     this.queue.stop();
     await (wipe ? this.replica.wipe() : this.replica.close()).catch(() => {});
+  }
+
+  /** Gives the queue up to LAST_FLUSH to reach the server; what it leaves stays queued. */
+  async lastFlush() {
+    if (this.replica.isEmpty) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.queue.flush(),
+        new Promise((r) => (timer = setTimeout(r, LAST_FLUSH))),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private toldUnsupported = false;

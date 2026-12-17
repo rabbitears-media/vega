@@ -226,8 +226,12 @@ export class AppModel {
     this.go({kind: 'browsing'});
   }
 
-  /** Back to Who's watching, the device locked there. */
+  /**
+   * Back to Who's watching, the device locked there. The queue goes first: a
+   * locked device's PIN profile changes are refused.
+   */
   async switchProfile() {
+    await this.session?.lastFlush();
     this.profile = undefined;
     if (this.session) this.session.replica.profile = undefined;
     this.go({kind: 'who'});

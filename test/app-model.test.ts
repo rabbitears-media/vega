@@ -43,6 +43,7 @@ beforeEach(() => {
   server.on('GET /health', () => ({body: {version: '0.51.0'}}));
 });
 afterEach(async () => {
+  jest.useRealTimers();
   for (const m of made.splice(0)) await m.session?.end(false);
   fixture.remove();
 });
@@ -110,6 +111,61 @@ test('a PIN profile continues without its PIN only while skipped and the device 
   const locked = model();
   await locked.start();
   expect(locked.phase).toEqual({kind: 'who'});
+});
+
+/**
+ * m browsing as Kit, a PIN profile, on a replica with one of Kit's changes
+ * queued. Timers are fake from here, so the queue's own flush, a second
+ * later, does not outlive the test.
+ */
+async function queuedAsKit(m: AppModel) {
+  jest.useFakeTimers({doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']});
+  await m.signedIn(found, {token: 't', me: me() as never});
+  await m.session!.replica.adopt(fixture.served());
+  await m.choose(kit as never, '1234');
+  await m.session!.queue.act(
+    'setProfilePreferences',
+    uid(2),
+    [],
+    (api) =>
+      api.PUT('/profiles/{profileId}/preferences', {
+        params: {path: {profileId: uid(2)}},
+        body: {},
+      }),
+    async () => {},
+  );
+}
+
+const queueAndLock = () =>
+  server.paths('POST').filter((p) => p === '/sync/actions' || p === '/me/lock');
+
+test('switching profile sends the queue before it locks the device', async () => {
+  server.on('POST /sync/actions', (_u, body) => ({
+    body: {
+      results: (body as {actions: {id: string}[]}).actions.map((a) => ({
+        id: a.id,
+        result: 'accepted',
+      })),
+    },
+  }));
+  server.on('POST /me/lock', () => ({status: 204}));
+  const m = model();
+  await queuedAsKit(m);
+  await m.switchProfile();
+  expect(queueAndLock()).toEqual(['/sync/actions', '/me/lock']);
+  expect(m.phase).toEqual({kind: 'who'});
+});
+
+test('switching profile while the server does not answer locks after a short wait', async () => {
+  server.on('POST /sync/actions', () => new Promise(() => {}));
+  server.on('POST /me/lock', () => ({status: 204}));
+  const m = model();
+  await queuedAsKit(m);
+  const switching = m.switchProfile();
+  await jest.advanceTimersByTimeAsync(3000);
+  await switching;
+  expect(queueAndLock()).toEqual(['/sync/actions', '/me/lock']);
+  expect(m.phase).toEqual({kind: 'who'});
 });
 
 test('the server’s time zone is kept from sign-in, follows each launch, and goes when the server names none', async () => {
