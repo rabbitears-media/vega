@@ -65,6 +65,7 @@ export class SyncSession {
       },
       afterFlush: () => engine?.wake(),
     });
+    let refused = false;
     engine = new SyncEngine({
       replica,
       api: o.api,
@@ -73,8 +74,11 @@ export class SyncSession {
         if (replica.isEmpty) return;
         const f = await queue.flush();
         if (f.kind === 'refused') throw f.error;
-        // The pull goes on, so the server's ranges say what to update.
-        if (f.kind !== 'done' && f.kind !== 'unsupported') throw new Error('Actions wait unsent.');
+        if (f.kind === 'done') return;
+        // Once, so the pull reads the ranges that say what to update; ranges that
+        // still take this build would only meet the same actions again, with no wait.
+        if (f.kind !== 'unsupported' || refused) throw new Error('Actions wait unsent.');
+        refused = true;
       },
       signOut: o.signOut,
       snapshot: async (schema, name) => {
