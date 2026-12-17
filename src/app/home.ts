@@ -28,17 +28,20 @@ const KINDS: Kind[] = [
   'new_videos',
 ];
 
+export const rowLabel = (kind: Kind): string =>
+  ({
+    continue_watching: CONTINUE_WATCHING,
+    next_up: NEXT_UP,
+    on_now: 'On now',
+    occasion: 'Occasions',
+    recently_added: 'Recently added',
+    new_videos: 'New from your channels',
+  }[kind]);
+
 export const rowName = (row: HomeRow): string =>
   row.kind === 'occasion' && row.occasion
     ? row.occasion.headline || row.occasion.name
-    : {
-        continue_watching: CONTINUE_WATCHING,
-        next_up: NEXT_UP,
-        on_now: 'On now',
-        occasion: 'Occasions',
-        recently_added: 'Recently added',
-        new_videos: 'New from your channels',
-      }[row.kind];
+    : rowLabel(row.kind);
 
 /** Every kind of the profile's rows, in its order, as profile_home_row holds them. */
 export async function readSettings(replica: Replica, profileId: string): Promise<RowSetting[]> {
