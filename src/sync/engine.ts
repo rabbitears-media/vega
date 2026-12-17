@@ -21,7 +21,7 @@ interface EngineOptions {
   api: Api;
   /** Downloads the snapshot in schema into the replica's folder as the file name. */
   snapshot(schema: number, name: string): Promise<void>;
-  /** Sends the action queue; throws when it leaves a change unsent. */
+  /** Sends the action queue; throws when it leaves a change unsent the server would replay. */
   flush(): Promise<void>;
   /** The server no longer knows the device. */
   signOut(): Promise<void>;
@@ -51,6 +51,11 @@ export class SyncEngine {
   private wakers = new Set<() => void>();
 
   constructor(private o: EngineOptions) {}
+
+  /** The server's newest API, as its ranges last said, is older than this build's. */
+  get serverOlder(): boolean {
+    return !!this.ranges && compare(numbers(API_VERSION), numbers(this.ranges.apiMax)) > 0;
+  }
 
   /** One pass: flush, then pull until caught up. Calls made while a pass runs wait for that pass. */
   catchUp(): Promise<void> {

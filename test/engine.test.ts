@@ -3,7 +3,8 @@ import {ID, uuid} from '../src/sync/db';
 import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
-import {FakeServer, RANGES} from './support/fake-server';
+import {SyncSession} from '../src/sync/session';
+import {BASE, FakeServer, RANGES} from './support/fake-server';
 import {Fixture, uid, poke} from './support/fixture';
 
 let fixture: Fixture;
@@ -128,6 +129,42 @@ test('mode unsupported stops syncing and writes nothing', async () => {
   await e.follow();
   expect(server.paths()).toEqual(['/sync/changes']);
 });
+
+test.each([
+  ['older than this build', {apiMax: '0.1.0'}, 'Update the Rabbit Ears server'],
+  ['past this build', {apiMin: '9.0.0', apiMax: '9.9.0'}, 'Update Rabbit Ears'],
+])(
+  'a server %s that refuses a queued change says what to update',
+  async (_name, ranges, update) => {
+    const replica = await fixture.open();
+    await replica.adopt(fixture.served());
+    await poke(replica, (db) =>
+      db.run(
+        'INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) ' +
+          `VALUES ('a', 'putWatchState', 'PUT', '/x', NULL, ${ID}, 0)`,
+        [uid(1)],
+      ),
+    );
+    await replica.close();
+    server.on('POST /sync/actions', () => ({
+      body: {results: [{id: 'a', result: 'rejected', code: 'unsupported_version'}]},
+    }));
+    server.on('GET /sync/changes', () => diff(1, {ranges: {...RANGES, ...ranges}}));
+    const notices: string[] = [];
+    const session = await SyncSession.open({
+      folder: fixture.folder,
+      api: server.api(),
+      base: BASE,
+      token: 'token',
+      signOut: async () => {},
+      notice: (m) => notices.push(m),
+      report: () => {},
+    });
+    await session.engine.catchUp().catch(() => {});
+    await session.end(false);
+    expect(notices).toEqual([`${update} to keep this device in sync.`]);
+  },
+);
 
 test('follow catches up on each ring and signs out when the device is unknown', async () => {
   const replica = await fixture.open();

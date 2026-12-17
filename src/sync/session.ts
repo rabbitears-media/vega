@@ -73,7 +73,8 @@ export class SyncSession {
         if (replica.isEmpty) return;
         const f = await queue.flush();
         if (f.kind === 'refused') throw f.error;
-        if (f.kind !== 'done') throw new Error('Actions wait unsent.');
+        // The pull goes on, so the server's ranges say what to update.
+        if (f.kind !== 'done' && f.kind !== 'unsupported') throw new Error('Actions wait unsent.');
       },
       signOut: o.signOut,
       snapshot: async (schema, name) => {
@@ -144,6 +145,10 @@ export class SyncSession {
   private told() {
     if (!this.engine.unsupported || this.toldUnsupported) return;
     this.toldUnsupported = true;
-    this.o.notice('Update Rabbit Ears to keep this device in sync.');
+    this.o.notice(
+      this.engine.serverOlder
+        ? 'Update the Rabbit Ears server to keep this device in sync.'
+        : 'Update Rabbit Ears to keep this device in sync.',
+    );
   }
 }
