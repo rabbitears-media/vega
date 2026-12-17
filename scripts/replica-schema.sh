@@ -25,7 +25,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"__MODULE__/internal/uid"
 )
 
 func TestExportSnapshot(t *testing.T) {
@@ -63,6 +63,8 @@ func TestExportSnapshot(t *testing.T) {
 	}
 }
 EOF
+# The server's Go module path differs between releases; the overlay imports whichever one this checkout has.
+sed -i.bak "s#__MODULE__#$(sed -n 's/^module //p' "$server/server/go.mod")#" "$tmp/export_test.go"
 printf '{"Replace":{"%s":"%s"}}' "$server/server/internal/replica/zz_export_test.go" "$tmp/export_test.go" >"$tmp/overlay.json"
 (cd "$server/server" && REPLICA_SNAPSHOT="$tmp/snapshot.sqlite" REPLICA_VIEWS="$resources/views.txt" \
     go test -count=1 -overlay "$tmp/overlay.json" -run '^TestExportSnapshot$' ./internal/replica >/dev/null)

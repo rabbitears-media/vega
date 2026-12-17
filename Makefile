@@ -13,7 +13,7 @@ ARCH         ?= aarch64
 VPKG         := build/$(ARCH)-release/$(APP)_$(ARCH).vpkg
 # N, the commit count, is stamped as the build number at build time and never committed.
 N            := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
-CORE_URL      = https://github.com/legitimate-enterprises/rabbit-ears/releases/download/v$(VERSION)/rabbit-ears-core-$(VERSION).tgz
+CORE_URL      = https://github.com/rabbitears-media/server/releases/download/v$(VERSION)/rabbit-ears-core-$(VERSION).tgz
 SHOTS        ?= build/screenshots
 
 .DEFAULT_GOAL := help

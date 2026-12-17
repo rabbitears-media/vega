@@ -1,5 +1,5 @@
 # Rabbit Ears for Vega
-The Fire TV app for [Rabbit Ears](https://github.com/legitimate-enterprises/rabbit-ears),
+The Fire TV app for [Rabbit Ears](https://github.com/rabbitears-media/server),
 a self-hosted open-source media server, on Amazon's Vega OS. It is for anyone
 who runs a Rabbit Ears server or is invited to one.
 
