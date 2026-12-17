@@ -119,6 +119,69 @@ test('a watch-state change asks for the watch rows alone and keeps the rest in p
   ]);
 });
 
+/** Home answered whole with what answer last set, its watch rows alone with HOME's; hold keeps the next of a kind waiting. */
+function slowServer() {
+  let whole = HOME;
+  const held: {whole?: Promise<void>; rows?: Promise<void>} = {};
+  server.on(`GET /profiles/${uid(1)}/home`, async (url) => {
+    const kind = url.searchParams.has('rows') ? 'rows' : 'whole';
+    const body = kind === 'rows' ? {rows: [HOME.rows[0]]} : whole;
+    const wait = held[kind];
+    held[kind] = undefined;
+    await wait;
+    return {body};
+  });
+  return {
+    answer: (home: {rows: HomeRow[]}) => (whole = home),
+    hold(kind: 'whole' | 'rows') {
+      let go!: () => void;
+      held[kind] = new Promise((r) => (go = r));
+      return go;
+    },
+  };
+}
+
+const NEWER: {rows: HomeRow[]} = {
+  rows: [HOME.rows[0], {kind: 'recently_added', entries: [{item: item(11, 'Antenna')}]}],
+};
+const AS_NEWER = [
+  ['continue_watching', [['Antenna', 5000]]],
+  ['recently_added', [['Antenna', 5000]]],
+];
+
+const asked = async (n: number) => {
+  for (let i = 0; i < 500 && server.sent.length < n; i++) await new Promise((r) => setImmediate(r));
+};
+
+test('a watch change during a whole load reads Home whole, so that load’s rows stand', async () => {
+  const slow = slowServer();
+  const home = await model();
+  await home.load();
+  slow.answer(NEWER);
+  const go = slow.hold('whole');
+  const loading = home.load();
+  await asked(2);
+  await home.reloadWatchRows();
+  go();
+  await loading;
+  expect(shown(home.rows)).toEqual(AS_NEWER);
+});
+
+test('a watch-row reload a whole load overtakes keeps nothing over that load’s answer', async () => {
+  const slow = slowServer();
+  const home = await model();
+  await home.load();
+  const go = slow.hold('rows');
+  const reloading = home.reloadWatchRows();
+  await asked(2);
+  slow.answer(NEWER);
+  await home.load();
+  go();
+  await reloading;
+  await home.reloadWatchRows();
+  expect(shown(home.rows)).toEqual(AS_NEWER);
+});
+
 test('home shows the items of the rows it holds, and none else', async () => {
   server.queue(`GET /profiles/${uid(1)}/home`, {body: HOME});
   const home = await model();

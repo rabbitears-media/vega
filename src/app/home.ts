@@ -86,6 +86,11 @@ export class HomeModel {
   /** The kept answer was drawn or the server was asked; with no rows, Home is empty. */
   loaded = false;
   private loads = 0;
+  /**
+   * Until a whole load's answer shows, a watch change loads Home whole too, so
+   * no patch of an older answer stands over it.
+   */
+  private whole = true;
   private listeners = new Set<() => void>();
 
   constructor(private o: HomeOptions) {}
@@ -106,6 +111,7 @@ export class HomeModel {
    */
   async load(): Promise<boolean> {
     const mine = ++this.loads;
+    this.whole = true;
     const kept = await this.kept();
     if (kept) await this.show(mine, kept);
     let fresh: Schemas['Home'];
@@ -116,7 +122,9 @@ export class HomeModel {
       return false;
     }
     await this.o.replica.keep(this.key, JSON.stringify(fresh));
-    return this.show(mine, fresh);
+    if (!(await this.show(mine, fresh))) return false;
+    this.whole = false;
+    return true;
   }
 
   /** Whether a row shows the item or video id. */
@@ -124,10 +132,13 @@ export class HomeModel {
     return this.rows.some((r) => r.entries.some((e) => entryId(e) === id));
   }
 
-  /** Asks again for the watch rows alone and puts them in place of those kept; with nothing kept, a whole load. */
+  /**
+   * Asks again for the watch rows alone and puts them in place of those kept;
+   * with nothing kept, or before a whole load's answer shows, a whole load.
+   */
   async reloadWatchRows(): Promise<boolean> {
     const kept = await this.kept();
-    if (!kept) return this.load();
+    if (!kept || this.whole) return this.load();
     const mine = ++this.loads;
     let fresh: Schemas['Home'];
     try {
@@ -135,6 +146,7 @@ export class HomeModel {
     } catch {
       return false;
     }
+    if (mine !== this.loads) return false;
     const patched = kept.rows.filter((r) => !WATCH_ROWS.includes(r.kind));
     for (const row of fresh.rows.filter((r) => WATCH_ROWS.includes(r.kind))) {
       const at = patched.findIndex((p) => KINDS.indexOf(p.kind) > KINDS.indexOf(row.kind));
