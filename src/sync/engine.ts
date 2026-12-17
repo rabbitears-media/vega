@@ -15,6 +15,11 @@ class SyncFailure extends Error {}
 /** The longest wait between two tries of a failing catch-up. */
 const LONGEST_WAIT = 30_000;
 const FIRST_WAIT = 1_000;
+/**
+ * The longest a doorbell is waited on: the server answers within 25 s, so one
+ * unanswered by then was lost, as to a sleep or a network drop.
+ */
+const DOORBELL_LIMIT = 35_000;
 
 interface EngineOptions {
   replica: Replica;
@@ -171,16 +176,33 @@ export class SyncEngine {
     });
   }
 
+  /** Whether the doorbell rang; not when it went unanswered for DOORBELL_LIMIT. */
   private async rang(): Promise<boolean> {
-    const {version} = await this.held();
-    if (version === undefined) return true;
-    const bell = await ok(
-      this.o.api.GET('/sync/version', {
-        params: {query: {afterVersion: version}},
-        signal: this.abort.signal,
-      }),
-    );
-    return bell.changed;
+    const poll = new AbortController();
+    const abort = () => poll.abort();
+    this.abort.signal.addEventListener('abort', abort);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const {version} = await this.held();
+      if (version === undefined) return true;
+      return await Promise.race([
+        ok(
+          this.o.api.GET('/sync/version', {
+            params: {query: {afterVersion: version}},
+            signal: poll.signal,
+          }),
+        ).then((bell) => bell.changed),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => {
+            poll.abort();
+            resolve(false);
+          }, DOORBELL_LIMIT);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      this.abort.signal.removeEventListener('abort', abort);
+    }
   }
 
   private async adopt(schema: number) {

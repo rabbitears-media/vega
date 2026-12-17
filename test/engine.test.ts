@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {API_BASE, createApi} from '@rabbit-ears/core';
 import {ID, uuid} from '../src/sync/db';
 import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
@@ -229,6 +230,60 @@ test('follow tries again after any refusal but the one of the device', async () 
     '/sync/changes',
   ]);
   expect(signedOut).toBe(true);
+});
+
+test('a doorbell unanswered for 35 s is let go as not rung, leaving no timer', async () => {
+  jest.useFakeTimers({doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']});
+  try {
+    const replica = await fixture.open();
+    await replica.adopt(fixture.served());
+    let signedOut = false;
+    server.queue('GET /sync/changes', diff(600), {
+      status: 401,
+      body: {code: 'unauthorized', message: 'no'},
+    });
+    let rings = 0;
+    server.on('GET /sync/version', () =>
+      rings++ === 0 ? new Promise(() => {}) : {body: {changed: true, ranges: RANGES}},
+    );
+    const asked: Request[] = [];
+    const e = new SyncEngine({
+      replica,
+      api: createApi({
+        baseUrl: BASE + API_BASE,
+        fetch: (req) => {
+          asked.push(req);
+          return server.fetch(req);
+        },
+      }),
+      flush: async () => {},
+      signOut: async () => {
+        signedOut = true;
+      },
+      snapshot: async () => {},
+      sleep: async () => {},
+    });
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 500 && !done(); i++) await new Promise((r) => setImmediate(r));
+    };
+    const following = e.follow();
+    await until(() => rings === 1);
+    await jest.advanceTimersByTimeAsync(34_999);
+    expect(server.paths()).toEqual(['/sync/changes', '/sync/version']);
+    await jest.advanceTimersByTimeAsync(1);
+    await until(() => signedOut);
+    expect(server.paths()).toEqual([
+      '/sync/changes',
+      '/sync/version',
+      '/sync/version',
+      '/sync/changes',
+    ]);
+    await following;
+    expect(asked[1].signal.aborted).toBe(true);
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('the queue’s writes reach the replica at once and the server as a replayed batch', async () => {
