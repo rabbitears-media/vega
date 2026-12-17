@@ -1,6 +1,7 @@
 name: ci
 
-# Each job is one `make` target on Linux.
+# Each job runs `make` targets on Linux; `checks` runs style and lint together,
+# so one run reports both.
 #
 # `branches` is spelled out: a bare `push:` also matches tags.
 #
@@ -18,9 +19,9 @@ permissions:
   contents: read
 
 jobs:
-  style:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,23 +35,10 @@ jobs:
           path: ~/.npm
           key: npm-${{ github.job }}-${{ hashFiles('package-lock.json') }}
       - run: make deps
-      - run: make style
-
-  lint:
-    needs: style
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - *npm-cache
-      - run: make deps
-      - run: make lint
+      - run: make -k style lint
 
   test-unit:
-    needs: lint
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -64,7 +52,7 @@ jobs:
 
   # The armv7 package, the one a release publishes.
   build:
-    needs: lint
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
