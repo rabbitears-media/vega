@@ -48,7 +48,7 @@ import {playRoute, toggled, type PlayRequest} from '../../../app/watch';
 import {snapshot} from '../../../player/capabilities';
 import {vegaEnv} from '../../../player/w3c';
 import {StarButton, WatchedButton} from '../../controls';
-import {Button, Focusable, FocusRow} from '../../focus';
+import {Button, Focusable, FocusRow, HeaderFocus, useHeaderScroll} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -279,6 +279,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   const model = useModel();
   const go = useOpen();
   const together = useTogetherDetails(item.id);
+  const scroll = useHeaderScroll();
   const marks = useMarks();
   const {overlay, open, close} = useOverlay();
   const [pickedEdition, pickEdition] = useState<string>();
@@ -412,70 +413,72 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
         facts: join(runtime(minutes), genres(item)),
       };
   return (
-    <ScrollView style={L.page} contentContainerStyle={L.content}>
-      <View style={L.head}>
-        <View style={L.art}>
-          <Art
-            path={episode ? item.backdropUrl ?? item.posterUrl : item.posterUrl}
-            label={text(item)}
-            style={episode ? L.still : L.poster}
-          />
-          {resuming ? <Bar value={fraction} /> : null}
-        </View>
-        <View style={episode ? L.infoEpisode : L.info}>
-          <Header
-            {...heading}
-            rating={ratingOf(item, d.show)}
-            left={resuming && minutes && state ? left(minutes, state.positionMs) : undefined}
-            format={formatParts(tracks)}
-          />
-          <TogetherActions together={together}>
-            <FocusRow style={L.controls}>
-              <Button
-                preferred
-                primary
-                icon="play"
-                title={resuming ? 'Resume' : 'Play'}
-                onPress={() => play()}
-              />
-              <WatchedButton
-                status={status}
-                onPress={() => marks.watched([item.id], toggled(status))}
-              />
-              <StarButton on={d.favorite} onPress={() => marks.favorite(item.id, !d.favorite)} />
-              {sections.length ? (
+    <ScrollView ref={scroll.ref} style={L.page} contentContainerStyle={L.content}>
+      <HeaderFocus.Provider value={scroll.toTop}>
+        <View style={L.head}>
+          <View style={L.art}>
+            <Art
+              path={episode ? item.backdropUrl ?? item.posterUrl : item.posterUrl}
+              label={text(item)}
+              style={episode ? L.still : L.poster}
+            />
+            {resuming ? <Bar value={fraction} /> : null}
+          </View>
+          <View style={episode ? L.infoEpisode : L.info}>
+            <Header
+              {...heading}
+              rating={ratingOf(item, d.show)}
+              left={resuming && minutes && state ? left(minutes, state.positionMs) : undefined}
+              format={formatParts(tracks)}
+            />
+            <TogetherActions together={together}>
+              <FocusRow style={L.controls}>
                 <Button
-                  iconOnly
-                  round
-                  icon="moreV"
-                  title="More"
-                  onPress={() => open({kind: 'more'})}
+                  preferred
+                  primary
+                  icon="play"
+                  title={resuming ? 'Resume' : 'Play'}
+                  onPress={() => play()}
                 />
-              ) : null}
-              {editions.length > 1 ? (
-                <Button
-                  title={`Edition: ${chosen?.name ?? ''}`}
-                  onPress={() => open({kind: 'edition'})}
+                <WatchedButton
+                  status={status}
+                  onPress={() => marks.watched([item.id], toggled(status))}
                 />
-              ) : null}
-              {audio.length > 1 ? (
-                <Button title="Audio" onPress={() => open({kind: 'audio'})} />
-              ) : null}
-            </FocusRow>
-          </TogetherActions>
-          {item.metadata?.overview ? (
-            <Text numberOfLines={3} style={L.overview}>
-              {item.metadata.overview}
-            </Text>
-          ) : null}
-          <Specs
-            media={media}
-            verdict={d.verdict}
-            episode={episode}
-            before={guests ? <KeyValue name="Guest stars">{guests}</KeyValue> : null}
-          />
+                <StarButton on={d.favorite} onPress={() => marks.favorite(item.id, !d.favorite)} />
+                {sections.length ? (
+                  <Button
+                    iconOnly
+                    round
+                    icon="moreV"
+                    title="More"
+                    onPress={() => open({kind: 'more'})}
+                  />
+                ) : null}
+                {editions.length > 1 ? (
+                  <Button
+                    title={`Edition: ${chosen?.name ?? ''}`}
+                    onPress={() => open({kind: 'edition'})}
+                  />
+                ) : null}
+                {audio.length > 1 ? (
+                  <Button title="Audio" onPress={() => open({kind: 'audio'})} />
+                ) : null}
+              </FocusRow>
+            </TogetherActions>
+            {item.metadata?.overview ? (
+              <Text numberOfLines={3} style={L.overview}>
+                {item.metadata.overview}
+              </Text>
+            ) : null}
+            <Specs
+              media={media}
+              verdict={d.verdict}
+              episode={episode}
+              before={guests ? <KeyValue name="Guest stars">{guests}</KeyValue> : null}
+            />
+          </View>
         </View>
-      </View>
+      </HeaderFocus.Provider>
       {!episode
         ? (d.related?.collections ?? []).map((r) => (
             <Shelf
@@ -664,54 +667,57 @@ function useContainerMore(d: DetailModel, item: Item, subject: Subject) {
 /** A show: its seasons, a Resume for the right episode, and the cast. */
 function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
   const go = useOpen();
+  const scroll = useHeaderScroll();
   const more = useContainerMore(d, item, 'show');
   if (more.screen) return more.screen;
   const seasons = d.children.filter((s) => s.kind === 'season');
   const regular = seasons.filter((s) => s.seasonNumber !== 0).length;
   const typical = item.metadata?.runtimeMinutes;
   return (
-    <ScrollView style={L.page} contentContainerStyle={L.content}>
-      <View style={L.head}>
-        <Art path={item.posterUrl} label={text(item)} style={L.posterShow} />
-        <View style={L.info}>
-          <Header
-            title={`${text(item)}${year(item) ? ` (${year(item)})` : ''}`}
-            rating={ratingOf(item)}
-            facts={join(runtime(typical), regular > 0 && plural(regular, 'season'), genres(item))}
-            left={resumeLeft(d)}
-          />
-          <ContainerControls
-            d={d}
-            item={item}
-            preferred
-            onMore={more.more}
-            moreShown={more.sections.length > 0}
-          />
-          {item.metadata?.overview ? (
-            <Text numberOfLines={3} style={L.overview}>
-              {item.metadata.overview}
-            </Text>
-          ) : null}
-          <Shelf
-            nested
-            title="Seasons"
-            data={seasons}
-            idOf={(s) => s.id}
-            render={(s) => {
-              const eps = d.episodes.filter((e) => e.parentId === s.id);
-              return (
-                <Tile
-                  item={s}
-                  caption={seasonTitle(s)}
-                  line={seasonSub(s, eps.length, typical, eps[0])}
-                  status={watchStatus(countsOf(eps, d.states))}
-                  onPress={() => go.open(s)}
-                />
-              );
-            }}
-          />
+    <ScrollView ref={scroll.ref} style={L.page} contentContainerStyle={L.content}>
+      <HeaderFocus.Provider value={scroll.toTop}>
+        <View style={L.head}>
+          <Art path={item.posterUrl} label={text(item)} style={L.posterShow} />
+          <View style={L.info}>
+            <Header
+              title={`${text(item)}${year(item) ? ` (${year(item)})` : ''}`}
+              rating={ratingOf(item)}
+              facts={join(runtime(typical), regular > 0 && plural(regular, 'season'), genres(item))}
+              left={resumeLeft(d)}
+            />
+            <ContainerControls
+              d={d}
+              item={item}
+              preferred
+              onMore={more.more}
+              moreShown={more.sections.length > 0}
+            />
+            {item.metadata?.overview ? (
+              <Text numberOfLines={3} style={L.overview}>
+                {item.metadata.overview}
+              </Text>
+            ) : null}
+            <Shelf
+              nested
+              title="Seasons"
+              data={seasons}
+              idOf={(s) => s.id}
+              render={(s) => {
+                const eps = d.episodes.filter((e) => e.parentId === s.id);
+                return (
+                  <Tile
+                    item={s}
+                    caption={seasonTitle(s)}
+                    line={seasonSub(s, eps.length, typical, eps[0])}
+                    status={watchStatus(countsOf(eps, d.states))}
+                    onPress={() => go.open(s)}
+                  />
+                );
+              }}
+            />
+          </View>
         </View>
-      </View>
+      </HeaderFocus.Provider>
       <Cast d={d} />
     </ScrollView>
   );

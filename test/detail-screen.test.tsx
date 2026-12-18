@@ -2,7 +2,7 @@
 // and Play starts a movie over.
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
-import {StyleSheet, Text} from 'react-native';
+import {ScrollView, StyleSheet, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
@@ -105,6 +105,16 @@ test('the buttons under a title are a row whose ends hold focus', async () => {
   const row = trappingRow(screen.getByLabelText('Play'));
   expect(row).toBeDefined();
   expect(trappingRow(screen.getByLabelText('More'))).toBe(row);
+}, 30000);
+
+test('a movie opens with focus on Play, and focus in its header scrolls the whole header into view', async () => {
+  await open(12);
+  await screen.findByText('Play', {}, {timeout: 10000});
+  expect(screen.getByLabelText('Play').props.hasTVPreferredFocus).toBe(true);
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  scrollTo.mockClear();
+  fireEvent(screen.getByLabelText('Favorite'), 'focus');
+  expect(scrollTo).toHaveBeenCalledWith({y: 0, animated: true});
 }, 30000);
 
 test('More opens a Watch Together whose lobby replaces Play, and Play together opens the player in it', async () => {

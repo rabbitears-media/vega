@@ -3,7 +3,7 @@
 // playing a video pushing the player.
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
-import {Text} from 'react-native';
+import {ScrollView, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
@@ -103,6 +103,19 @@ test('a video lists its neighbors above more from its channel', async () => {
   expect(at('Next: Vises')).toBeGreaterThan(-1);
   expect(at('Next: Vises')).toBeLessThan(at('More from Workbench'));
   expect(at('More from Workbench')).toBeGreaterThan(-1);
+}, 30000);
+
+test('focus in a video’s header scrolls the whole header into view, and focus in its tiles does not', async () => {
+  await draw(<VideoScreen params={{id: uid(22)}} />);
+  await screen.findByLabelText('Next: Vises', {}, wait);
+  expect(screen.getByLabelText('Resume').props.hasTVPreferredFocus).toBe(true);
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  scrollTo.mockClear();
+  fireEvent(screen.getByLabelText('Workbench'), 'focus');
+  expect(scrollTo).toHaveBeenCalledWith({y: 0, animated: true});
+  scrollTo.mockClear();
+  fireEvent(screen.getByLabelText('Next: Vises'), 'focus');
+  expect(scrollTo).not.toHaveBeenCalled();
 }, 30000);
 
 test('marking a video watched shows at once in its button', async () => {

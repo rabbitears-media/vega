@@ -2,9 +2,18 @@
 // Pressable the remote moves between, drawn lifted while it holds focus.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {TVFocusGuideView, useTVEventHandler} from '@amazon-devices/react-native-kepler';
-import React, {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -27,6 +36,16 @@ export const BarFocus = createContext(false);
  * preferred Focusable under it asks for focus again.
  */
 export const Refocus = createContext(0);
+
+/** Asked when anything under it takes focus: a page's header, so the page scrolls the whole header into view. */
+export const HeaderFocus = createContext<(() => void) | undefined>(undefined);
+
+/** A page's ScrollView `ref` and the `toTop` its HeaderFocus asks for. */
+export function useHeaderScroll() {
+  const ref = useRef<ScrollView>(null);
+  const toTop = useCallback(() => ref.current?.scrollTo({y: 0, animated: true}), []);
+  return {ref, toTop};
+}
 
 export interface FocusableProps {
   onPress?: () => void;
@@ -57,6 +76,7 @@ export function Focusable(p: FocusableProps) {
     if (quiet.current) quiet.current = false;
     else if (p.preferred) ref.current?.requestTVFocus?.();
   }, [p.preferred]);
+  const header = useContext(HeaderFocus);
   const refocus = useContext(Refocus);
   const asked = useRef(refocus);
   useEffect(() => {
@@ -79,6 +99,7 @@ export function Focusable(p: FocusableProps) {
       onFocus={() => {
         setFocused(true);
         setHeld(true);
+        header?.();
         p.onFocus?.();
       }}
       onBlur={() => {

@@ -4,7 +4,7 @@ import {videoSub} from '@rabbit-ears/core/format';
 import {watchStatus} from '@rabbit-ears/core/watched';
 import React from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
-import {Button, Focusable, FocusRow} from '../../focus';
+import {Button, Focusable, FocusRow, HeaderFocus, useHeaderScroll} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -19,6 +19,7 @@ export function VideoScreen({params}: {params: Params}) {
   const nav = useNav();
   const youtube = useYouTube(app);
   const together = useTogetherDetails(params.id);
+  const scroll = useHeaderScroll();
   const {
     value: data,
     loaded,
@@ -57,55 +58,59 @@ export function VideoScreen({params}: {params: Params}) {
     p.then(reload).catch((e) => app.fail('youtube.video', e, 'That did not save.'));
   const open = (id: string) => nav.push({name: 'video', params: {id}});
   return (
-    <ScrollView style={h.page} contentContainerStyle={h.content}>
-      <View style={h.head}>
-        <VideoArt video={video} style={styles.art} />
-        <View style={h.headText}>
-          <Text style={h.name} numberOfLines={2}>
-            {video.title}
-          </Text>
-          <Text style={h.meta}>{videoSub(video, false)}</Text>
-          <Focusable
-            label={video.channelTitle}
-            hint="Opens the channel"
-            style={h.link}
-            focusedStyle={styles.linkFocused}
-            onPress={() => nav.push({name: 'channel', params: {id: video.channelId}})}>
-            {() => <Text style={h.linkText}>{video.channelTitle}</Text>}
-          </Focusable>
-          <TogetherActions together={together}>
-            <FocusRow style={h.actions}>
-              <Button
-                title={video.positionMs > 0 && !video.watched ? 'Resume' : 'Play'}
-                icon="play"
-                primary
-                preferred
-                hint="Plays the video"
-                onPress={() => nav.push({name: 'player', params: {id: video.id}})}
-              />
-              <WatchedButton
-                status={watchStatus(video)}
-                label={video.watched ? 'Mark as unwatched' : 'Mark as watched'}
-                onPress={() => save(youtube.setWatched(video, !video.watched))}
-              />
-              <StarButton
-                on={!!favorite}
-                label={favorite ? 'Unfavorite' : 'Favorite'}
-                hint={favorite ? 'Takes the video out of favorites' : 'Adds the video to favorites'}
-                onPress={() => save(youtube.setFavorite(video.id, !favorite))}
-              />
-              {together?.canOpen ? (
-                <Button title="Watch Together" icon="users" onPress={() => together.open()} />
-              ) : null}
-            </FocusRow>
-          </TogetherActions>
-          {video.overview ? (
-            <Text style={h.overview} numberOfLines={4}>
-              {video.overview}
+    <ScrollView ref={scroll.ref} style={h.page} contentContainerStyle={h.content}>
+      <HeaderFocus.Provider value={scroll.toTop}>
+        <View style={h.head}>
+          <VideoArt video={video} style={styles.art} />
+          <View style={h.headText}>
+            <Text style={h.name} numberOfLines={2}>
+              {video.title}
             </Text>
-          ) : null}
+            <Text style={h.meta}>{videoSub(video, false)}</Text>
+            <Focusable
+              label={video.channelTitle}
+              hint="Opens the channel"
+              style={h.link}
+              focusedStyle={styles.linkFocused}
+              onPress={() => nav.push({name: 'channel', params: {id: video.channelId}})}>
+              {() => <Text style={h.linkText}>{video.channelTitle}</Text>}
+            </Focusable>
+            <TogetherActions together={together}>
+              <FocusRow style={h.actions}>
+                <Button
+                  title={video.positionMs > 0 && !video.watched ? 'Resume' : 'Play'}
+                  icon="play"
+                  primary
+                  preferred
+                  hint="Plays the video"
+                  onPress={() => nav.push({name: 'player', params: {id: video.id}})}
+                />
+                <WatchedButton
+                  status={watchStatus(video)}
+                  label={video.watched ? 'Mark as unwatched' : 'Mark as watched'}
+                  onPress={() => save(youtube.setWatched(video, !video.watched))}
+                />
+                <StarButton
+                  on={!!favorite}
+                  label={favorite ? 'Unfavorite' : 'Favorite'}
+                  hint={
+                    favorite ? 'Takes the video out of favorites' : 'Adds the video to favorites'
+                  }
+                  onPress={() => save(youtube.setFavorite(video.id, !favorite))}
+                />
+                {together?.canOpen ? (
+                  <Button title="Watch Together" icon="users" onPress={() => together.open()} />
+                ) : null}
+              </FocusRow>
+            </TogetherActions>
+            {video.overview ? (
+              <Text style={h.overview} numberOfLines={4}>
+                {video.overview}
+              </Text>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </HeaderFocus.Provider>
       {next || previous ? (
         <FocusRow style={styles.neighbors}>
           {next ? <Button title={`Next: ${next.title}`} onPress={() => open(next.id)} /> : null}
