@@ -243,12 +243,12 @@ relaunch() {
 shoot 05-whos-watching
 press ENTER
 
-# 01 Home, its first tile the movie in progress.
+# 01 Home, its hero the movie in progress, with focus on Resume.
 wait_for home
 shoot 01-home
 
-# 02 Details, from that tile.
-press ENTER
+# 02 Details, from the hero's Details beside Resume.
+press RIGHT ENTER
 wait_for "detail $movie_id"
 shoot 02-movie-details
 
@@ -281,7 +281,6 @@ if wanted 04; then
     album_id="$(call "$host_token" GET "/music/songs/$song_id" | jq -r .albumId)"
     # The album page lists its songs by disc, then track.
     album="$(call "$host_token" GET "/music/songs?albumId=$album_id&limit=200")"
-    count="$(jq '.items | length' <<<"$album")"
     track="$(jq --arg id "$song_id" '[.items | sort_by(.discNumber // 1, .trackNumber // 0)[].id] | index($id)' \
         <<<"$album")"
     relaunch
@@ -289,18 +288,21 @@ if wanted 04; then
     # shellcheck disable=SC2046 # Word splitting is the point, here and below.
     press UP $(times 8 RIGHT) LEFT
     wait_for 'tab search'
-    press DOWN
+    # Search keeps its last query, the same title when this script ran before.
+    # shellcheck disable=SC2046
+    press DOWN $(times "${#song_title}" BACKSPACE)
     type_text "$song_title"
     wait_for "search $song_title"
     press DOWN ENTER
     wait_for "album $album_id"
-    # Play, Shuffle and Star, then a song; Up stops at the first while nothing plays.
+    # Focus starts on Play, above the songs.
     # shellcheck disable=SC2046
-    press RIGHT RIGHT RIGHT $(times "$count" UP) $(times "$track" DOWN)
-    # Playing it shows the Now playing chip above the songs.
+    press DOWN $(times "$track" DOWN)
     press ENTER
     wait_for "music $song_id"
-    press UP ENTER
+    # Up past Play reaches the artist; the Now playing chip is right of it.
+    # shellcheck disable=SC2046
+    press $(times "$((track + 2))" UP) RIGHT ENTER
     wait_for "now-playing $song_id"
     shoot 04-now-playing
 fi
