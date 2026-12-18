@@ -10,7 +10,11 @@
       "Home no longer shows yesterday's rows after the app opens.",
       "A title that fails to play now tries its fallback instead of showing an error.",
       "Channel pages update after watching a video without reloading every video.",
-      "The seek bar shows where the video starts and its length while the player loads, not 0:00."
+      "The seek bar shows where the video starts and its length while the player loads, not 0:00.",
+      "Every screen now looks like the other Rabbit Ears TV apps: a floating tab bar, icons, rounded art and the same colors.",
+      "Home leads with what you are watching, with Resume and Details.",
+      "The Now playing chip shows on every tab.",
+      "The Watch together lobby names you You."
     ]
   },
   {
