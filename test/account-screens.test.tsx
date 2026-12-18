@@ -3,7 +3,7 @@
 import type {Schemas} from '@rabbit-ears/core';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
-import {Text} from 'react-native';
+import {ScrollView, StyleSheet, Text} from 'react-native';
 import type {AppModel, Profile} from '../src/app/model';
 import {ActionQueue} from '../src/sync/queue';
 import type {SyncSession} from '../src/sync/session';
@@ -12,6 +12,7 @@ import {NavProvider, useNav} from '../src/ui/nav';
 import {changelog} from '../src/app/account';
 import * as account from '../src/ui/screens/account';
 import entries from '../changelog-vega.json';
+import {colors} from '../src/ui/theme';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, account as insertAccount, uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
@@ -246,6 +247,27 @@ test('Troubleshooting shows the details, sends them, and asks before it clears',
   fireEvent.press(await screen.findByText('Reset'));
   await waitFor(() => expect(calls).toEqual(['signOut']));
   expect(kept.has('remember')).toBe(false);
+});
+
+test('Troubleshooting sets its destructive rows in red below a separator, with room for a row’s lift', async () => {
+  const {model} = await appModel();
+  server.on('GET /health', () => ({
+    body: {status: 'ok', version: '0.51.0', setupRequired: false, passwordReset: false},
+  }));
+  mount(model, <account.Troubleshooting />);
+  await screen.findByText('Clear cached data');
+  const color = (t: string) => StyleSheet.flatten(screen.getByText(t).props.style).color;
+  expect(color('Clear cached data')).toBe(colors.error);
+  expect(color('Reset')).toBe(colors.error);
+  expect(color('Send to server log')).not.toBe(colors.error);
+  const tree = JSON.stringify(screen.toJSON());
+  const at = (id: string) => tree.indexOf(id);
+  expect(at('troubleshooting-separator')).toBeGreaterThan(at('Send to server log'));
+  expect(at('troubleshooting-separator')).toBeLessThan(at('Clear cached data'));
+  expect(at('Clear cached data')).toBeLessThan(at('Reset'));
+  // A focused row lifts past its edges; the list's clip must leave it room, or its label is cut off.
+  const list = screen.UNSAFE_getByType(ScrollView);
+  expect(StyleSheet.flatten(list.props.contentContainerStyle).paddingHorizontal).toBeGreaterThan(0);
 });
 
 test('Clear cached data waits for the server and, once confirmed, loads the library again', async () => {

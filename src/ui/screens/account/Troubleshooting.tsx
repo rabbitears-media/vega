@@ -16,7 +16,7 @@ import {
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
-import {Block, Choice, DialogCard, Heading, Row, detailColor, useBack} from './parts';
+import {Block, Choice, DialogCard, Heading, Row, Separator, detailColor, useBack} from './parts';
 
 export function Troubleshooting() {
   const model = useModel();
@@ -129,7 +129,7 @@ export function Troubleshooting() {
           disabled={sending || !details.online}
           onPress={send}
         />
-        <Heading text="Danger" />
+        <Separator testID="troubleshooting-separator" />
         {(Object.keys(CLEARS) as LocalClear[]).map((clear) => (
           <Row
             key={clear}
@@ -137,6 +137,7 @@ export function Troubleshooting() {
             title={CLEARS[clear].title}
             detail={clearDetail(clear, details.online)}
             callout={CLEARS[clear].callout}
+            danger
             disabled={clear === 'cache' && !details.online}
             onPress={() => setConfirming(clear)}
           />
@@ -152,7 +153,8 @@ const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter, paddingTop: 60},
   title: {color: colors.text, fontSize: 48, fontWeight: '700'},
   list: {flex: 1, marginTop: 24},
-  content: {paddingBottom: 60},
+  // A focused row lifts past its edges, which the list's clip would cut off.
+  content: {paddingHorizontal: 32, paddingBottom: 60},
   label: {color: colors.text, fontSize: type.body, fontWeight: '600'},
   onLight: {color: colors.ground},
   detail: {color: colors.secondary, fontSize: type.body},

@@ -48,6 +48,11 @@ export function Heading(p: {text: string}) {
   return <Text style={styles.heading}>{p.text}</Text>;
 }
 
+/** A rule across the page, setting off what follows it from the rest. */
+export function Separator(p: {testID?: string}) {
+  return <View testID={p.testID} style={styles.separator} />;
+}
+
 /**
  * A row the remote opens or flips: its name, with what it is set to (`summary`)
  * under it and the current choice (`value`) after it. `on` draws a switch;
@@ -283,6 +288,12 @@ export const styles = sheet({
   rowDetail: {color: colors.secondary, fontSize: type.body},
   callout: {color: '#ff9f0a', fontSize: type.body},
   divider: {height: 2, backgroundColor: 'rgba(255,255,255,0.08)'},
+  separator: {
+    height: 4,
+    backgroundColor: 'rgba(255,255,255,0.24)',
+    marginTop: 40,
+    marginBottom: 16,
+  },
   track: {
     width: 104,
     height: 64,
