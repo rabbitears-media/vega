@@ -117,6 +117,15 @@ test('a movie opens with focus on Play, and focus in its header scrolls the whol
   expect(scrollTo).toHaveBeenCalledWith({y: 0, animated: true});
 }, 30000);
 
+test('focus on a season tile of a show does not scroll the page to its top', async () => {
+  await open(20);
+  const tile = await screen.findByLabelText('Season 2', {}, {timeout: 10000});
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  scrollTo.mockClear();
+  fireEvent(tile, 'focus');
+  expect(scrollTo).not.toHaveBeenCalled();
+}, 30000);
+
 test('a season puts Resume on its own line and centers its poster, titles and button rows in the left column', async () => {
   await open(21);
   const play = await screen.findByLabelText('Resume', {}, {timeout: 10000});

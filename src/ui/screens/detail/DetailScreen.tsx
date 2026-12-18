@@ -670,57 +670,54 @@ function useContainerMore(d: DetailModel, item: Item, subject: Subject) {
 /** A show: its seasons, a Resume for the right episode, and the cast. */
 function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
   const go = useOpen();
-  const scroll = useHeaderScroll();
   const more = useContainerMore(d, item, 'show');
   if (more.screen) return more.screen;
   const seasons = d.children.filter((s) => s.kind === 'season');
   const regular = seasons.filter((s) => s.seasonNumber !== 0).length;
   const typical = item.metadata?.runtimeMinutes;
   return (
-    <ScrollView ref={scroll.ref} style={L.page} contentContainerStyle={L.content}>
-      <HeaderFocus.Provider value={scroll.toTop}>
-        <View style={L.head}>
-          <Art path={item.posterUrl} label={text(item)} style={L.posterShow} />
-          <View style={L.info}>
-            <Header
-              title={`${text(item)}${year(item) ? ` (${year(item)})` : ''}`}
-              rating={ratingOf(item)}
-              facts={join(runtime(typical), regular > 0 && plural(regular, 'season'), genres(item))}
-              left={resumeLeft(d)}
-            />
-            <ContainerControls
-              d={d}
-              item={item}
-              preferred
-              onMore={more.more}
-              moreShown={more.sections.length > 0}
-            />
-            {item.metadata?.overview ? (
-              <Text numberOfLines={3} style={L.overview}>
-                {item.metadata.overview}
-              </Text>
-            ) : null}
-            <Shelf
-              nested
-              title="Seasons"
-              data={seasons}
-              idOf={(s) => s.id}
-              render={(s) => {
-                const eps = d.episodes.filter((e) => e.parentId === s.id);
-                return (
-                  <Tile
-                    item={s}
-                    caption={seasonTitle(s)}
-                    line={seasonSub(s, eps.length, typical, eps[0])}
-                    status={watchStatus(countsOf(eps, d.states))}
-                    onPress={() => go.open(s)}
-                  />
-                );
-              }}
-            />
-          </View>
+    <ScrollView style={L.page} contentContainerStyle={L.content}>
+      <View style={L.head}>
+        <Art path={item.posterUrl} label={text(item)} style={L.posterShow} />
+        <View style={L.info}>
+          <Header
+            title={`${text(item)}${year(item) ? ` (${year(item)})` : ''}`}
+            rating={ratingOf(item)}
+            facts={join(runtime(typical), regular > 0 && plural(regular, 'season'), genres(item))}
+            left={resumeLeft(d)}
+          />
+          <ContainerControls
+            d={d}
+            item={item}
+            preferred
+            onMore={more.more}
+            moreShown={more.sections.length > 0}
+          />
+          {item.metadata?.overview ? (
+            <Text numberOfLines={3} style={L.overview}>
+              {item.metadata.overview}
+            </Text>
+          ) : null}
+          <Shelf
+            nested
+            title="Seasons"
+            data={seasons}
+            idOf={(s) => s.id}
+            render={(s) => {
+              const eps = d.episodes.filter((e) => e.parentId === s.id);
+              return (
+                <Tile
+                  item={s}
+                  caption={seasonTitle(s)}
+                  line={seasonSub(s, eps.length, typical, eps[0])}
+                  status={watchStatus(countsOf(eps, d.states))}
+                  onPress={() => go.open(s)}
+                />
+              );
+            }}
+          />
         </View>
-      </HeaderFocus.Provider>
+      </View>
       <Cast d={d} />
     </ScrollView>
   );
