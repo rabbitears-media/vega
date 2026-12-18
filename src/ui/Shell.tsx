@@ -13,7 +13,7 @@ import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
 import {TogetherBanner} from './screens/account/together';
-import {MusicPlayerContext} from './screens/music/context';
+import {MusicPlayerContext, useMusicSelect} from './screens/music/context';
 import {NowPlayingChip} from './screens/music/parts';
 import {color} from '@rabbit-ears/core/data';
 import {Icon} from './icon';
@@ -105,6 +105,7 @@ export function Stack() {
     return (
       <View style={styles.page}>
         {top.name === 'player' ? null : <TogetherBanner />}
+        {top.name === 'player' || top.name === 'now-playing' ? null : <MiniPlayer />}
         {Screen ? <Screen params={top.params ?? {}} /> : null}
       </View>
     );
@@ -132,6 +133,16 @@ export function Stack() {
       </Refocus.Provider>
     </View>
   );
+}
+
+/** What the Bar's chip is on a tab: in a row of its own above a pushed screen, so the screen never lies under it. */
+function MiniPlayer() {
+  const shown = useMusicSelect((s) => (!!s.song && s.active) || !!s.alert);
+  return shown ? (
+    <View style={styles.mini}>
+      <NowPlayingChip />
+    </View>
+  ) : null;
 }
 
 function Bar(p: {
@@ -200,6 +211,7 @@ function Bar(p: {
 const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
   bar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 80, paddingTop: 70},
+  mini: {alignItems: 'flex-start', paddingHorizontal: 80, paddingTop: 70},
   pill: {flexDirection: 'row', backgroundColor: colors.bar, borderRadius: 68, padding: 6, gap: 4},
   tab: {
     flexDirection: 'row',
