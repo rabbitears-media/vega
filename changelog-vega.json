@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-18",
+    "changes": [
+      "The In progress filter is gone from Movies and TV.",
+      "A video lists Next and Previous above More from its channel.",
+      "Moving up into a detail page's header shows the whole header.",
+      "The mini player shows on every screen while music plays, not only on the tabs.",
+      "The season page centers its poster, titles and buttons in the left column.",
+      "Troubleshooting sets Clear cached data and Reset in red below a separator, and a focused row is no longer cut off at its left edge."
+    ]
+  },
+  {
     "date": "2026-12-17",
     "changes": [
       "Needs Rabbit Ears server 0.55.0 or later.",
