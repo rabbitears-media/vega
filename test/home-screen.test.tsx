@@ -119,3 +119,77 @@ test('an On now station opens its tuning screen', async () => {
     {name: 'station', params: {id: uid(51)}},
   ]);
 }, 30000);
+
+test('Home leads with the title in progress, resumes it, and lists the others under Also in progress', async () => {
+  const replica = await fixture.v1(async (db) => {
+    await account(db, 1, 'Avery');
+    for (const n of [11, 12, 13])
+      await db.run(
+        `INSERT INTO item(id, library_id, kind, parsed_title, added_at) VALUES (${sqlId(
+          n,
+        )}, ${sqlId(100)}, 'movie', 'Title ${n}', 0)`,
+      );
+  });
+  const server = new FakeServer();
+  const progress = (n: number) => ({
+    item: {
+      ...item(n, `Title ${n}`),
+      metadata: {provider: 'tmdb', status: 'matched', runtimeMinutes: 100},
+    },
+    watchState: {
+      itemId: uid(n),
+      positionMs: 25 * 60000,
+      watched: false,
+      playCount: 0,
+      changedAt: '2026-01-01T00:00:00Z',
+    },
+  });
+  server.queue(`GET /profiles/${uid(1)}/home`, {
+    body: {
+      rows: [
+        {kind: 'continue_watching', entries: [progress(11), progress(12)]},
+        {
+          kind: 'occasion',
+          occasion: {id: uid(70), name: 'Winter', headline: 'Tis the Season'},
+          entries: [{item: item(13, 'Title 13')}],
+        },
+      ],
+    },
+  });
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    session: {replica},
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <HomeScreen />
+        <Pushed />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Continue watching', {}, {timeout: 10000})).toBeTruthy();
+  // The hero's line and the other title's tile.
+  expect(screen.getAllByText('1h 15m left')).toHaveLength(2);
+  expect(screen.getByText('Also in progress')).toBeTruthy();
+  expect(screen.getByText('Tis the Season')).toBeTruthy();
+  const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
+  fireEvent.press(screen.getByLabelText('Resume'));
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(11)}}]);
+  fireEvent.press(screen.getByLabelText('Details'));
+  fireEvent.press(screen.getByLabelText('Title 12'));
+  fireEvent.press(screen.getByLabelText('See all Winter'));
+  expect(pushed().slice(1)).toEqual([
+    {name: 'detail', params: {id: uid(11)}},
+    {name: 'detail', params: {id: uid(12)}},
+    {name: 'occasion', params: {id: uid(70)}},
+  ]);
+}, 30000);

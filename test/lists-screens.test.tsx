@@ -222,7 +222,7 @@ test('playlist tiles list the kind’s playlists, or say there are none', async 
   unmount();
   show(<PlaylistTiles kind="movies" />);
   expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
-  expect(screen.getByText('Shared')).toBeTruthy();
+  expect(screen.getByLabelText('Shared')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('weekend'));
   expect(pushed()).toEqual([{name: 'playlist', params: {id: uid(31)}}]);
 }, 30000);

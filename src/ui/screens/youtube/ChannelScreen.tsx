@@ -2,12 +2,14 @@
 import React from 'react';
 import {FlatList, Image, Text, View} from 'react-native';
 import {join, plural, since} from '@rabbit-ears/core/format';
+import {watchStatus} from '@rabbit-ears/core/watched';
 import type {Audience} from '../../../app/youtube';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {colors, sheet} from '../../theme';
+import {StarButton, WatchedButton} from '../../controls';
 import {useLive} from '../lists/use-live';
 import {COLUMNS, headerStyles as h, Message, useYouTube, VideoTile} from './parts';
 
@@ -60,63 +62,81 @@ export function ChannelScreen({params}: {params: Params}) {
       .then(() => app.session?.catchUp())
       .catch((e) => app.fail('youtube.channel', e, 'That did not save.'));
   const avatar = app.image(channel.posterUrl);
+  const status = watchStatus({
+    total: channel.videoCount,
+    watched: channel.videoCount - channel.unwatchedCount,
+    started: false,
+  });
   const header = (
-    <View style={h.head}>
-      <View style={styles.avatar}>
-        {avatar ? (
-          <Image source={avatar} style={styles.avatarImage} aria-label={channel.title} />
-        ) : null}
+    <View>
+      <View style={styles.identity}>
+        <View style={styles.avatar}>
+          {avatar ? (
+            <Image source={avatar} style={styles.avatarImage} aria-label={channel.title} />
+          ) : null}
+        </View>
+        <View style={styles.identityText}>
+          <Text style={h.name} numberOfLines={1}>
+            {channel.title}
+          </Text>
+          <Text style={h.meta}>
+            {join(
+              `${channel.videoCount} ${plural(channel.videoCount, 'video')}`,
+              `${channel.unwatchedCount} unwatched`,
+              channel.lastVideoOn && `Last video ${since(channel.lastVideoOn)}`,
+            )}
+          </Text>
+        </View>
       </View>
-      <View style={h.headText}>
-        <Text style={h.name} numberOfLines={1}>
-          {channel.title}
-        </Text>
-        <Text style={h.meta}>
-          {join(
-            `${channel.videoCount} ${plural(channel.videoCount, 'video')}`,
-            `${channel.unwatchedCount} unwatched`,
-            channel.lastVideoOn && `Last video ${since(channel.lastVideoOn)}`,
-          )}
-        </Text>
-        <FocusRow style={h.actions}>
-          {newest ? (
-            <Button
-              title="Play"
-              preferred
-              hint="Plays the newest video"
-              onPress={() => nav.push({name: 'player', params: {id: newest.id}})}
-            />
-          ) : null}
+      <FocusRow style={h.actions}>
+        {newest ? (
           <Button
-            title={allWatched ? 'Mark as unwatched' : 'Mark as watched'}
-            hint="Marks every video of the channel"
-            onPress={() => act(youtube.setChannelWatched(channel.id, !allWatched))}
+            title="Play"
+            icon="play"
+            primary
+            preferred
+            hint="Plays the newest video"
+            onPress={() => nav.push({name: 'player', params: {id: newest.id}})}
           />
-          <Button
-            title={favorite ? 'Unfavorite' : 'Favorite'}
-            onPress={() => act(youtube.setFavorite(channel.id, !favorite))}
-          />
-          {adult ? (
-            <Button
-              title={`For: ${AUDIENCE_NAME[channel.shownAudience]}`}
-              hint="Changes whom the channel is for"
-              onPress={() =>
-                act(
-                  youtube.setAudience(
-                    channel.id,
-                    AUDIENCES[(AUDIENCES.indexOf(channel.shownAudience) + 1) % AUDIENCES.length],
-                  ),
-                )
-              }
-            />
-          ) : null}
-        </FocusRow>
-        {channel.overview ? (
-          <Text style={h.overview} numberOfLines={3}>
-            {channel.overview}
+        ) : null}
+        {newest ? (
+          <Text numberOfLines={1} style={h.span}>
+            {newest.title}
           </Text>
         ) : null}
-      </View>
+        <WatchedButton
+          status={status}
+          label={allWatched ? 'Mark as unwatched' : 'Mark as watched'}
+          onPress={() => act(youtube.setChannelWatched(channel.id, !allWatched))}
+        />
+        <StarButton
+          on={!!favorite}
+          label={favorite ? 'Unfavorite' : 'Favorite'}
+          hint={favorite ? 'Takes the channel out of favorites' : 'Adds the channel to favorites'}
+          onPress={() => act(youtube.setFavorite(channel.id, !favorite))}
+        />
+        {adult ? (
+          <Button
+            title={`For: ${AUDIENCE_NAME[channel.shownAudience]}`}
+            icon="users"
+            hint="Changes whom the channel is for"
+            onPress={() =>
+              act(
+                youtube.setAudience(
+                  channel.id,
+                  AUDIENCES[(AUDIENCES.indexOf(channel.shownAudience) + 1) % AUDIENCES.length],
+                ),
+              )
+            }
+          />
+        ) : null}
+      </FocusRow>
+      {channel.overview ? (
+        <Text style={h.overview} numberOfLines={3}>
+          {channel.overview}
+        </Text>
+      ) : null}
+      <Text style={[h.section, styles.videos]}>Videos</Text>
     </View>
   );
   return (
@@ -140,12 +160,15 @@ export function ChannelScreen({params}: {params: Params}) {
 }
 
 const styles = sheet({
+  identity: {flexDirection: 'row', alignItems: 'center'},
+  identityText: {flex: 1, marginLeft: 40},
   avatar: {
-    width: 240,
-    height: 240,
+    width: 224,
+    height: 224,
     borderRadius: 1000,
     backgroundColor: colors.raised,
     overflow: 'hidden',
   },
   avatarImage: {width: '100%', height: '100%'},
+  videos: {marginTop: 40},
 });

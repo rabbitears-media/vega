@@ -8,71 +8,72 @@ import {
   stationKey,
   type Station,
 } from '@rabbit-ears/core/stations';
-import {plural} from '@rabbit-ears/core/format';
+import {join, plural} from '@rabbit-ears/core/format';
 import {watchStatus} from '@rabbit-ears/core/watched';
 import React, {useEffect} from 'react';
 import {Text, View} from 'react-native';
 import {listCollections} from '../../../app/detail';
 import {readPlaylists, summary, type PlaylistKind, type PlaylistSummary} from '../../../app/lists';
 import {readStations} from '../../../app/lists-stations';
-import {Focusable, FocusRow} from '../../focus';
+import {Focusable} from '../../focus';
+import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Tile} from '../library/Tile';
-import {Art, px} from './art';
+import {Art, px, StationIdentity} from './art';
 import {useLive} from './use-live';
 import {useReady} from '../../ready';
 
-/** A tile's art by the shape of what it holds. */
-const SHAPE = {
-  movies: {width: 220, height: 330},
-  tv: {width: 220, height: 330},
-  music: {width: 330, height: 330},
-  youtube: {width: 440, height: 248},
-} as const;
+/** A tile's art, as in a grid of six on Android TV; Home's On now row is wider. */
+const TILE = 260;
+const ON_NOW = 380;
+
+/** A round mark in the art's corner: shared, or smart. */
+function Badge(p: {icon: IconName; label: string; color: string}) {
+  return (
+    <View accessible aria-label={p.label} style={styles.badge}>
+      <Icon name={p.icon} size={28} color={p.color} />
+    </View>
+  );
+}
+
+function Badges(p: {shared?: boolean; smart?: boolean; overBar?: boolean}) {
+  if (!p.shared && !p.smart) return null;
+  return (
+    <View style={[styles.badges, p.overBar && styles.badgesOverBar]}>
+      {p.smart ? <Badge icon="sparkle" label="Smart" color={colors.dim} /> : null}
+      {p.shared ? <Badge icon="users" label="Shared" color={colors.accent} /> : null}
+    </View>
+  );
+}
 
 function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
   const model = useModel();
   const nav = useNav();
-  const shape = SHAPE[p.playlist.kind];
   const {playlist} = p;
   return (
     <Focusable
       preferred={p.preferred}
       label={playlist.name}
       hint="Opens the playlist"
-      style={[styles.tile, {width: px(shape.width)}]}
-      focusedStyle={styles.tileFocused}
+      style={[styles.tile, {width: px(TILE)}]}
+      focusedStyle={styles.lift}
       onPress={() => nav.push({name: 'playlist', params: {id: playlist.id}})}>
-      {(focused) => (
+      {() => (
         <>
           <Art
             model={model}
             url={playlist.imageUrl ?? playlist.posterUrl}
-            style={[
-              styles.art,
-              {width: px(shape.width), height: px(shape.height)},
-              focused && styles.artFocused,
-            ]}>
-            {playlist.smart || playlist.shared ? (
-              <View style={styles.badges}>
-                {playlist.shared ? <Text style={styles.badge}>Shared</Text> : null}
-                {playlist.smart ? <Text style={styles.badge}>Smart</Text> : null}
-              </View>
-            ) : null}
+            style={{width: px(TILE), height: px(TILE)}}>
+            <Badges shared={playlist.shared} smart={playlist.smart} />
           </Art>
-          <Text numberOfLines={2} style={[styles.name, focused && styles.nameFocused]}>
+          <Text numberOfLines={1} style={styles.name}>
             {playlist.name}
           </Text>
           <Text numberOfLines={1} style={styles.sub}>
-            {summary(playlist)}
+            {join(summary(playlist), playlist.ownerName && `Shared by ${playlist.ownerName}`)}
           </Text>
-          {playlist.ownerName ? (
-            <Text numberOfLines={1} style={styles.sub}>
-              {`Shared by ${playlist.ownerName}`}
-            </Text>
-          ) : null}
         </>
       )}
     </Focusable>
@@ -130,9 +131,6 @@ export function CollectionTiles() {
   );
 }
 
-const WIDE = {width: 380, height: 214};
-const SQUARE = {width: 250, height: 250};
-
 /** What a tile of the station shows: its own image, else what is on, else its name. */
 function stationArt(station: Station): string | undefined {
   return station.imageUrl ?? stationKey(station);
@@ -146,45 +144,44 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
   const model = useModel();
   const nav = useNav();
   const {station, onNow} = p;
-  const shape = station.kind === 'music' ? SQUARE : WIDE;
+  const width = px(onNow ? ON_NOW : TILE);
+  const height = station.kind === 'music' ? width : (width * 9) / 16;
   const fraction = onNow ? onNowFraction(station.onAir) : undefined;
   const url = stationArt(station);
   const name = onNow ? onNowName(station) : station.name;
+  const lines = caption(station);
   return (
     <Focusable
       preferred={p.preferred}
       label={onNow ? `${station.kind === 'music' ? 'Listen to' : 'Watch'} ${name}` : name}
       hint="Tunes in"
-      style={[styles.tile, {width: px(shape.width)}]}
-      focusedStyle={styles.tileFocused}
+      style={[styles.tile, {width}]}
+      focusedStyle={styles.lift}
       onPress={() => nav.push({name: 'station', params: {id: station.id}})}>
-      {(focused) => (
+      {() => (
         <>
-          <Art
-            model={model}
-            url={url}
-            style={[
-              styles.art,
-              {width: px(shape.width), height: px(shape.height)},
-              focused && styles.artFocused,
-            ]}>
-            {url ? null : <Text style={styles.identity}>{station.name}</Text>}
+          <Art model={model} url={url} style={{width, height}}>
+            {url ? null : <StationIdentity name={station.name} />}
+            {onNow ? (
+              <View style={styles.playMark}>
+                <Icon name="play" size={40} color="#ffffff" />
+              </View>
+            ) : null}
             {fraction !== undefined ? (
               <View style={styles.bar}>
                 <View style={[styles.barFill, {width: `${fraction * 100}%`}]} />
               </View>
             ) : null}
-            {station.smart ? (
-              <View style={styles.badges}>
-                <Text style={styles.badge}>Smart</Text>
-              </View>
-            ) : null}
+            <Badges smart={station.smart} overBar={fraction !== undefined} />
           </Art>
-          <Text numberOfLines={1} style={[styles.name, focused && styles.nameFocused]}>
+          <Text numberOfLines={1} style={styles.name}>
             {name}
           </Text>
-          {caption(station).map((line) => (
-            <Text key={line} numberOfLines={1} style={styles.sub}>
+          {lines.map((line, i) => (
+            <Text
+              key={line}
+              numberOfLines={1}
+              style={[styles.sub, i === 0 && lines.length > 1 && styles.subFirst]}>
               {line}
             </Text>
           ))}
@@ -223,52 +220,46 @@ export function StationTiles(p: {kind: PlaylistKind}) {
 const styles = sheet({
   grid: {flexDirection: 'row', flexWrap: 'wrap', paddingLeft: gutter, paddingTop: 20},
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
-  tile: {marginRight: 28, marginBottom: 40},
+  tile: {marginRight: 40, marginBottom: 40},
   cell: {marginBottom: 40},
-  tileFocused: {},
-  // The art's border shows focus; a lift would clip at the grid's edge.
-  art: {borderWidth: 4, borderColor: 'transparent'},
-  artFocused: {borderColor: colors.focus},
-  name: {color: colors.secondary, fontSize: type.body, fontWeight: '600', marginTop: 12},
-  nameFocused: {color: colors.text},
-  sub: {color: colors.secondary, fontSize: type.small, marginTop: 2},
-  badges: {position: 'absolute', right: 8, bottom: 8, flexDirection: 'row'},
+  // A lift with no fill, as on Android TV; the grid leaves room for it.
+  lift: {transform: [{scale: 1.1}]},
+  name: {color: colors.text, fontSize: 26, fontWeight: '500', lineHeight: 34, marginTop: 12},
+  sub: {color: colors.dim, fontSize: 24, lineHeight: 32},
+  subFirst: {color: colors.secondary},
+  badges: {position: 'absolute', right: 12, bottom: 12, flexDirection: 'row'},
+  badgesOverBar: {bottom: 20},
   badge: {
-    color: colors.text,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    fontSize: 18,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-    marginLeft: 6,
-    overflow: 'hidden',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+    backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  identity: {
-    color: colors.text,
-    fontSize: type.body,
-    fontWeight: '700',
-    textAlign: 'center',
-    padding: 20,
-    alignSelf: 'center',
-    marginTop: 60,
+  playMark: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 80,
+    height: 80,
+    marginTop: -40,
+    marginLeft: -40,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
   },
   bar: {
     position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: 14,
+    left: 0,
+    right: 0,
+    bottom: 0,
     height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
-  barFill: {height: 8, borderRadius: 4, backgroundColor: colors.accent},
-  views: {flexDirection: 'row', paddingHorizontal: gutter, paddingTop: 24},
-  view: {paddingHorizontal: 24, paddingVertical: 10, borderRadius: 28, marginRight: 8},
-  viewOn: {backgroundColor: colors.raised},
-  viewFocused: {backgroundColor: colors.focus},
-  viewText: {color: colors.secondary, fontSize: type.body, fontWeight: '600'},
-  viewTextOn: {color: colors.text},
-  viewTextFocused: {color: colors.ground},
+  barFill: {height: 8, backgroundColor: colors.accent},
 });
 
 export type ListView = 'collections' | 'playlists' | 'stations';
@@ -302,36 +293,4 @@ export function useListViews(kind: PlaylistKind): ListView[] {
 export function ListViewTiles(p: {view: ListView; kind: PlaylistKind}) {
   if (p.view === 'collections') return <CollectionTiles />;
   return p.view === 'playlists' ? <PlaylistTiles kind={p.kind} /> : <StationTiles kind={p.kind} />;
-}
-
-/** The views along the top of a library tab, the one showing marked. */
-export function ViewTabs<T extends string>(p: {
-  options: {key: T; title: string}[];
-  selected: T;
-  onSelect: (key: T) => void;
-}) {
-  return (
-    <FocusRow style={styles.views}>
-      {p.options.map((o) => (
-        <Focusable
-          key={o.key}
-          label={o.title}
-          hint={`Shows ${o.title}`}
-          onPress={() => p.onSelect(o.key)}
-          style={[styles.view, o.key === p.selected && styles.viewOn]}
-          focusedStyle={styles.viewFocused}>
-          {(focused) => (
-            <Text
-              style={[
-                styles.viewText,
-                o.key === p.selected && styles.viewTextOn,
-                focused && styles.viewTextFocused,
-              ]}>
-              {o.title}
-            </Text>
-          )}
-        </Focusable>
-      ))}
-    </FocusRow>
-  );
 }

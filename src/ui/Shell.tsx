@@ -14,7 +14,10 @@ import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
 import {TogetherBanner} from './screens/account/together';
 import {MusicPlayerContext} from './screens/music/context';
-import {colors, gutter, type, sheet} from './theme';
+import {NowPlayingChip} from './screens/music/parts';
+import {color} from '@rabbit-ears/core/data';
+import {Icon} from './icon';
+import {colors, sheet} from './theme';
 import {useReady} from './ready';
 
 /** The library kinds the household has, as the replica holds them. */
@@ -142,60 +145,77 @@ function Bar(p: {
 }) {
   const model = useModel();
   const nav = useNav();
+  const profile = model.profile;
   return (
     <FocusRow style={styles.bar}>
-      {p.tabs.map((t) => (
+      {/* On every tab, as on Android TV, so Left from the first tab reaches it. */}
+      <View style={[styles.spacer, styles.start]}>
+        <NowPlayingChip />
+      </View>
+      <View style={styles.pill}>
+        {p.tabs.map((t) => (
+          <Focusable
+            key={t.key}
+            testID={`tab-${t.key}`}
+            label={t.title}
+            hint={`Shows ${t.title}`}
+            preferred={p.reclaim && t.key === p.tab}
+            onFocus={() => {
+              // Focus landing on the shown tab, as at launch, leaves its screen free to take it.
+              if (t.key !== p.tab) p.onBar(true);
+              else if (p.reclaim) p.onReclaimed();
+              p.onTab(t.key);
+            }}
+            onBlur={() => p.onBar(false)}
+            style={[styles.tab, t.key === p.tab && styles.tabCurrent]}
+            focusedStyle={styles.tabFocused}>
+            {(focused) => {
+              const tint = focused ? colors.ground : t.key === p.tab ? colors.text : colors.tabText;
+              return (
+                <>
+                  {t.key === 'search' ? <Icon name="search" size={28} color={tint} /> : null}
+                  <Text style={[styles.tabText, {color: tint}]}>{t.title}</Text>
+                </>
+              );
+            }}
+          </Focusable>
+        ))}
+      </View>
+      <View style={[styles.spacer, styles.end]}>
         <Focusable
-          key={t.key}
-          testID={`tab-${t.key}`}
-          label={t.title}
-          hint={`Shows ${t.title}`}
-          preferred={p.reclaim && t.key === p.tab}
-          onFocus={() => {
-            // Focus landing on the shown tab, as at launch, leaves its screen free to take it.
-            if (t.key !== p.tab) p.onBar(true);
-            else if (p.reclaim) p.onReclaimed();
-            p.onTab(t.key);
-          }}
-          onBlur={() => p.onBar(false)}
-          style={styles.tab}
-          focusedStyle={styles.tabFocused}>
-          {(focused) => (
-            <Text
-              style={[
-                styles.tabText,
-                t.key === p.tab && styles.tabActive,
-                focused && styles.tabTextFocused,
-              ]}>
-              {t.title}
-            </Text>
+          label="Preferences"
+          hint="Opens Preferences"
+          onPress={() => nav.push({name: 'preferences'})}
+          style={[styles.avatar, {backgroundColor: profile?.color ?? color(profile?.id ?? '')}]}
+          focusedStyle={styles.avatarFocused}>
+          {() => (
+            <Text style={styles.initial}>{(profile?.name ?? '').slice(0, 1).toUpperCase()}</Text>
           )}
         </Focusable>
-      ))}
-      <View style={styles.spacer} />
-      <Focusable
-        label="Preferences"
-        hint="Opens Preferences"
-        onPress={() => nav.push({name: 'preferences'})}
-        style={styles.tab}
-        focusedStyle={styles.tabFocused}>
-        {(focused) => (
-          <Text style={[styles.tabText, focused && styles.tabTextFocused]}>
-            {model.profile?.name ?? ''}
-          </Text>
-        )}
-      </Focusable>
+      </View>
     </FocusRow>
   );
 }
 
 const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
-  bar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: gutter, paddingTop: 40},
-  tab: {paddingHorizontal: 24, paddingVertical: 10, borderRadius: 28, marginRight: 8},
-  tabFocused: {backgroundColor: colors.focus},
-  tabText: {color: colors.secondary, fontSize: type.body, fontWeight: '600'},
-  tabActive: {color: colors.text},
-  tabTextFocused: {color: colors.ground},
+  bar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 80, paddingTop: 70},
+  pill: {flexDirection: 'row', backgroundColor: colors.bar, borderRadius: 68, padding: 6, gap: 4},
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 56,
+    paddingHorizontal: 26,
+    borderRadius: 28,
+  },
+  tabCurrent: {backgroundColor: colors.tabCurrent},
+  tabFocused: {backgroundColor: colors.focus, transform: [{scale: 1.08}]},
+  tabText: {fontSize: 24, fontWeight: '600'},
   spacer: {flex: 1},
+  start: {alignItems: 'flex-start'},
+  end: {alignItems: 'flex-end'},
+  avatar: {width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center'},
+  avatarFocused: {transform: [{scale: 1.14}]},
+  initial: {color: colors.text, fontSize: 28, fontWeight: '700'},
 });

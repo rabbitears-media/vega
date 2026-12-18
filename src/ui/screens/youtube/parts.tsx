@@ -35,35 +35,6 @@ export function Message(p: {children: ReactNode}) {
   return <Text style={styles.message}>{p.children}</Text>;
 }
 
-/** A segmented choice, the active one marked. */
-export function Chip(p: {
-  title: string;
-  active?: boolean;
-  preferred?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Focusable
-      label={p.title}
-      hint={`Shows ${p.title}`}
-      preferred={p.preferred}
-      onPress={p.onPress}
-      style={[styles.chip, p.active && styles.chipActive]}
-      focusedStyle={styles.chipFocused}>
-      {(focused) => (
-        <Text
-          style={[
-            styles.chipText,
-            (p.active || focused) && styles.chipTextOn,
-            focused && styles.chipTextFocused,
-          ]}>
-          {p.title}
-        </Text>
-      )}
-    </Focusable>
-  );
-}
-
 function Art(p: {
   uri?: string;
   label: string;
@@ -87,7 +58,11 @@ function Progress({video, style}: {video: Video; style?: object}) {
     video.positionMs > 0 && video.durationMs && !video.watched
       ? Math.min(1, video.positionMs / video.durationMs)
       : 0;
-  return done ? <View style={[styles.progress, style, {width: `${done * 100}%`}]} /> : null;
+  return done ? (
+    <View style={styles.track}>
+      <View style={[styles.progress, style, {width: `${done * 100}%`}]} />
+    </View>
+  ) : null;
 }
 
 export function VideoArt(p: {video: Video; style: object}) {
@@ -109,15 +84,13 @@ export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: 
       preferred={p.preferred}
       label={video.title}
       hint="Opens the video"
-      focusedStyle={styles.tileFocused}
+      focusedStyle={styles.lift}
       style={styles.tile}
       onPress={() => nav.push({name: 'video', params: {id: video.id}})}>
-      {(focused) => (
+      {() => (
         <>
-          <View style={[styles.frame, focused && styles.frameFocused]}>
-            <VideoArt video={video} style={styles.thumb} />
-          </View>
-          <Text numberOfLines={1} style={[styles.title, focused && styles.titleFocused]}>
+          <VideoArt video={video} style={styles.thumb} />
+          <Text numberOfLines={1} style={styles.title}>
             {video.title}
           </Text>
           <Text numberOfLines={1} style={styles.line}>
@@ -137,20 +110,19 @@ export function ChannelTile(p: {channel: Channel; preferred?: boolean}) {
       preferred={p.preferred}
       label={channel.title}
       hint="Opens the channel"
-      focusedStyle={styles.tileFocused}
+      focusedStyle={styles.lift}
       style={[styles.tile, styles.channelTile]}
       onPress={() => nav.push({name: 'channel', params: {id: channel.id}})}>
-      {(focused) => (
+      {() => (
         <>
-          <View style={[styles.avatarFrame, focused && styles.frameFocused]}>
-            <Art uri={channel.posterUrl} label={channel.title} round style={styles.avatar}>
-              {channel.unwatchedCount > 0 ? <WatchDot status="unwatched" /> : null}
-            </Art>
+          <View style={styles.avatar}>
+            <Art uri={channel.posterUrl} label={channel.title} round style={styles.avatarArt} />
+            {channel.unwatchedCount > 0 ? <WatchDot status="unwatched" /> : null}
           </View>
-          <Text numberOfLines={1} style={[styles.title, focused && styles.titleFocused]}>
+          <Text numberOfLines={1} style={[styles.title, styles.centered]}>
             {channel.title}
           </Text>
-          <Text numberOfLines={1} style={styles.line}>
+          <Text numberOfLines={1} style={[styles.line, styles.centered]}>
             {`${channel.videoCount} ${channel.videoCount === 1 ? 'video' : 'videos'}`}
           </Text>
         </>
@@ -161,42 +133,44 @@ export function ChannelTile(p: {channel: Channel; preferred?: boolean}) {
 
 export const headerStyles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
-  content: {paddingHorizontal: gutter, paddingTop: 60, paddingBottom: 80},
+  content: {paddingHorizontal: gutter, paddingTop: 80, paddingBottom: 80},
   head: {flexDirection: 'row', marginBottom: 48},
   headText: {flex: 1, marginLeft: 48},
-  name: {color: colors.text, fontSize: 64, fontWeight: '700'},
-  meta: {color: colors.secondary, fontSize: type.body, marginTop: 8},
-  actions: {flexDirection: 'row', marginTop: 28},
-  overview: {color: colors.secondary, fontSize: type.body, marginTop: 24},
-  section: {color: colors.text, fontSize: type.heading, fontWeight: '600', marginBottom: 20},
-  link: {alignSelf: 'flex-start', marginTop: 4, paddingVertical: 4},
+  name: {color: colors.text, fontSize: 48, fontWeight: '700', lineHeight: 60},
+  meta: {color: colors.dim, fontSize: type.body, marginTop: 8},
+  actions: {flexDirection: 'row', alignItems: 'center', marginTop: 28},
+  span: {color: colors.secondary, fontSize: 26, maxWidth: 560, marginRight: 24},
+  overview: {color: colors.secondary, fontSize: type.body, lineHeight: 40, marginTop: 24},
+  section: {color: colors.text, fontSize: 34, fontWeight: '700', marginBottom: 20},
+  link: {alignSelf: 'flex-start', marginTop: 8, paddingVertical: 4},
   linkText: {color: colors.accent, fontSize: type.body},
 });
 
 const TILE = 400;
-const GAP = 32;
+const GAP = 40;
 
 const styles = sheet({
   message: {color: colors.secondary, fontSize: type.heading, margin: gutter},
-  chip: {paddingHorizontal: 32, paddingVertical: 12, borderRadius: 12, marginRight: 16},
-  chipActive: {backgroundColor: colors.raised},
-  chipFocused: {backgroundColor: colors.focus},
-  chipText: {color: colors.secondary, fontSize: type.body, fontWeight: '600'},
-  chipTextOn: {color: colors.text},
-  chipTextFocused: {color: colors.ground},
-  art: {backgroundColor: colors.raised, overflow: 'hidden'},
+  art: {backgroundColor: colors.raised, overflow: 'hidden', borderRadius: 16},
   round: {borderRadius: 1000},
   image: {width: '100%', height: '100%'},
-  progress: {position: 'absolute', left: 0, bottom: 0, height: 8, backgroundColor: colors.accent},
+  track: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 8,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  progress: {height: 8, backgroundColor: colors.accent},
   tile: {width: TILE, marginRight: GAP, marginBottom: 40},
   channelTile: {alignItems: 'center'},
-  tileFocused: {},
-  frame: {borderRadius: 12, borderWidth: 4, borderColor: 'transparent', overflow: 'hidden'},
-  frameFocused: {borderColor: colors.focus},
-  thumb: {width: TILE - 8, height: ((TILE - 8) * 9) / 16},
-  avatarFrame: {borderRadius: 1000, borderWidth: 4, borderColor: 'transparent', padding: 4},
-  avatar: {width: 220, height: 220},
-  title: {color: colors.secondary, fontSize: type.body, fontWeight: '600', marginTop: 12},
-  titleFocused: {color: colors.text},
-  line: {color: colors.secondary, fontSize: type.small, marginTop: 2},
+  // A lift with no fill, as on Android TV; the grid leaves room for it.
+  lift: {transform: [{scale: 1.1}]},
+  thumb: {width: TILE, height: (TILE * 9) / 16},
+  avatar: {width: 240, height: 240},
+  avatarArt: {width: 240, height: 240},
+  title: {color: colors.text, fontSize: 26, fontWeight: '500', lineHeight: 34, marginTop: 12},
+  line: {color: colors.dim, fontSize: 24, lineHeight: 32},
+  centered: {textAlign: 'center'},
 });

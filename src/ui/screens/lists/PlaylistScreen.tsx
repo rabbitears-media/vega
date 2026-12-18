@@ -20,7 +20,9 @@ import {
 } from '../../../app/lists';
 import {ALL} from '../../../app/music';
 import {playRoute} from '../../../app/watch';
-import {Button, Focusable} from '../../focus';
+import {Button, Focusable, FocusRow} from '../../focus';
+import {Icon} from '../../icon';
+import {StarButton, WatchedButton} from '../../controls';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -130,91 +132,104 @@ export function PlaylistScreen({params}: {params: Params}) {
   const watched = allWatched(entries);
   const marked = entries.some((e) => e.status !== undefined);
   const first = order[0];
-  return (
-    <View style={styles.page}>
-      <View style={styles.summary}>
-        <Art
-          model={model}
-          url={playlist.imageUrl ?? playlist.posterUrl}
-          style={music ? styles.coverSquare : styles.cover}
-        />
+  const status = watched
+    ? 'watched'
+    : entries.some((e) => e.status === 'partial' || e.status === 'watched')
+    ? 'partial'
+    : 'unwatched';
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.titleRow}>
         <Text numberOfLines={2} style={styles.name}>
           {playlist.name}
         </Text>
-        {playlist.smart ? <Text style={styles.badge}>Smart</Text> : null}
-        <Text style={styles.sub}>{summary(playlist)}</Text>
-        {playlist.ownerName ? (
-          <Text style={styles.sub}>{`Shared by ${playlist.ownerName}`}</Text>
-        ) : null}
-        <View style={styles.controls}>
-          {order.length ? (
-            <Button
-              title={play.label}
-              preferred
-              hint={music ? 'Plays the playlist' : play.span ?? 'Plays the playlist'}
-              onPress={() => playAll()}
-            />
-          ) : null}
-          {order.length ? <Button title="Shuffle" onPress={() => playAll(true)} /> : null}
-          {!music && marked && order.length ? (
-            <Button
-              title={watched ? MARK_UNWATCHED : MARK_WATCHED}
-              onPress={() =>
-                marks.watched(
-                  order.map((r) => r.itemId),
-                  !watched,
-                )
-              }
-            />
-          ) : null}
-          <Button
-            title={favorite ? 'Unstar' : 'Star'}
-            hint={
-              favorite ? 'Takes the playlist out of favorites' : 'Adds the playlist to favorites'
-            }
-            onPress={() => marks.favorite(id, !favorite)}
-          />
-        </View>
-        {!music && !playlist.smart && place?.resumes && first ? (
-          <View style={styles.controls}>
-            <Button
-              title="Start over"
-              onPress={() =>
-                run('start over', async () => {
-                  await writes.moveTo(id, 0, first.itemId, {restart: true});
-                  start(0, 0);
-                })
-              }
-            />
-            <Button
-              title="Skip to next"
-              onPress={() => {
-                const next = order[place.index + 1];
-                return run('skip to the next', () =>
-                  writes.moveTo(id, place.index, order[place.index].itemId, {
-                    skip: true,
-                    landing: next && {index: place.index + 1, itemId: next.itemId},
-                  }),
-                );
-              }}
-            />
-            <Button
-              title="Clear progress"
-              onPress={() => run('clear progress', () => writes.clearPlace(id))}
-            />
+        {playlist.smart ? (
+          <View accessible aria-label="Smart" style={styles.smart}>
+            <Icon name="sparkle" size={28} />
           </View>
         ) : null}
-        {!music && place?.resumes && play.span ? (
-          <Text style={styles.span}>{play.span}</Text>
-        ) : null}
       </View>
+      <Text style={styles.sub}>{summary(playlist)}</Text>
+      {playlist.ownerName ? (
+        <Text style={styles.sub}>{`Shared by ${playlist.ownerName}`}</Text>
+      ) : null}
+      <FocusRow style={styles.controls}>
+        {order.length ? (
+          <Button
+            title={play.label}
+            icon="play"
+            primary
+            preferred
+            hint={music ? 'Plays the playlist' : play.span ?? 'Plays the playlist'}
+            onPress={() => playAll()}
+          />
+        ) : null}
+        {!music && place?.resumes && play.span ? (
+          <Text numberOfLines={1} style={styles.span}>
+            {play.span}
+          </Text>
+        ) : null}
+        {order.length ? (
+          <Button title="Shuffle" icon="shuffle" iconOnly onPress={() => playAll(true)} />
+        ) : null}
+        {!music && marked && order.length ? (
+          <WatchedButton
+            status={status}
+            label={watched ? MARK_UNWATCHED : MARK_WATCHED}
+            onPress={() =>
+              marks.watched(
+                order.map((r) => r.itemId),
+                !watched,
+              )
+            }
+          />
+        ) : null}
+        <StarButton
+          on={!!favorite}
+          label={favorite ? 'Unstar' : 'Star'}
+          hint={favorite ? 'Takes the playlist out of favorites' : 'Adds the playlist to favorites'}
+          onPress={() => marks.favorite(id, !favorite)}
+        />
+      </FocusRow>
+      {!music && !playlist.smart && place?.resumes && first ? (
+        <FocusRow style={styles.controls}>
+          <Button
+            title="Start over"
+            onPress={() =>
+              run('start over', async () => {
+                await writes.moveTo(id, 0, first.itemId, {restart: true});
+                start(0, 0);
+              })
+            }
+          />
+          <Button
+            title="Skip to next"
+            onPress={() => {
+              const next = order[place.index + 1];
+              return run('skip to the next', () =>
+                writes.moveTo(id, place.index, order[place.index].itemId, {
+                  skip: true,
+                  landing: next && {index: place.index + 1, itemId: next.itemId},
+                }),
+              );
+            }}
+          />
+          <Button
+            title="Clear progress"
+            onPress={() => run('clear progress', () => writes.clearPlace(id))}
+          />
+        </FocusRow>
+      ) : null}
+    </View>
+  );
+  return (
+    <View style={styles.page}>
       {music ? (
         <View style={styles.chip}>
           <NowPlayingChip />
         </View>
       ) : null}
       <FlatList
-        style={styles.list}
         data={entries}
         keyExtractor={(e) => e.id}
         initialNumToRender={10}
@@ -222,6 +237,8 @@ export function PlaylistScreen({params}: {params: Params}) {
         windowSize={5}
         removeClippedSubviews
         updateCellsBatchingPeriod={50}
+        contentContainerStyle={styles.content}
+        ListHeaderComponent={header}
         ListEmptyComponent={<Text style={styles.sub}>Nothing in this playlist yet.</Text>}
         renderItem={({item}) => (
           <Row entry={item} current={item.id === current} onPress={() => playEntry(item)} />
@@ -237,10 +254,10 @@ function Row(p: {entry: EntryRow; current: boolean; onPress: () => void}) {
   const wide = entry.kind === 'video' || entry.kind === 'channel';
   const square = entry.kind === 'song' || entry.kind === 'album' || entry.kind === 'artist';
   const size = square
-    ? {width: px(72), height: px(72)}
+    ? {width: px(96), height: px(96)}
     : wide
-    ? {width: px(128), height: px(72)}
-    : {width: px(56), height: px(84)};
+    ? {width: px(170), height: px(96)}
+    : {width: px(64), height: px(96)};
   return (
     <Focusable
       label={entry.title}
@@ -250,9 +267,15 @@ function Row(p: {entry: EntryRow; current: boolean; onPress: () => void}) {
       focusedStyle={styles.rowFocused}>
       {(focused) => (
         <>
-          <Text style={[styles.number, p.current && styles.accent]}>
-            {p.current ? '▶' : String(entry.position + 1)}
-          </Text>
+          <View style={styles.number}>
+            {p.current ? (
+              <Icon name="play" size={28} color={focused ? colors.ground : colors.accent} />
+            ) : (
+              <Text style={[styles.numberText, focused && styles.onLight]}>
+                {String(entry.position + 1)}
+              </Text>
+            )}
+          </View>
           <Art model={model} url={entry.posterUrl} style={[styles.thumb, size]}>
             {entry.status === 'unwatched' ? <View style={styles.unwatched} /> : null}
             {entry.status === 'partial' ? <View style={styles.partial} /> : null}
@@ -263,12 +286,10 @@ function Row(p: {entry: EntryRow; current: boolean; onPress: () => void}) {
             ) : null}
           </Art>
           <View style={styles.text}>
-            <Text
-              numberOfLines={1}
-              style={[styles.title, p.current && styles.accent, focused && styles.titleFocused]}>
+            <Text numberOfLines={1} style={[styles.title, focused && styles.onLight]}>
               {entry.title}
             </Text>
-            <Text numberOfLines={1} style={styles.detail}>
+            <Text numberOfLines={1} style={[styles.detail, focused && styles.detailOnLight]}>
               {entry.detail}
             </Text>
           </View>
@@ -280,74 +301,57 @@ function Row(p: {entry: EntryRow; current: boolean; onPress: () => void}) {
 
 const styles = sheet({
   chip: {position: 'absolute', top: 40, right: gutter},
-  page: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: colors.ground,
-    paddingTop: 120,
-    paddingLeft: gutter,
-  },
+  page: {flex: 1, backgroundColor: colors.ground},
+  content: {paddingTop: 80, paddingHorizontal: gutter, paddingBottom: 80},
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
-  summary: {width: 760, paddingRight: 60},
-  cover: {width: 280, height: 420},
-  coverSquare: {width: 420, height: 420},
-  name: {color: colors.text, fontSize: 64, fontWeight: '700', marginTop: 28},
-  badge: {
-    color: colors.text,
-    backgroundColor: colors.raised,
-    fontSize: 22,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 6,
-    overflow: 'hidden',
-    marginTop: 12,
+  header: {marginBottom: 32},
+  titleRow: {flexDirection: 'row', alignItems: 'center'},
+  name: {color: colors.text, fontSize: 48, fontWeight: '700', lineHeight: 60, flexShrink: 1},
+  smart: {
+    marginLeft: 16,
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: colors.tonal,
   },
-  sub: {color: colors.secondary, fontSize: type.body, marginTop: 8},
-  span: {color: colors.secondary, fontSize: type.small, marginTop: 16},
-  controls: {flexDirection: 'row', flexWrap: 'wrap', marginTop: 28},
-  list: {flex: 1, paddingRight: gutter},
+  sub: {color: colors.dim, fontSize: type.body, marginTop: 6},
+  span: {color: colors.secondary, fontSize: 26, maxWidth: 560, marginRight: 24},
+  controls: {flexDirection: 'row', alignItems: 'center', marginTop: 28},
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 22,
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 3,
-    borderColor: 'transparent',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginBottom: 12,
   },
-  rowCurrent: {backgroundColor: 'rgba(245,197,24,0.08)'},
-  rowFocused: {borderColor: colors.focus},
-  number: {
-    color: colors.secondary,
-    fontSize: type.body,
-    width: 56,
-    textAlign: 'right',
-    marginRight: 24,
-  },
-  accent: {color: colors.accent},
-  thumb: {marginRight: 24, borderRadius: 8},
+  rowCurrent: {backgroundColor: colors.raised},
+  // A lit row, as on Android TV: dark content on the light fill.
+  rowFocused: {backgroundColor: colors.focus, transform: [{scale: 1.03}]},
+  number: {width: 56, alignItems: 'flex-end', marginRight: 24},
+  numberText: {color: colors.secondary, fontSize: type.body},
+  thumb: {marginRight: 24, borderRadius: 12},
   text: {flex: 1},
-  title: {color: colors.secondary, fontSize: 32, fontWeight: '600'},
-  titleFocused: {color: colors.text},
-  detail: {color: colors.secondary, fontSize: type.small, marginTop: 2},
+  title: {color: colors.text, fontSize: 30, fontWeight: '500'},
+  detail: {color: colors.dim, fontSize: 24, marginTop: 2},
+  onLight: {color: colors.ground},
+  detailOnLight: {color: 'rgba(28,28,30,0.7)'},
   unwatched: {
     position: 'absolute',
     top: 4,
     right: 4,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: colors.accent,
   },
   partial: {
     position: 'absolute',
     top: 4,
     right: 4,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 3,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 4,
     borderColor: colors.accent,
   },
   bar: {
@@ -355,8 +359,8 @@ const styles = sheet({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 6,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    height: 8,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
-  barFill: {height: 6, backgroundColor: colors.accent},
+  barFill: {height: 8, backgroundColor: colors.accent},
 });

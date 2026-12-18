@@ -4,9 +4,10 @@
 // of reach leaves those out and is no error to the viewer.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
-import {language} from '@rabbit-ears/core/format';
+import {formatParts, join, language} from '@rabbit-ears/core/format';
 import {editable} from '@rabbit-ears/core/playlists';
 import {getProgress} from '@rabbit-ears/core/progress';
+import {mbps, resolutionLabel} from '@rabbit-ears/core/quality';
 import {uuid, type Db} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
 import {patchStates, readFavorites, readWatchStates, type WatchState} from './watch';
@@ -18,6 +19,15 @@ export type Collection = Schemas['Collection'];
 export type Person = Schemas['Person'];
 export type Related = Schemas['ItemRelated'];
 export type Track = Schemas['Track'];
+export type Verdict = Schemas['Verdict'];
+export type Snapshot = Schemas['CapabilitySnapshot'];
+
+/** A media file as the details page describes it: its tracks and what the file itself says. */
+export interface Media {
+  tracks: Track[];
+  bitrate?: number;
+  sizeBytes?: number;
+}
 
 // The profile, bound once and named by number in every query here.
 const ME = "unhex(?1, '-')";
@@ -280,7 +290,7 @@ const CHANNELS: Record<number, string> = {1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '
 
 /** "English · 5.1"; a track with no language shows only its sound. */
 export function audioLabel(t: Track): string {
-  const sound = CHANNELS[t.channels ?? 0] ?? t.codec.toUpperCase();
+  const sound = t.channels ? CHANNELS[t.channels] ?? `${t.channels} ch` : t.codec.toUpperCase();
   return /^(und)?([-_]|$)/i.test(t.language ?? '') ? sound : `${language(t.language)} · ${sound}`;
 }
 
@@ -290,7 +300,7 @@ async function readTracks(db: Db, mediaFileId: string): Promise<Track[]> {
     `SELECT ${uuid(
       'id',
     )} AS id, stream_index, kind, codec, profile, language, title, is_default, is_forced,
-       width, height, hdr_format, channels FROM track WHERE media_file_id = unhex(?1, '-') ORDER BY stream_index`,
+       width, height, hdr_format, channels, channel_layout FROM track WHERE media_file_id = unhex(?1, '-') ORDER BY stream_index`,
     [mediaFileId],
   );
   return rows.map(
@@ -308,9 +318,43 @@ async function readTracks(db: Db, mediaFileId: string): Promise<Track[]> {
         ...(r.width !== null && {width: Number(r.width)}),
         ...(r.height !== null && {height: Number(r.height)}),
         ...(r.channels !== null && {channels: Number(r.channels)}),
+        ...(text(r.channel_layout) && {channelLayout: String(r.channel_layout)}),
         ...(text(r.hdr_format) && {hdrFormat: String(r.hdr_format)}),
       } as unknown as Track),
   );
+}
+
+async function readMedia(db: Db, mediaFileId: string): Promise<Media> {
+  const [file] = await db.all(
+    "SELECT size_bytes, bitrate FROM media_file WHERE id = unhex(?1, '-')",
+    [mediaFileId],
+  );
+  return {
+    tracks: await readTracks(db, mediaFileId),
+    ...(file && {sizeBytes: Number(file.size_bytes)}),
+    ...(file && file.bitrate !== null && {bitrate: Number(file.bitrate)}),
+  };
+}
+
+/** `4K HDR10 · HEVC · 38 Mb/s`: what the Video row says of a file; none without a video track. */
+export function videoLine(m: Media): string | undefined {
+  const video = m.tracks.find((t) => t.kind === 'video');
+  if (!video) return undefined;
+  const hdr = formatParts([video]).find((p) => p.icon === 'sun')?.text;
+  return join(
+    [resolutionLabel(video.width ?? 0, video.height ?? 0), hdr].filter(Boolean).join(' '),
+    video.codec.toUpperCase(),
+    m.bitrate && mbps(m.bitrate),
+  );
+}
+
+/** Decimal units to one place: `110.6 MB`. */
+export function fileSize(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let n = bytes;
+  let i = 0;
+  for (; n >= 1000 && i < units.length - 1; i++) n /= 1000;
+  return i === 0 ? `${bytes} B` : `${n.toFixed(1)} ${units[i]}`;
 }
 
 /** The item's largest file, which Play uses when its editions are not known. */
@@ -328,6 +372,8 @@ export interface DetailOptions {
   replica: Replica;
   profileId: string;
   itemId: string;
+  /** What this device decodes and shows, for the verdict on how play would go; without it there is none. */
+  snapshot?: () => Promise<Snapshot>;
 }
 
 /**
@@ -352,8 +398,10 @@ export class DetailModel {
   /** The item's editions, default first; empty until the server answers. */
   editions: Edition[] = [];
   related: Related | undefined;
-  /** The tracks of the file Play uses, by media file id; the edition's first copy, else the item's first file. */
-  private tracks = new Map<string, Track[]>();
+  /** How play would go on this device; undefined until the server says. */
+  verdict: Verdict | undefined;
+  /** The files Play may use, by media file id: each edition's first copy, else the item's first file. */
+  private media = new Map<string, Media>();
   private fileOf = new Map<string, string>();
   private listeners = new Set<() => void>();
   private asked = false;
@@ -365,10 +413,14 @@ export class DetailModel {
     return () => this.listeners.delete(listener);
   }
 
-  /** The tracks of an edition's first copy, or of the item's first file where editions are not known. */
-  tracksOf(editionId?: string): Track[] {
+  /** An edition's first copy, or the item's first file where editions are not known. */
+  mediaOf(editionId?: string): Media {
     const copy = this.editions.find((e) => e.id === editionId)?.copies[0]?.mediaFileId;
-    return this.tracks.get(copy ?? this.fileOf.get(this.o.itemId) ?? '') ?? [];
+    return this.media.get(copy ?? this.fileOf.get(this.o.itemId) ?? '') ?? {tracks: []};
+  }
+
+  tracksOf(editionId?: string): Track[] {
+    return this.mediaOf(editionId).tracks;
   }
 
   /** Reads the replica, then asks the server once for the editions and related titles. */
@@ -425,7 +477,7 @@ export class DetailModel {
           credits: {cast: [], crew: []} as Credits,
           collections: [] as Collection[],
           file: undefined as string | undefined,
-          tracks: [] as Track[],
+          media: undefined as Media | undefined,
         };
         const seen = `i.id ${SEEN}`;
         if (item.kind === 'show') {
@@ -457,7 +509,7 @@ export class DetailModel {
           out.collections = await readCollections(db, profileId, undefined, itemId);
         if (item.kind === 'movie' || item.kind === 'episode') {
           out.file = await firstFile(db, itemId);
-          if (out.file) out.tracks = await readTracks(db, out.file);
+          if (out.file) out.media = await readMedia(db, out.file);
         }
         return out;
       });
@@ -474,9 +526,9 @@ export class DetailModel {
         credits: got.credits,
         collections: got.collections,
       });
-      if (got.file) {
+      if (got.file && got.media) {
         this.fileOf.set(itemId, got.file);
-        this.tracks.set(got.file, got.tracks);
+        this.media.set(got.file, got.media);
       }
       const ids = [itemId, ...got.episodes.map((e) => e.id), ...got.children.map((c) => c.id)];
       this.states = await readWatchStates(replica, profileId, ids);
@@ -499,9 +551,31 @@ export class DetailModel {
     const copy = this.editions.find((e) => e.isDefault)?.copies[0]?.mediaFileId;
     const files = this.editions.flatMap((e) => e.copies.slice(0, 1).map((c) => c.mediaFileId));
     for (const id of new Set(copy ? [copy, ...files] : files))
-      if (!this.tracks.has(id))
-        this.tracks.set(id, await replica.read((db) => readTracks(db, id)).catch(() => []));
+      if (!this.media.has(id))
+        this.media.set(
+          id,
+          await replica.read((db) => readMedia(db, id)).catch(() => ({tracks: []})),
+        );
     this.set();
+    await this.judge();
+  }
+
+  /** The server's verdict on playing this title on this device, which the details page names; none out of reach. */
+  private async judge() {
+    const {api, itemId, snapshot} = this.o;
+    if (!snapshot) return;
+    try {
+      const {verdict} = await ok(
+        api.POST('/items/{itemId}/playability', {
+          params: {path: {itemId}},
+          body: await snapshot(),
+        }),
+      );
+      this.verdict = verdict;
+      this.set();
+    } catch {
+      // Without a verdict the Video row names the file alone.
+    }
   }
 }
 

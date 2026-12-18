@@ -13,6 +13,7 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import {Icon, type IconName} from './icon';
 import {colors, type, sheet} from './theme';
 
 /**
@@ -90,6 +91,10 @@ export function Focusable(p: FocusableProps) {
   );
 }
 
+/**
+ * A control, as on Android TV: tonal at rest, amber when `primary`, lifted onto a light fill
+ * on focus. `iconOnly` shows only the icon, square or `round`; `title` is then still its label.
+ */
 export function Button(p: {
   title: string;
   onPress: () => void;
@@ -99,7 +104,18 @@ export function Button(p: {
   disabled?: boolean;
   hint?: string;
   testID?: string;
+  icon?: IconName;
+  /** Shows only the icon. */
+  iconOnly?: boolean;
+  primary?: boolean;
+  /** A circle when icon-only, else a pill. */
+  round?: boolean;
+  /** What a screen reader says, when more than the title, as "See all Halloween". */
+  label?: string;
+  /** The icon's color at rest, as the accent of a partly watched mark. */
+  tint?: string;
 }) {
+  const rest = p.primary ? colors.ground : colors.text;
   return (
     <Focusable
       onPress={p.onPress}
@@ -107,13 +123,32 @@ export function Button(p: {
       onBlur={p.onBlur}
       preferred={p.preferred}
       disabled={p.disabled}
-      label={p.title}
+      label={p.label ?? p.title}
       hint={p.hint ?? p.title}
       testID={p.testID}
-      style={styles.button}
+      style={[
+        styles.button,
+        p.primary && styles.primary,
+        p.iconOnly && styles.square,
+        p.round && styles.round,
+        p.disabled && styles.disabled,
+      ]}
       focusedStyle={styles.buttonFocused}>
       {(focused) => (
-        <Text style={[styles.buttonText, focused && styles.buttonTextFocused]}>{p.title}</Text>
+        <>
+          {p.icon ? (
+            <Icon
+              name={p.icon}
+              size={p.iconOnly ? 40 : 36}
+              color={focused ? colors.ground : p.tint ?? rest}
+            />
+          ) : null}
+          {p.iconOnly ? null : (
+            <Text style={[styles.buttonText, {color: focused ? colors.ground : rest}]}>
+              {p.title}
+            </Text>
+          )}
+        </>
       )}
     </Focusable>
   );
@@ -170,13 +205,20 @@ const styles = sheet({
   fieldFocused: {borderColor: colors.focus},
   lift: {transform: [{scale: 1.08}]},
   button: {
-    paddingHorizontal: 36,
-    paddingVertical: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 76,
+    paddingHorizontal: 32,
     borderRadius: 12,
-    backgroundColor: colors.raised,
-    marginRight: 20,
+    backgroundColor: colors.tonal,
+    marginRight: 24,
+    gap: 16,
   },
-  buttonFocused: {backgroundColor: colors.focus, transform: [{scale: 1.05}]},
-  buttonText: {color: colors.text, fontSize: type.body},
-  buttonTextFocused: {color: colors.ground},
+  primary: {backgroundColor: colors.accent},
+  square: {width: 76, paddingHorizontal: 0},
+  round: {borderRadius: 38},
+  disabled: {opacity: 0.38},
+  buttonFocused: {backgroundColor: colors.focus, transform: [{scale: 1.08}]},
+  buttonText: {fontSize: type.body, fontWeight: '600'},
 });

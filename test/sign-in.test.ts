@@ -1,5 +1,13 @@
 import {API_BASE} from '@rabbit-ears/core';
-import {PLATFORM, linkAddress, runLink, type LinkState} from '../src/app/link';
+import {
+  PLATFORM,
+  clock,
+  codeParts,
+  linkAddress,
+  linkStatus,
+  runLink,
+  type LinkState,
+} from '../src/app/link';
 import {candidates, findServer, parseAddress} from '../src/app/server';
 import {BASE, FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
@@ -78,4 +86,30 @@ test('the address to type is the public one when the server names it', () => {
   expect(linkAddress('http://10.0.0.7:8477', 'https://media.example.com/')).toBe(
     'media.example.com/link',
   );
+});
+
+test('a code splits at its dash, and a code without one stays whole', () => {
+  expect(codeParts('K7QX-2MPD')).toEqual(['K7QX', '2MPD']);
+  expect(codeParts('K7QX2M')).toEqual(['K7QX2M', undefined]);
+});
+
+test('seconds read as a clock, to the hour when there is one', () => {
+  expect([clock(0), clock(59), clock(61), clock(600), clock(3725), clock(-4)]).toEqual([
+    '0:00',
+    '0:59',
+    '1:01',
+    '10:00',
+    '1:02:05',
+    '0:00',
+  ]);
+});
+
+test('the link status counts the code down, and says how each end came', () => {
+  const link = {code: 'K7QX2M'} as never;
+  const waiting: LinkState = {kind: 'waiting', link, qr: 'qr'};
+  expect(linkStatus(waiting, 125)).toBe('Waiting for approval. This code expires in 2:05.');
+  expect(linkStatus(waiting, 0)).toBe('This code expired.');
+  expect(linkStatus({kind: 'starting'})).toBe('Getting a code.');
+  expect(linkStatus({kind: 'denied'})).toBe('This code was turned down.');
+  expect(linkStatus({kind: 'failed', message: 'No route.'})).toBe('No route.');
 });

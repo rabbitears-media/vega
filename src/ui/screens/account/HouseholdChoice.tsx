@@ -4,7 +4,9 @@ import type {Schemas} from '@rabbit-ears/core';
 import React, {useState} from 'react';
 import {Text, View} from 'react-native';
 import {Focusable} from '../../focus';
+import {Icon} from '../../icon';
 import {colors, gutter, type, sheet} from '../../theme';
+import {detailColor} from './parts';
 
 export function HouseholdChoiceScreen(p: {
   /** The adult's households, their own first. */
@@ -37,37 +39,58 @@ export function HouseholdChoiceScreen(p: {
             preferred={i === 0}
             disabled={busy}
             onPress={() => pick(h)}
-            style={styles.row}
+            style={[styles.row, busy && styles.busy]}
             focusedStyle={styles.rowFocused}>
             {(focused) => (
-              <View>
-                <Text
-                  style={[
-                    styles.name,
-                    focused && styles.nameFocused,
-                  ]}>{`${h.name}’s household`}</Text>
-                <Text style={[styles.sub, focused && styles.nameFocused]}>
-                  {i === 0 ? 'Yours' : 'Visiting'}
-                </Text>
-              </View>
+              <>
+                <Icon name="home" size={44} color={focused ? colors.ground : colors.text} />
+                <View style={styles.text}>
+                  <Text
+                    style={[
+                      styles.name,
+                      focused && styles.onLight,
+                    ]}>{`${h.name}’s household`}</Text>
+                  <Text style={[styles.sub, {color: detailColor(focused, colors.dim)}]}>
+                    {i === 0 ? 'Yours' : 'Visiting'}
+                  </Text>
+                </View>
+              </>
             )}
           </Focusable>
         ))}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
-      <Text style={styles.sub}>Your choice will be remembered on this Fire TV.</Text>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Text style={styles.note}>Your choice will be remembered on this Fire TV.</Text>
     </View>
   );
 }
 
 const styles = sheet({
-  page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter + 24, paddingTop: 120},
-  title: {color: colors.text, fontSize: type.title, fontWeight: '700'},
-  list: {marginVertical: 44, width: 1000},
-  row: {backgroundColor: colors.raised, borderRadius: 20, padding: 34, marginBottom: 24},
-  rowFocused: {backgroundColor: colors.focus},
-  name: {color: colors.text, fontSize: type.heading, fontWeight: '700'},
-  nameFocused: {color: colors.ground},
-  sub: {color: colors.secondary, fontSize: type.body, marginTop: 4},
-  error: {color: colors.error, fontSize: type.body},
+  page: {
+    flex: 1,
+    backgroundColor: colors.ground,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: gutter,
+    gap: 32,
+  },
+  title: {color: colors.text, fontSize: type.title, fontWeight: '700', textAlign: 'center'},
+  list: {width: 960, gap: 24},
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 34,
+    paddingHorizontal: 34,
+    paddingVertical: 24,
+    borderRadius: 20,
+    backgroundColor: colors.tonal,
+  },
+  rowFocused: {backgroundColor: colors.focus, transform: [{scale: 1.06}]},
+  busy: {opacity: 0.38},
+  text: {flex: 1},
+  name: {color: colors.text, fontSize: type.body, fontWeight: '700'},
+  onLight: {color: colors.ground},
+  sub: {fontSize: type.small},
+  error: {color: colors.accent, fontSize: type.body},
+  note: {color: colors.dim, fontSize: type.body},
 });

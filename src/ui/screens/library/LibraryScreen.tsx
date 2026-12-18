@@ -7,6 +7,7 @@ import {
   FILTERS,
   LibraryModel,
   SORTS,
+  type Audience,
   type ItemKind,
   type Title,
 } from '../../../app/library';
@@ -15,18 +16,32 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useWatchChanges} from '../lists/use-live';
 import {colors, gutter, type, sheet} from '../../theme';
+import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
 import {
-  LIST_VIEW_TITLE,
-  ListViewTiles,
-  ViewTabs,
-  useListViews,
-  type ListView,
-} from '../lists/tiles';
-import {Chip, Heading, Option, Panel} from './Menu';
-import {Tile, posterRow} from './Tile';
+  Badge,
+  Box,
+  Chosen,
+  Control,
+  ControlText,
+  Divider,
+  Item,
+  ItemText,
+  Panel,
+  Tag,
+  faint,
+  ink,
+} from './Menu';
+import {Tile, posterRowOf} from './Tile';
+import {Tabs} from '../../controls';
 import {FocusRow} from '../../focus';
+import {Icon} from '../../icon';
 
-const COLUMNS = 7;
+// Android TV's six to a line: six tiles and the gaps between them fill the width between the gutters.
+const COLUMNS = 6;
+const TILE = 254;
+const ROW = posterRowOf(TILE);
+// Room above the first row and below the last for a tile's lift.
+const LIFT_ROOM = sheet({room: {height: 28}}).room.height;
 
 /** A LibraryModel for the active profile, loading again as the replica changes. */
 function useLibrary(model: AppModel, kind: ItemKind): LibraryModel | undefined {
@@ -71,7 +86,51 @@ function useLibrary(model: AppModel, kind: ItemKind): LibraryModel | undefined {
   return library;
 }
 
-type Menu = 'filter' | 'sort';
+type PickKey = 'genre' | 'audience';
+type Menu = 'filter' | 'sort' | PickKey;
+
+/** A filter that takes one value, its Any entry first. */
+interface Pick {
+  key: PickKey;
+  name: string;
+  value?: string;
+  any: string;
+  options: {key: string; title: string}[];
+  chosen?: string;
+  set: (key?: string) => void;
+}
+
+function picksOf(library: LibraryModel): Pick[] {
+  const f = library.filters;
+  return [
+    ...(library.genres.length
+      ? [
+          {
+            key: 'genre' as const,
+            name: 'Genre',
+            value: library.genres.find((g) => g.id === f.genre)?.name,
+            any: 'Any genre',
+            options: library.genres.map((g) => ({key: g.id, title: g.name})),
+            chosen: f.genre,
+            set: (k?: string) => library.pickGenre(k),
+          },
+        ]
+      : []),
+    ...(library.offersAudience
+      ? [
+          {
+            key: 'audience' as const,
+            name: 'For',
+            value: AUDIENCES.find((a) => a.key === f.audience)?.title,
+            any: 'Anyone',
+            options: AUDIENCES.map((a) => ({key: a.key, title: a.title})),
+            chosen: f.audience,
+            set: (k?: string) => library.setAudience(k as Audience | undefined),
+          },
+        ]
+      : []),
+  ];
+}
 
 export function LibraryScreen({params}: {params: {kind?: string}}) {
   const model = useModel();
@@ -96,8 +155,12 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
   };
   const shown = library.shown;
   const start = focus ? shown.findIndex((t) => t.id === focus) : -1;
+  const picks = picksOf(library);
+  const f = library.filters;
+  const active = f.on.length + (f.genre ? 1 : 0) + (f.audience ? 1 : 0);
   const tabs = (
-    <ViewTabs
+    <Tabs
+      style={styles.tabs}
       options={[
         {key: 'titles' as const, title: kind === 'movie' ? 'Movies' : 'Shows'},
         ...lists.map((key) => ({key, title: LIST_VIEW_TITLE[key]})),
@@ -119,25 +182,83 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
     <View style={styles.page}>
       {tabs}
       <FocusRow style={styles.bar}>
-        <Text style={styles.caption} testID="library-caption">
+        {FILTERS.slice(0, 1).map((x) => (
+          <Tag
+            key={x.key}
+            testID={`library-${x.key}`}
+            title={x.title}
+            hint={f.on.includes(x.key) ? 'On' : 'Off'}
+            on={f.on.includes(x.key)}
+            onPress={() => library.toggle(x.key)}
+          />
+        ))}
+        {picks.map((pick) => (
+          <View key={pick.key}>
+            <Tag
+              testID={`library-${pick.key}`}
+              title={pick.value ? `${pick.name}: ${pick.value}` : pick.name}
+              hint={`Changes ${pick.name}`}
+              on={!!pick.value}
+              chevron
+              preferred={back === pick.key}
+              onPress={() => toggle(pick.key)}
+            />
+            {menu === pick.key ? <PickMenu pick={pick} close={close} /> : null}
+          </View>
+        ))}
+        {FILTERS.length > 1 || picks.length ? (
+          <View>
+            <Control
+              testID="library-filter"
+              label={`Filter: ${library.summary}`}
+              hint="Changes Filter"
+              preferred={back === 'filter'}
+              onPress={() => toggle('filter')}>
+              {(focused) => (
+                <>
+                  <Icon name="filter" size={36} color={ink(focused)} />
+                  <ControlText color={ink(focused)}>Filter</ControlText>
+                  {active ? <Badge count={active} /> : null}
+                </>
+              )}
+            </Control>
+            {menu === 'filter' ? (
+              <FilterMenu library={library} picks={picks} active={active} close={close} />
+            ) : null}
+          </View>
+        ) : null}
+        {active ? (
+          <Control
+            testID="library-clear"
+            label="Clear"
+            hint="Turns every filter off"
+            onPress={() => library.clear()}>
+            {(focused) => <ControlText color={ink(focused, colors.accent)}>Clear</ControlText>}
+          </Control>
+        ) : null}
+        <Text style={styles.caption} numberOfLines={1} testID="library-caption">
           {library.loaded && !library.waiting ? library.caption : ''}
         </Text>
-        <Chip
-          testID="library-filter"
-          name="Filter"
-          value={library.summary}
-          preferred={back === 'filter'}
-          onPress={() => toggle('filter')}
-        />
-        <Chip
-          testID="library-sort"
-          name="Sort"
-          value={SORTS.find((s) => s.key === library.sort)!.title}
-          preferred={back === 'sort'}
-          onPress={() => toggle('sort')}
-        />
-        {menu === 'filter' ? <FilterMenu library={library} close={close} /> : null}
-        {menu === 'sort' ? <SortMenu library={library} close={close} /> : null}
+        <View>
+          <Control
+            testID="library-sort"
+            label={`Sort: ${SORTS.find((x) => x.key === library.sort)!.title}`}
+            hint="Changes Sort"
+            preferred={back === 'sort'}
+            onPress={() => toggle('sort')}>
+            {(focused) => (
+              <>
+                <Icon name="order" size={36} color={ink(focused)} />
+                <ControlText color={faint(focused)}>Sort:</ControlText>
+                <ControlText color={ink(focused)}>
+                  {SORTS.find((x) => x.key === library.sort)!.title}
+                </ControlText>
+                <Icon name="down" size={36} color={ink(focused)} />
+              </>
+            )}
+          </Control>
+          {menu === 'sort' ? <SortMenu library={library} close={close} /> : null}
+        </View>
       </FocusRow>
       {!library.loaded ? (
         <Text style={styles.empty}>Loading…</Text>
@@ -154,15 +275,17 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
           data={shown}
           numColumns={COLUMNS}
           keyExtractor={(t) => t.id}
-          columnWrapperStyle={[styles.columns, {height: posterRow.height}]}
+          columnWrapperStyle={[styles.columns, {height: ROW.height}]}
+          contentContainerStyle={styles.grid}
           getItemLayout={(_, row) => ({
-            length: posterRow.height,
-            offset: posterRow.height * row,
+            length: ROW.height,
+            offset: LIFT_ROOM + ROW.height * row,
             index: row,
           })}
           initialScrollIndex={start > 0 ? Math.floor(start / COLUMNS) : undefined}
           renderItem={({item}) => (
             <Tile
+              width={TILE}
               title={item.title}
               line={item.line}
               art={item.poster}
@@ -194,57 +317,83 @@ interface MenuProps {
   close: (then?: () => void) => void;
 }
 
-function FilterMenu({library, close}: MenuProps) {
-  const f = library.filters;
-  const any = f.on.length > 0 || !!f.genre || !!f.audience;
+/** A pick's options, its Any entry first; `back` returns to the menu it was opened from. */
+function PickMenu({pick, close, back}: {pick: Pick; close: MenuProps['close']; back?: () => void}) {
+  const options = [{key: undefined, title: pick.any}, ...pick.options];
   return (
-    <Panel onClose={() => close()}>
-      {any ? (
-        <Option preferred title="Clear all" onPress={() => close(() => library.clear())} />
+    <Panel testID="library-menu" onClose={() => (back ? back() : close())}>
+      {back ? (
+        <Item label={pick.name} hint={`Back to Filter`} onPress={back}>
+          {(focused) => (
+            <>
+              <Icon name="back" size={48} color={ink(focused, colors.accent)} />
+              <ItemText color={ink(focused, colors.accent)}>{pick.name}</ItemText>
+            </>
+          )}
+        </Item>
       ) : null}
-      {FILTERS.map((x, i) => (
-        <Option
-          key={x.key}
-          preferred={!any && i === 0}
-          title={x.title}
-          selected={f.on.includes(x.key)}
-          onPress={() => close(() => library.toggle(x.key))}
-        />
+      {options.map((o) => (
+        <Item
+          key={o.key ?? 'any'}
+          preferred={o.key === pick.chosen}
+          label={o.title}
+          hint={o.key === pick.chosen ? 'Chosen' : 'Chooses it'}
+          onPress={() => close(() => pick.set(o.key))}>
+          {(focused) => (
+            <>
+              <ItemText color={ink(focused)}>{o.title}</ItemText>
+              {o.key === pick.chosen ? <Chosen /> : null}
+            </>
+          )}
+        </Item>
       ))}
-      {library.offersAudience ? (
+    </Panel>
+  );
+}
+
+function FilterMenu({library, picks, active, close}: MenuProps & {picks: Pick[]; active: number}) {
+  const [picking, setPicking] = useState<PickKey>();
+  const pick = picks.find((p) => p.key === picking);
+  if (pick) return <PickMenu pick={pick} close={close} back={() => setPicking(undefined)} />;
+  const f = library.filters;
+  return (
+    <Panel testID="library-menu" onClose={() => close()}>
+      {FILTERS.map((x, i) => (
+        <Item
+          key={x.key}
+          preferred={i === 0}
+          label={x.title}
+          hint={f.on.includes(x.key) ? 'Chosen' : 'Chooses it'}
+          onPress={() => close(() => library.toggle(x.key))}>
+          {(focused) => (
+            <>
+              <Box on={f.on.includes(x.key)} />
+              <ItemText color={ink(focused)}>{x.title}</ItemText>
+            </>
+          )}
+        </Item>
+      ))}
+      {picks.length ? <Divider /> : null}
+      {picks.map((p) => (
+        <Item key={p.key} label={p.name} hint={`Opens ${p.name}`} onPress={() => setPicking(p.key)}>
+          {(focused) => (
+            <>
+              <ItemText color={ink(focused)}>{p.name}</ItemText>
+              <ControlText color={faint(focused)}>{p.value ?? 'Any'}</ControlText>
+              <Icon name="ahead" size={48} color={ink(focused)} />
+            </>
+          )}
+        </Item>
+      ))}
+      {active ? (
         <>
-          <Heading>For</Heading>
-          <Option
-            title="Anyone"
-            selected={!f.audience}
-            onPress={() => close(() => library.setAudience(undefined))}
-          />
-          {AUDIENCES.map((a) => (
-            <Option
-              key={a.key}
-              title={a.title}
-              selected={f.audience === a.key}
-              onPress={() => close(() => library.setAudience(a.key))}
-            />
-          ))}
-        </>
-      ) : null}
-      {library.genres.length ? (
-        <>
-          <Heading>Genre</Heading>
-          <Option
-            title="Any genre"
-            selected={!f.genre}
-            onPress={() => close(() => library.pickGenre(undefined))}
-          />
-          {library.genres.map((g) => (
-            <Option
-              key={g.id}
-              title={g.name}
-              selected={f.genre === g.id}
-              onPress={() => close(() => library.pickGenre(g.id))}
-            />
-          ))}
+          <Divider />
+          <Item
+            label="Clear all"
+            hint="Turns every filter off"
+            onPress={() => close(() => library.clear())}>
+            {(focused) => <ItemText color={ink(focused)}>Clear all</ItemText>}
+          </Item>
         </>
       ) : null}
     </Panel>
@@ -253,37 +402,50 @@ function FilterMenu({library, close}: MenuProps) {
 
 function SortMenu({library, close}: MenuProps) {
   return (
-    <Panel onClose={() => close()}>
+    <Panel testID="library-menu" end onClose={() => close()}>
       {SORTS.map((s) => (
-        <Option
+        <Item
           key={s.key}
           preferred={s.key === library.sort}
-          title={s.title}
-          selected={s.key === library.sort}
-          onPress={() => close(() => library.setSort(s.key))}
-        />
+          label={s.title}
+          hint={s.key === library.sort ? 'Chosen' : 'Chooses it'}
+          onPress={() => close(() => library.setSort(s.key))}>
+          {(focused) => (
+            <>
+              <ItemText color={ink(focused)}>{s.title}</ItemText>
+              {s.key === library.sort ? <Chosen /> : null}
+            </>
+          )}
+        </Item>
       ))}
-      <Option
-        title="Reverse order"
-        selected={library.reversed}
-        onPress={() => close(() => library.setReversed(!library.reversed))}
-      />
+      <Item
+        label="Reverse order"
+        hint={library.reversed ? 'Chosen' : 'Chooses it'}
+        onPress={() => close(() => library.setReversed(!library.reversed))}>
+        {(focused) => (
+          <>
+            <ItemText color={ink(focused)}>Reverse order</ItemText>
+            {library.reversed ? <Chosen /> : null}
+          </>
+        )}
+      </Item>
     </Panel>
   );
 }
 
 const styles = sheet({
   page: {flex: 1},
+  tabs: {marginHorizontal: gutter, marginTop: 16, paddingVertical: 16},
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     marginHorizontal: gutter,
-    marginTop: 28,
-    marginBottom: 24,
+    paddingBottom: 8,
+    gap: 16,
     zIndex: 10,
   },
-  caption: {color: colors.secondary, fontSize: type.body, flex: 1},
-  empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
+  caption: {color: colors.dim, fontSize: type.small, flex: 1, textAlign: 'right', paddingRight: 8},
+  empty: {color: colors.dim, fontSize: 30, marginHorizontal: gutter, marginTop: 24},
+  grid: {paddingTop: 28, paddingBottom: 160},
   columns: {paddingLeft: gutter},
 });

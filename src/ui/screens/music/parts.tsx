@@ -1,10 +1,11 @@
-// What the music screens are built of: art, tiles, song rows and the chip
-// that shows what is playing.
+// What the music screens are built of: art, tiles, song rows, the bare
+// control of a row, and the chip that shows what is playing.
 import {clock, plural} from '@rabbit-ears/core/format';
 import React, {useState} from 'react';
 import {Dimensions, Image, Text, View} from 'react-native';
 import type {Album, Artist, Song} from '../../../app/music';
-import {Focusable} from '../../focus';
+import {Button, Focusable} from '../../focus';
+import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, type, sheet} from '../../theme';
@@ -15,25 +16,59 @@ import {useReady} from '../../ready';
 /** A size given at 1920×1080, for a style written inline. */
 const px = (n: number) => (n * Dimensions.get('window').width) / 1920;
 
+/** Dark content's secondary text on a row's light focused fill. */
+export const LIT_DETAIL = 'rgba(28,28,30,0.7)';
+
 export function Art(p: {
   path?: string;
   size: number;
   round?: boolean;
   label?: string;
-  glyph?: string;
+  icon?: IconName;
+  radius?: number;
 }) {
   const source = useModel().image(p.path);
   return (
     <View
       style={[
         styles.art,
-        {width: px(p.size), height: px(p.size), borderRadius: p.round ? px(p.size / 2) : px(12)},
+        {
+          width: px(p.size),
+          height: px(p.size),
+          borderRadius: p.round ? px(p.size / 2) : px(p.radius ?? 16),
+        },
       ]}>
-      <Text style={styles.glyph}>{p.glyph ?? '♪'}</Text>
+      <Icon name={p.icon ?? 'album'} size={p.size * 0.4} color={colors.dim} />
       {source ? (
         <Image source={source} style={styles.fill} aria-label={p.label} resizeMode="cover" />
       ) : null}
     </View>
+  );
+}
+
+/** An icon among a row's own: smaller than a Button and unfilled at rest, as Button cannot be. */
+export function BareButton(p: {
+  icon: IconName;
+  label: string;
+  hint: string;
+  onPress: () => void;
+  on?: boolean;
+}) {
+  return (
+    <Focusable
+      label={p.label}
+      hint={p.hint}
+      onPress={p.onPress}
+      style={styles.bare}
+      focusedStyle={styles.bareFocused}>
+      {(focused) => (
+        <Icon
+          name={p.icon}
+          size={36}
+          color={focused ? colors.ground : p.on ? colors.accent : colors.secondary}
+        />
+      )}
+    </Focusable>
   );
 }
 
@@ -47,12 +82,10 @@ export function AlbumTile(p: {album: Album; caption?: string; preferred?: boolea
       focusedStyle={styles.tileFocused}
       style={styles.tile}
       onPress={() => nav.push({name: 'album', params: {id: p.album.id}})}>
-      {(focused) => (
+      {() => (
         <>
-          <View style={[styles.frame, focused && styles.frameFocused]}>
-            <Art path={p.album.posterUrl} size={220} />
-          </View>
-          <Text numberOfLines={2} style={[styles.tileTitle, focused && styles.textFocused]}>
+          <Art path={p.album.posterUrl} size={220} />
+          <Text numberOfLines={1} style={styles.tileTitle}>
             {p.album.title}
           </Text>
           <Text numberOfLines={1} style={styles.caption}>
@@ -75,14 +108,10 @@ export function ArtistTile(p: {artist: Artist; preferred?: boolean}) {
       focusedStyle={styles.tileFocused}
       style={styles.tile}
       onPress={() => nav.push({name: 'artist', params: {id: artist.id}})}>
-      {(focused) => (
+      {() => (
         <>
-          <View style={[styles.frame, styles.round, focused && styles.frameFocused]}>
-            <Art path={artist.posterUrl} size={220} round glyph="☺" />
-          </View>
-          <Text
-            numberOfLines={1}
-            style={[styles.tileTitle, styles.center, focused && styles.textFocused]}>
+          <Art path={artist.posterUrl} size={220} round icon="person" />
+          <Text numberOfLines={1} style={[styles.tileTitle, styles.center]}>
             {artist.name}
           </Text>
           <Text numberOfLines={1} style={[styles.caption, styles.center]}>
@@ -109,13 +138,15 @@ const duration = (ms?: number) => (ms ? clock(ms / 1000) : '');
 
 /**
  * A song: the row plays it, its star follows, and More opens Go to artist
- * and Go to album, less the pages `here` the row is on.
+ * and Go to album, less the pages `here` the row is on. `art` shows the
+ * album's cover, for a list that mixes albums.
  */
 export function TrackRow(p: {
   song: Song;
   favorites: Favorites;
   number?: number;
   detail?: string;
+  art?: boolean;
   here?: ('artist' | 'album')[];
   preferred?: boolean;
   onPlay: () => void;
@@ -139,8 +170,19 @@ export function TrackRow(p: {
         {(focused) => (
           <>
             <View style={styles.number}>
-              {playing ? <Bars /> : <Text style={styles.numberText}>{p.number ?? ''}</Text>}
+              {playing ? (
+                <Bars />
+              ) : (
+                <Text style={[styles.numberText, focused && styles.litDetail]}>
+                  {p.number ?? ''}
+                </Text>
+              )}
             </View>
+            {p.art ? (
+              <View style={styles.cover}>
+                <Art path={song.posterUrl} size={80} radius={8} />
+              </View>
+            ) : null}
             <View style={styles.titles}>
               <Text
                 numberOfLines={1}
@@ -152,58 +194,46 @@ export function TrackRow(p: {
                 {song.title}
               </Text>
               {p.detail ? (
-                <Text numberOfLines={1} style={[styles.caption, focused && styles.rowFocusedText]}>
+                <Text numberOfLines={1} style={[styles.caption, focused && styles.litDetail]}>
                   {p.detail}
                 </Text>
               ) : null}
             </View>
-            <Text style={[styles.time, focused && styles.rowFocusedText]}>
+            <Text style={[styles.time, focused && styles.litDetail]}>
               {duration(song.durationMs)}
             </Text>
           </>
         )}
       </Focusable>
-      <Focusable
+      <BareButton
+        icon={starred ? 'starOn' : 'star'}
         label={starred ? 'Starred' : 'Star'}
         hint={starred ? 'Takes the star off' : 'Puts a star on it'}
-        style={styles.small}
-        focusedStyle={styles.smallFocused}
-        onPress={() => p.favorites.toggle(song.id)}>
-        {(focused) => (
-          <Text style={[styles.smallText, starred && styles.on, focused && styles.rowFocusedText]}>
-            {starred ? '★' : '☆'}
-          </Text>
-        )}
-      </Focusable>
+        on={starred}
+        onPress={() => p.favorites.toggle(song.id)}
+      />
       {goes.length ? (
-        <Focusable
+        <BareButton
+          icon="more"
           label="More"
           hint="Shows where else to go"
-          style={styles.small}
-          focusedStyle={styles.smallFocused}
-          onPress={() => setMore(!more)}>
-          {(focused) => <Text style={[styles.smallText, focused && styles.rowFocusedText]}>⋯</Text>}
-        </Focusable>
+          onPress={() => setMore(!more)}
+        />
       ) : null}
       {more
         ? goes.map((x) => (
-            <Focusable
+            <Button
               key={x}
-              label={`Go to ${x}`}
+              round
+              title={`Go to ${x}`}
               hint={`Opens the ${x}`}
-              style={styles.small}
-              focusedStyle={styles.smallFocused}
               onPress={() =>
                 nav.push({
                   name: x,
                   params: {id: x === 'artist' ? song.artistId : song.albumId},
                 })
-              }>
-              {(focused) => (
-                <Text
-                  style={[styles.goText, focused && styles.rowFocusedText]}>{`Go to ${x}`}</Text>
-              )}
-            </Focusable>
+              }
+            />
           ))
         : null}
     </View>
@@ -235,15 +265,18 @@ export function NowPlayingChip() {
           label={`Now playing: ${song.title}, ${song.artistName}`}
           hint="Opens Now playing"
           style={styles.chip}
+          focusedStyle={styles.chipFocused}
           onPress={() => nav.push({name: 'now-playing'})}>
-          {() => (
+          {(focused) => (
             <>
-              <Art path={song.posterUrl} size={52} />
+              <Art path={song.posterUrl} size={52} radius={26} />
               <View style={styles.chipText}>
-                <Text numberOfLines={1} style={styles.chipTitle}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.chipTitle, focused && styles.rowFocusedText]}>
                   {song.title}
                 </Text>
-                <Text numberOfLines={1} style={styles.caption}>
+                <Text numberOfLines={1} style={[styles.caption, focused && styles.litDetail]}>
                   {song.artistName}
                 </Text>
               </View>
@@ -263,50 +296,53 @@ const styles = sheet({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  glyph: {color: colors.secondary, fontSize: 64},
   fill: {position: 'absolute', left: 0, top: 0, width: '100%', height: '100%'},
-  tile: {width: 220, marginRight: 28, marginBottom: 36},
-  tileFocused: {},
-  frame: {borderWidth: 4, borderColor: 'transparent', borderRadius: 14, width: 228, height: 228},
-  round: {borderRadius: 114},
-  frameFocused: {borderColor: colors.focus},
-  tileTitle: {color: colors.secondary, fontSize: type.small, fontWeight: '600', marginTop: 10},
+  bare: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    marginRight: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bareFocused: {backgroundColor: colors.focus, transform: [{scale: 1.05}]},
+  tile: {width: 220, marginRight: 40, marginBottom: 36},
+  // A lift with no fill, as on Android TV; the grid leaves room for it.
+  tileFocused: {transform: [{scale: 1.1}]},
+  tileTitle: {color: colors.text, fontSize: 26, fontWeight: '500', lineHeight: 34, marginTop: 12},
   center: {textAlign: 'center'},
-  textFocused: {color: colors.text},
-  caption: {color: colors.secondary, fontSize: type.small},
+  caption: {color: colors.dim, fontSize: 24, lineHeight: 32},
   bars: {flexDirection: 'row', alignItems: 'flex-end', height: 24},
   bar: {width: 5, marginRight: 3, backgroundColor: colors.accent, borderRadius: 2},
-  row: {flexDirection: 'row', alignItems: 'center', marginBottom: 8},
+  row: {flexDirection: 'row', alignItems: 'center', marginBottom: 4},
   line: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 22,
-    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 20,
   },
-  lineFocused: {backgroundColor: colors.focus},
-  number: {width: 56, alignItems: 'flex-end', marginRight: 24},
-  numberText: {color: colors.secondary, fontSize: type.body},
+  lineFocused: {backgroundColor: colors.focus, transform: [{scale: 1.03}]},
+  number: {width: 48, alignItems: 'flex-end', marginRight: 32},
+  numberText: {color: colors.dim, fontSize: 30},
+  cover: {marginRight: 32},
   titles: {flex: 1},
-  songTitle: {color: colors.text, fontSize: type.body, fontWeight: '600'},
+  songTitle: {color: colors.text, fontSize: 30, fontWeight: '500'},
   playing: {color: colors.accent},
   rowFocusedText: {color: colors.ground},
-  time: {color: colors.secondary, fontSize: type.body, marginLeft: 20},
-  small: {paddingHorizontal: 22, paddingVertical: 12, borderRadius: 14, marginLeft: 8},
-  smallFocused: {backgroundColor: colors.focus},
-  smallText: {color: colors.text, fontSize: type.body},
-  goText: {color: colors.text, fontSize: type.small},
-  on: {color: colors.accent},
+  litDetail: {color: LIT_DETAIL},
+  time: {color: colors.dim, fontSize: 26, marginLeft: 32},
   chipBox: {alignItems: 'flex-end'},
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.raised,
+    backgroundColor: colors.bar,
     borderRadius: 40,
     padding: 10,
     paddingRight: 24,
   },
+  chipFocused: {backgroundColor: colors.focus},
   chipText: {marginHorizontal: 16, maxWidth: 300},
   chipTitle: {color: colors.text, fontSize: type.small, fontWeight: '600'},
   alert: {

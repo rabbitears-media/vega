@@ -1,6 +1,6 @@
 // The Movies tab drawn for Ada (101), an adult of household 7, whose replica
 // is the server's seeded fixture: nine movies, G Movie (1) the only one in a genre.
-import {fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
 import {forgetLibraryMemory} from '../src/app/library';
@@ -55,7 +55,14 @@ const names = () =>
   screen
     .getAllByRole('button')
     .map((b) => String(b.props.accessibilityLabel))
-    .filter((n) => !/^(Filter|Sort):|^(Movies|Shows|Collections|Playlists|Stations)$/.test(n));
+    .filter(
+      (n) =>
+        !/^(Filter|Sort):|^(Genre|For)(:|$)|^(Unwatched|Clear)$|^(Movies|Shows|Collections|Playlists|Stations)$/.test(
+          n,
+        ),
+    );
+
+const menu = () => within(screen.getByTestId('library-menu'));
 
 const seeded = () => fixture.v1(undefined, true);
 
@@ -73,18 +80,37 @@ test('Filter narrows the list and the count, and Clear all brings it back', asyn
   draw(await seeded());
   await screen.findByText('9 movies', {}, {timeout: 20000});
   fireEvent.press(screen.getByTestId('library-filter'));
-  for (const label of ['Unwatched', 'In progress', 'Favorites', 'For', 'Genre', 'Drama'])
-    expect(screen.getByText(new RegExp(label))).toBeTruthy();
+  for (const label of ['Unwatched', 'In progress', 'Favorites', 'For', 'Genre'])
+    expect(menu().getByText(label)).toBeTruthy();
+  expect(menu().queryByText('Clear all')).toBeNull();
+  fireEvent.press(menu().getByLabelText('Genre'));
+  for (const label of ['Any genre', 'Drama']) expect(menu().getByText(label)).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Drama'));
   expect(await screen.findByText('1 of 9 movies')).toBeTruthy();
   expect(names()).toEqual(['G Movie']);
   expect(screen.getByLabelText('Filter: Drama')).toBeTruthy();
+  expect(screen.getByLabelText('Genre: Drama')).toBeTruthy();
   fireEvent.press(screen.getByTestId('library-filter'));
   fireEvent.press(screen.getByLabelText('Favorites'));
   expect(await screen.findByText('No movies match.')).toBeTruthy();
   fireEvent.press(screen.getByTestId('library-filter'));
   fireEvent.press(screen.getByLabelText('Clear all'));
   expect(await screen.findByText('9 movies')).toBeTruthy();
+});
+
+test('Unwatched and Genre are tags on the controls line, and Clear turns them off', async () => {
+  draw(await seeded());
+  await screen.findByText('9 movies', {}, {timeout: 20000});
+  expect(screen.queryByLabelText('Clear')).toBeNull();
+  fireEvent.press(screen.getByTestId('library-unwatched'));
+  await waitFor(() => expect(screen.getByLabelText('Clear')).toBeTruthy());
+  expect(screen.getByLabelText('Filter: Unwatched')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Genre'));
+  fireEvent.press(menu().getByLabelText('Drama'));
+  await waitFor(() => expect(screen.getByLabelText('Filter: Unwatched · Drama')).toBeTruthy());
+  fireEvent.press(screen.getByLabelText('Clear'));
+  expect(await screen.findByText('9 movies')).toBeTruthy();
+  expect(screen.queryByLabelText('Clear')).toBeNull();
 });
 
 test('Sort reorders the list, and Reverse order turns it round', async () => {
@@ -108,14 +134,16 @@ test('TV lists shows, and For is offered to an adult alone', async () => {
   const replica = await seeded();
   const adult = draw(replica, 'tv');
   expect(await screen.findByText('5 shows', {}, {timeout: 20000})).toBeTruthy();
+  expect(screen.getByLabelText('For')).toBeTruthy();
   fireEvent.press(screen.getByTestId('library-filter'));
-  expect(screen.getByText('For')).toBeTruthy();
+  expect(menu().getByText('For')).toBeTruthy();
   adult.unmount();
   draw(replica, 'tv', 'kid');
   expect(await screen.findByText('5 shows', {}, {timeout: 20000})).toBeTruthy();
   fireEvent.press(screen.getByTestId('library-filter'));
   expect(screen.getByLabelText('In progress')).toBeTruthy();
-  expect(screen.queryByText('For')).toBeNull();
+  expect(screen.queryByLabelText('For')).toBeNull();
+  expect(menu().queryByText('For')).toBeNull();
 });
 
 test('Movies offers Collections after its own view, as Apple TV does, and a collection opens', async () => {

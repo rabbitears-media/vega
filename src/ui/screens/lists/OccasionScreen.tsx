@@ -99,8 +99,8 @@ const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
   wash: {position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden'},
   pool: {position: 'absolute', width: 1100, height: 1100, borderRadius: 550, opacity: 0.22},
-  content: {paddingLeft: gutter, paddingTop: 100, paddingBottom: 80},
-  name: {color: colors.text, fontSize: 80, fontWeight: '700', marginBottom: 40},
+  content: {paddingLeft: gutter, paddingTop: 80, paddingBottom: 80},
+  name: {color: colors.text, fontSize: 48, fontWeight: '700', lineHeight: 60, marginBottom: 32},
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
   cell: {marginBottom: 36},
 });

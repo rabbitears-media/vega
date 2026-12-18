@@ -24,11 +24,11 @@ import {
   type Section,
 } from '../../../app/account';
 import type {AppModel} from '../../../app/model';
-import {Focusable} from '../../focus';
+import {Button, Focusable} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, sheet, type} from '../../theme';
-import {Face, Row, SettingsPage, styles as parts, useBack} from './parts';
+import {Face, Heading, Row, SettingsPage, detailColor, styles as parts, useBack} from './parts';
 
 /** The active profile's settings as the replica holds them, read again as it changes. */
 function useSettings(model: AppModel) {
@@ -83,14 +83,18 @@ export function Preferences() {
     return (
       <SettingsPage
         title="Preferences"
-        detail={profile.name}
-        side={<Face id={profile.id} name={profile.name} color={profile.color} size={300} />}>
+        header={
+          <View style={styles.profile}>
+            <Face id={profile.id} name={profile.name} color={profile.color} size={112} />
+            <Text style={styles.profileName}>{profile.name}</Text>
+          </View>
+        }>
         {sections(kid, !!household).map((s, i) => (
           <Row
             key={s}
             testID={`section-${s}`}
             title={SECTIONS[s].title}
-            value={sectionSummary(s, settings, memory, household?.name)}
+            summary={sectionSummary(s, settings, memory, household?.name)}
             preferred={i === 0}
             onPress={() =>
               s === 'whats-new'
@@ -101,8 +105,10 @@ export function Preferences() {
             }
           />
         ))}
-        <Row title="Switch profile" onPress={() => model.switchProfile()} />
-        <Row title="Sign out" danger onPress={() => model.signOut()} />
+        <View style={styles.session}>
+          <Row title="Switch profile" onPress={() => model.switchProfile()} />
+          <Row title="Sign out" danger onPress={() => model.signOut()} />
+        </View>
       </SettingsPage>
     );
 
@@ -128,7 +134,7 @@ export function Preferences() {
               testID="hide-kids"
               preferred
               title="Hide kids’ content"
-              value={settings.hideKidsContent ? 'On' : 'Off'}
+              on={settings.hideKidsContent}
               detail="Movies, shows and YouTube channels for kids stay out of your browsing."
               onPress={() => save({hideKidsContent: !settings.hideKidsContent})}
             />
@@ -142,7 +148,7 @@ export function Preferences() {
             testID="autoplay"
             preferred
             title="Autoplay"
-            value={settings.autoplay ? 'On' : 'Off'}
+            on={settings.autoplay}
             detail="Play what’s up next 10 seconds after a title ends."
             onPress={() => save({autoplay: !settings.autoplay})}
           />
@@ -182,7 +188,7 @@ export function Preferences() {
             testID="remember"
             preferred
             title="Remember profile"
-            value={memory.remember ? 'On' : 'Off'}
+            on={memory.remember}
             detail="Open as the last profile used on this Fire TV, without Who’s watching."
             onPress={() => {
               memory.remember = !memory.remember;
@@ -193,7 +199,7 @@ export function Preferences() {
             <Row
               testID="skip-pin"
               title="Skip PIN"
-              value={memory.skipPin ? 'On' : 'Off'}
+              on={memory.skipPin}
               detail="Don’t ask for that profile’s PIN when Rabbit Ears opens."
               onPress={() => {
                 memory.skipPin = !memory.skipPin;
@@ -206,6 +212,7 @@ export function Preferences() {
       {section === 'household' && household ? (
         <>
           <Text style={styles.householdName}>{household.name}</Text>
+          <Text style={styles.note}>Renamed and managed on a phone, a tablet or the web.</Text>
           <Members title="Adults" members={household.adults} />
           <Members title="Kids" members={household.kids} />
         </>
@@ -223,60 +230,37 @@ function HomeRows(p: {
   const rows = p.settings.homeRows;
   return (
     <View>
-      <Text style={styles.subheading}>Home</Text>
+      <Heading text="Home rows" />
       {rows.map((row, i) => (
         <View key={row.kind} style={styles.homeRow}>
           <View style={styles.homeToggle}>
             <Row
               testID={`home-${row.kind}`}
               title={rowLabel(row.kind)}
-              value={row.enabled ? 'On' : 'Off'}
+              on={row.enabled}
               onPress={() => p.onSave(changeHomeRows(rows, i, 'toggle'))}
             />
           </View>
-          <Arrow
+          <Button
             testID={`home-${row.kind}-up`}
-            label={`Move ${rowLabel(row.kind)} up`}
-            glyph="▲"
+            title={`Move ${rowLabel(row.kind)} up`}
+            icon="up"
+            iconOnly
             disabled={i === 0}
             onPress={() => p.onSave(changeHomeRows(rows, i, 'up'))}
           />
-          <Arrow
+          <Button
             testID={`home-${row.kind}-down`}
-            label={`Move ${rowLabel(row.kind)} down`}
-            glyph="▼"
+            title={`Move ${rowLabel(row.kind)} down`}
+            icon="down"
+            iconOnly
             disabled={i === rows.length - 1}
             onPress={() => p.onSave(changeHomeRows(rows, i, 'down'))}
           />
         </View>
       ))}
-      <Text style={parts.rowDetail}>{CONTINUE_WATCHING} is always first.</Text>
+      <Text style={styles.note}>{`${CONTINUE_WATCHING} is always first.`}</Text>
     </View>
-  );
-}
-
-function Arrow(p: {
-  testID: string;
-  label: string;
-  glyph: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Focusable
-      testID={p.testID}
-      label={p.label}
-      hint={p.label}
-      disabled={p.disabled}
-      onPress={p.onPress}
-      style={styles.arrow}
-      focusedStyle={parts.rowFocused}>
-      {(focused) => (
-        <Text style={[parts.rowTitle, focused && parts.rowTitleFocused, p.disabled && parts.dim]}>
-          {p.glyph}
-        </Text>
-      )}
-    </Focusable>
   );
 }
 
@@ -287,16 +271,27 @@ function Members(p: {
   if (!p.members.length) return null;
   return (
     <View>
-      <Text style={styles.subheading}>{p.title}</Text>
+      <Heading text={p.title} />
       {p.members.map((m) => (
-        <View
+        <Focusable
           key={m.id}
+          label={m.pending ? `${m.name}, invited` : m.name}
+          hint="Scrolls"
+          onPress={() => {}}
           style={styles.member}
-          aria-label={m.pending ? `${m.name}, invited` : m.name}>
-          <Face id={m.id} name={m.name} color={m.color} size={80} />
-          <Text style={styles.memberName}>{m.name}</Text>
-          {m.pending ? <Text style={parts.rowValue}>Invited</Text> : null}
-        </View>
+          focusedStyle={parts.rowFocused}>
+          {(lit) => (
+            <>
+              <Face id={m.id} name={m.name} color={m.color} size={80} />
+              <View style={styles.memberText}>
+                <Text style={[parts.rowTitle, lit && parts.onLight]}>{m.name}</Text>
+                {m.pending ? (
+                  <Text style={[parts.rowDetail, {color: detailColor(lit)}]}>Invited</Text>
+                ) : null}
+              </View>
+            </>
+          )}
+        </Focusable>
       ))}
     </View>
   );
@@ -324,7 +319,7 @@ function LanguagePicker(p: {
       <Row
         testID="language-default"
         title="Default"
-        value={p.current ? undefined : '✓'}
+        selected={!p.current}
         preferred
         onPress={() => p.onPick('')}
       />
@@ -333,7 +328,7 @@ function LanguagePicker(p: {
           key={code}
           testID={`language-${code}`}
           title={language(code)}
-          value={code.toLowerCase() === p.current?.toLowerCase() ? '✓' : undefined}
+          selected={code.toLowerCase() === p.current?.toLowerCase()}
           onPress={() => p.onPick(code)}
         />
       ))}
@@ -342,20 +337,21 @@ function LanguagePicker(p: {
 }
 
 const styles = sheet({
-  householdName: {color: colors.text, fontSize: type.heading, fontWeight: '700', marginBottom: 20},
-  subheading: {color: colors.secondary, fontSize: type.body, marginVertical: 16},
-  homeRow: {flexDirection: 'row', alignItems: 'flex-start'},
-  homeToggle: {flex: 1, marginRight: 16},
-  arrow: {
-    width: 96,
-    height: 72,
-    marginRight: 16,
-    borderRadius: 12,
-    backgroundColor: colors.raised,
+  profile: {flexDirection: 'row', alignItems: 'center', gap: 32, paddingLeft: 28, marginBottom: 12},
+  profileName: {color: colors.text, fontSize: type.body, fontWeight: '600'},
+  session: {marginTop: 40},
+  householdName: {color: colors.text, fontSize: type.body, fontWeight: '600', marginLeft: 28},
+  note: {color: colors.secondary, fontSize: type.body, marginTop: 16, marginLeft: 28},
+  homeRow: {flexDirection: 'row', alignItems: 'center'},
+  homeToggle: {flex: 1, marginRight: 24},
+  member: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+    borderRadius: 20,
   },
-  member: {flexDirection: 'row', alignItems: 'center', marginBottom: 16},
-  memberName: {color: colors.text, fontSize: type.body, fontWeight: '600', flex: 1, marginLeft: 24},
-  error: {color: colors.error, fontSize: type.body, marginTop: 16},
+  memberText: {flex: 1},
+  error: {color: colors.accent, fontSize: type.body, marginTop: 16, marginLeft: 28},
 });

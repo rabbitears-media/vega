@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useReducer} from 'react';
-import {DetailModel} from '../../../app/detail';
+import {DetailModel, type DetailOptions} from '../../../app/detail';
 import type {AppModel} from '../../../app/model';
 import {
   WatchRefusal,
@@ -13,15 +13,19 @@ import {useModel} from '../../model-context';
 import {useWatchChanges} from '../lists/use-live';
 
 /** The page of one title for the active profile, read again as its stars and library change, and its watch states as they do. */
-export function useDetail(model: AppModel, itemId: string): DetailModel | undefined {
+export function useDetail(
+  model: AppModel,
+  itemId: string,
+  snapshot?: DetailOptions['snapshot'],
+): DetailModel | undefined {
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
   const detail = useMemo(
     () =>
       replica && profileId
-        ? new DetailModel({api: model.api, replica, profileId, itemId})
+        ? new DetailModel({api: model.api, replica, profileId, itemId, snapshot})
         : undefined,
-    [model, replica, profileId, itemId],
+    [model, replica, profileId, itemId, snapshot],
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {

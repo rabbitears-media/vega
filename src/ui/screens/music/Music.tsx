@@ -4,7 +4,8 @@ import {plural} from '@rabbit-ears/core/format';
 import React, {useEffect, useRef, useState} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import {Pager, type Album, type Artist, type Genre, type Song} from '../../../app/music';
-import {Focusable, FocusRow} from '../../focus';
+import {Tabs} from '../../controls';
+import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
@@ -128,32 +129,24 @@ export function Music() {
   const songs = tab === 'songs' ? (list.items as Song[]) : [];
   const play = (at: number) => player?.play(songs, {start: at, from: 'Songs'});
 
+  const pick = (key: Tab | ListView) => {
+    if (key in LIST_VIEW_TITLE) return setListView(key as ListView);
+    setListView(undefined);
+    setTab(key as Tab);
+  };
+
   return (
     <View style={styles.page}>
       <FocusRow style={styles.header}>
-        <FocusRow style={styles.controls}>
-          {TABS.map((t) => (
-            <Chip
-              key={t.key}
-              label={t.title}
-              on={!listView && t.key === tab}
-              hint={`Shows ${t.title}`}
-              onPress={() => {
-                setListView(undefined);
-                setTab(t.key);
-              }}
-            />
-          ))}
-          {lists.map((v) => (
-            <Chip
-              key={v}
-              label={LIST_VIEW_TITLE[v]}
-              on={v === listView}
-              hint={`Shows ${LIST_VIEW_TITLE[v]}`}
-              onPress={() => setListView(v)}
-            />
-          ))}
-        </FocusRow>
+        <Tabs
+          style={styles.tabs}
+          options={[
+            ...TABS.map((t) => ({key: t.key as Tab | ListView, title: t.title})),
+            ...lists.map((v) => ({key: v as Tab | ListView, title: LIST_VIEW_TITLE[v]})),
+          ]}
+          selected={listView ?? tab}
+          onSelect={pick}
+        />
         <NowPlayingChip />
       </FocusRow>
       {listView ? (
@@ -163,36 +156,40 @@ export function Music() {
       ) : (
         <>
           <FocusRow style={styles.controls}>
+            <Text style={styles.count}>{caption}</Text>
+            {genres.length ? (
+              <Button
+                round
+                title={`Genre: ${genre?.name ?? 'All'}`}
+                hint="Changes the genre"
+                onPress={() => setGenreAt(genreAt + 1 >= genres.length ? -1 : genreAt + 1)}
+              />
+            ) : null}
+            <Button
+              round
+              title={starred ? 'Starred only' : 'All'}
+              hint="Shows only what is starred"
+              primary={starred}
+              onPress={() => setStarred(!starred)}
+            />
             {SORTS[tab].length ? (
               <>
-                <Chip
-                  label={`Sort: ${sort.title}`}
+                <Button
+                  round
+                  title={`Sort: ${sort.title}`}
                   hint="Changes the sort"
                   onPress={() =>
                     setSortAt({...sortAt, [tab]: (sortAt[tab] + 1) % SORTS[tab].length})
                   }
                 />
-                <Chip
-                  label={backwards ? 'Order: Reversed' : 'Order: Normal'}
+                <Button
+                  round
+                  title={backwards ? 'Order: Reversed' : 'Order: Normal'}
                   hint="Reverses the sort"
                   onPress={() => setBackwards(!backwards)}
                 />
               </>
             ) : null}
-            {genres.length ? (
-              <Chip
-                label={`Genre: ${genre?.name ?? 'All'}`}
-                hint="Changes the genre"
-                onPress={() => setGenreAt(genreAt + 1 >= genres.length ? -1 : genreAt + 1)}
-              />
-            ) : null}
-            <Chip
-              label={starred ? 'Starred only' : 'All'}
-              hint="Shows only what is starred"
-              on={starred}
-              onPress={() => setStarred(!starred)}
-            />
-            <Text style={styles.count}>{caption}</Text>
           </FocusRow>
           {!loaded ? (
             <Text style={styles.empty}>Loading…</Text>
@@ -209,6 +206,7 @@ export function Music() {
                 <TrackRow
                   song={item}
                   favorites={favorites}
+                  art
                   detail={`${item.artistName} · ${item.albumTitle}`}
                   onPlay={() => play(index)}
                 />
@@ -256,40 +254,23 @@ export function Music() {
   );
 }
 
-function Chip(p: {label: string; hint: string; on?: boolean; onPress: () => void}) {
-  return (
-    <Focusable
-      label={p.label}
-      hint={p.hint}
-      style={styles.chip}
-      focusedStyle={styles.chipFocused}
-      onPress={p.onPress}>
-      {(focused) => (
-        <Text style={[styles.chipText, p.on && styles.chipOn, focused && styles.chipTextFocused]}>
-          {p.label}
-        </Text>
-      )}
-    </Focusable>
-  );
-}
-
 const styles = sheet({
-  page: {flex: 1, paddingHorizontal: gutter, paddingTop: 24},
-  header: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-  controls: {flexDirection: 'row', alignItems: 'center', marginTop: 12},
-  chip: {
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-    borderRadius: 32,
-    backgroundColor: colors.raised,
-    marginRight: 16,
+  page: {flex: 1},
+  tabs: {paddingHorizontal: gutter, paddingTop: 24},
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingRight: gutter,
   },
-  chipFocused: {backgroundColor: colors.focus},
-  chipText: {color: colors.secondary, fontSize: type.body, fontWeight: '600'},
-  chipOn: {color: colors.accent},
-  chipTextFocused: {color: colors.ground},
-  count: {color: colors.secondary, fontSize: type.body, marginLeft: 12},
-  empty: {color: colors.secondary, fontSize: type.heading, marginTop: 48},
-  grid: {paddingTop: 32, paddingBottom: 80},
-  songs: {paddingTop: 24, paddingBottom: 80},
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: gutter,
+    marginTop: 24,
+  },
+  count: {color: colors.secondary, fontSize: type.body, flex: 1},
+  empty: {color: colors.dim, fontSize: type.body, marginHorizontal: gutter, marginTop: 48},
+  grid: {paddingTop: 32, paddingBottom: 80, paddingLeft: gutter},
+  songs: {paddingTop: 16, paddingBottom: 80, paddingHorizontal: gutter},
 });

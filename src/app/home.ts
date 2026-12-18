@@ -4,9 +4,22 @@
 // Home rows arrange either, so a change made offline shows at once.
 import {CONTINUE_WATCHING, NEXT_UP} from '@rabbit-ears/core/copy';
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
+import {artKey} from '@rabbit-ears/core/artwork';
+import {epCode, epTitle, inProgress, resumeFraction, title} from '@rabbit-ears/core/data';
+import {
+  episodeSubOut,
+  join,
+  left,
+  movieSub,
+  runtime,
+  showSub,
+  videoSub,
+} from '@rabbit-ears/core/format';
+import {placeIn} from '@rabbit-ears/core/progress';
+import {showStatus, watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
-import {WATCH_COLUMNS, watchState} from './watch';
+import {WATCH_COLUMNS, watchState, type PlayRequest} from './watch';
 
 export type HomeRow = Schemas['HomeRow'];
 type Kind = Schemas['HomeRowKind'];
@@ -73,7 +86,107 @@ export function arranged(rows: HomeRow[], settings: RowSetting[]): HomeRow[] {
     .map((x) => x.r);
 }
 
-const entryId = (e: Schemas['HomeEntry']) => e.item?.id ?? e.video?.id;
+type Entry = Schemas['HomeEntry'];
+
+const entryId = (e: Entry) => e.item?.id ?? e.video?.id;
+
+/** A season or an episode out of its show is named by its show. */
+export const entryTitle = (e: Entry): string =>
+  e.item
+    ? (e.item.kind === 'episode' || e.item.kind === 'season' ? e.item.showTitle : undefined) ??
+      title(e.item)
+    : e.video?.title ?? e.playlist?.name ?? e.collection?.name ?? e.station?.name ?? '';
+
+/** The corner mark of an entry's tile; none for what carries no watch state. */
+export function entryStatus(e: Entry): WatchStatus | undefined {
+  if (e.video) return watchStatus(e.video);
+  if (e.item?.kind === 'show') return showStatus(e.showProgress);
+  if (e.item?.kind === 'movie' || e.item?.kind === 'episode') return watchStatus(e.watchState);
+  return undefined;
+}
+
+/** What a tile of the entry says under its title, as a movie's `1h 20m · 1964`. */
+export function entrySub(e: Entry): string {
+  const {item, video} = e;
+  if (video) return videoSub(video, true);
+  if (!item) return '';
+  const where = containerOf(e);
+  if (where) return placeIn(where.progress, where.name);
+  if (item.kind === 'movie') return movieSub(item);
+  if (item.kind === 'show') return showSub(item, e.showProgress?.seasons);
+  if (item.kind === 'episode') return episodeSubOut(item, item.showTitle);
+  return runtime(item.metadata?.runtimeMinutes);
+}
+
+/** The playlist or collection an entry is the current row of, with its progress. */
+const containerOf = (e: Entry) =>
+  e.playlist && e.playlistProgress
+    ? {name: e.playlist.name, progress: e.playlistProgress}
+    : e.collection && e.collectionProgress
+    ? {name: e.collection.name, progress: e.collectionProgress}
+    : undefined;
+
+/** A movie, episode or video in progress as the hero and Also in progress draw it. */
+export interface Progressing {
+  id: string;
+  title: string;
+  /** What is left, as `S1 E5 · 18m left`; the hero adds the episode's title. */
+  line: string;
+  /** Where its playlist or collection has got to, as `4 of 27 in Mix`. */
+  place?: string;
+  /** Server-relative. */
+  art?: string;
+  fraction?: number;
+  status: WatchStatus;
+  play: PlayRequest;
+  open: {name: 'detail' | 'video'; params: {id: string}};
+}
+
+/** The entry as it is drawn in progress; undefined for one that holds neither title nor video. */
+export function progressing(e: Entry, named: boolean): Progressing | undefined {
+  const {item, video, watchState: w} = e;
+  if (video) {
+    return {
+      id: video.id,
+      title: video.title,
+      line: join(
+        video.channelTitle,
+        left(video.durationMs && video.durationMs / 60000, video.positionMs),
+      ),
+      art: video.posterUrl,
+      fraction: resumeFraction(video, video.durationMs),
+      status: watchStatus(video),
+      play: {id: video.id},
+      open: {name: 'video', params: {id: video.id}},
+    };
+  }
+  if (!item) return undefined;
+  const k = containerOf(e);
+  const runtimeMin = item.metadata?.runtimeMinutes;
+  // A playlist's row leaves its edition to the player; a collection's movie resumes in its own.
+  const edition = inProgress(w) ? w!.editionId : undefined;
+  const play: PlayRequest =
+    e.playlist && e.playlistProgress
+      ? {id: item.id, playlistId: e.playlist.id, index: e.playlistProgress.index}
+      : e.collection && e.collectionProgress
+      ? {id: item.id, collectionId: e.collection.id, editionId: edition}
+      : {id: item.id, editionId: edition};
+  return {
+    id: item.id,
+    title: entryTitle(e),
+    line: join(
+      item.kind === 'episode' && epCode(item),
+      item.kind === 'episode' && named && epTitle(item),
+      left(runtimeMin, w?.positionMs ?? 0),
+    ),
+    place: k && placeIn(k.progress, k.name),
+    art: artKey(item, true),
+    fraction: resumeFraction(w, (runtimeMin ?? 0) * 60000),
+    status: watchStatus(w),
+    play,
+    open: {name: 'detail', params: {id: item.id}},
+  };
+}
 
 export interface HomeOptions {
   api: Api;

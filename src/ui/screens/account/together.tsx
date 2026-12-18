@@ -13,11 +13,12 @@ import {
   type Together,
 } from '../../../app/together';
 import {playRoute} from '../../../app/watch';
-import {Button, Focusable, FocusRow} from '../../focus';
+import {Button, FocusRow} from '../../focus';
+import {Icon} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
-import {Face} from './parts';
+import {Choice, DialogCard, Face} from './parts';
 import {useReady} from '../../ready';
 
 /** The Watch Together of the title for the active profile, kept current while the screen shows; none without a title. */
@@ -104,11 +105,14 @@ function Lobby({together: t}: {together: TogetherModel}) {
   return (
     <View>
       <View style={styles.card}>
-        <Text style={styles.heading}>{t.lobbyHeading}</Text>
+        <View style={styles.heading}>
+          <Icon name="users" size={36} color={colors.accent} />
+          <Text style={styles.headingText}>{t.lobbyHeading}</Text>
+        </View>
         <View style={styles.members}>
           {t.lobbyMembers.map(({name, member}, i) => (
             <View key={i} style={styles.member} testID={`lobby-member-${i}`}>
-              <MemberFace member={member} size={44} />
+              <MemberFace member={member} size={48} />
               <Text style={styles.memberName}>{name}</Text>
             </View>
           ))}
@@ -116,7 +120,13 @@ function Lobby({together: t}: {together: TogetherModel}) {
         <Text style={styles.hint}>The lobby will stay open until someone presses play.</Text>
       </View>
       <FocusRow style={styles.buttons}>
-        <Button title={PLAY_TOGETHER} preferred onPress={() => t.playTogether()} />
+        <Button
+          title={PLAY_TOGETHER}
+          primary
+          icon="play"
+          preferred
+          onPress={() => t.playTogether()}
+        />
         <Button title="Leave" onPress={() => t.leave()} />
       </FocusRow>
     </View>
@@ -126,6 +136,7 @@ function Lobby({together: t}: {together: TogetherModel}) {
 function SyncChip({text}: {text: string}) {
   return (
     <View style={styles.chip} aria-label={text}>
+      <Icon name="users" size={36} color={colors.ok} />
       <Text style={styles.chipText}>{text}</Text>
     </View>
   );
@@ -192,7 +203,7 @@ export function TogetherBanner({onLeave}: {onLeave?: () => void}) {
     <FocusRow style={styles.banner} testID="together-banner">
       <View style={styles.faces}>
         {faces.slice(0, 3).map((m) => (
-          <MemberFace key={m.accountId} member={m} size={64} />
+          <MemberFace key={m.accountId} member={m} size={56} />
         ))}
       </View>
       <Text style={styles.bannerText} numberOfLines={2}>
@@ -200,6 +211,7 @@ export function TogetherBanner({onLeave}: {onLeave?: () => void}) {
       </Text>
       <Button
         title="Join"
+        primary
         onPress={join}
         onFocus={() => setHeld(true)}
         onBlur={() => setHeld(false)}
@@ -223,38 +235,11 @@ export function LeaveDialog(p: {
   endForAll: () => void;
 }) {
   return (
-    <View style={styles.scrim}>
-      <View style={styles.dialog}>
-        <Text style={styles.dialogTitle}>Leaving the player</Text>
-        <Text style={styles.dialogBody}>{p.text}</Text>
-        <Choice title="Keep Watching" preferred onPress={p.keep} />
-        <Choice title={`Leave ${WATCH_TOGETHER}`} onPress={p.leave} />
-        <Choice title="End for All" danger onPress={p.endForAll} />
-      </View>
-    </View>
-  );
-}
-
-function Choice(p: {title: string; preferred?: boolean; danger?: boolean; onPress: () => void}) {
-  return (
-    <Focusable
-      label={p.title}
-      hint={p.title}
-      preferred={p.preferred}
-      onPress={p.onPress}
-      style={styles.choice}
-      focusedStyle={styles.choiceFocused}>
-      {(focused) => (
-        <Text
-          style={[
-            styles.choiceText,
-            p.danger && !focused && {color: colors.error},
-            focused && {color: colors.ground},
-          ]}>
-          {p.title}
-        </Text>
-      )}
-    </Focusable>
+    <DialogCard title="Leaving the player" body={p.text}>
+      <Choice title="Keep Watching" preferred onPress={p.keep} />
+      <Choice title={`Leave ${WATCH_TOGETHER}`} onPress={p.leave} />
+      <Choice title="End for All" danger onPress={p.endForAll} />
+    </DialogCard>
   );
 }
 
@@ -264,45 +249,49 @@ const waitName = (d: HoldRow) => (d.deviceName ? `${d.name} · ${d.deviceName}` 
 /** Over the paused player while a start waits for everyone: each device and how far along it is. */
 export function WaitingCard({devices}: {devices: HoldRow[]}) {
   return (
-    <View style={styles.scrim} pointerEvents="none">
-      <View style={styles.dialog}>
-        <Text style={styles.dialogTitle}>Waiting for everyone</Text>
-        <Text style={styles.dialogBody}>Playback starts when everyone is ready.</Text>
-        {devices.map((d, i) => (
-          <Text key={i} style={[styles.device, d.status === 'not_responding' && styles.faded]}>
-            {`${d.status === 'ready' ? '✓' : '…'}  ${waitName(d)} (${HOLD_DETAILS[d.status]})`}
-          </Text>
-        ))}
-      </View>
-    </View>
+    <DialogCard
+      top
+      passive
+      title="Waiting for everyone"
+      body="Playback starts when everyone is ready.">
+      {devices.map((d, i) => (
+        <Text key={i} style={[styles.device, d.status === 'not_responding' && styles.faded]}>
+          {`${d.status === 'ready' ? '✓' : '…'}  ${waitName(d)} (${HOLD_DETAILS[d.status]})`}
+        </Text>
+      ))}
+    </DialogCard>
   );
 }
 
 const styles = sheet({
   buttons: {flexDirection: 'row', alignItems: 'center', marginTop: 24},
   error: {color: colors.error, fontSize: type.body, marginTop: 24},
-  card: {backgroundColor: colors.raised, borderRadius: 20, padding: 32, marginTop: 32},
-  heading: {color: colors.accent, fontSize: type.body, fontWeight: '700'},
-  members: {flexDirection: 'row', flexWrap: 'wrap', marginVertical: 20},
+  card: {backgroundColor: colors.raised, borderRadius: 32, padding: 32, marginTop: 32, gap: 24},
+  heading: {flexDirection: 'row', alignItems: 'center', gap: 16},
+  headingText: {color: colors.text, fontSize: type.body, fontWeight: '600'},
+  members: {flexDirection: 'row', flexWrap: 'wrap', gap: 16},
   member: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.ground,
-    borderRadius: 28,
+    backgroundColor: colors.tonal,
+    borderRadius: 40,
+    padding: 8,
     paddingRight: 24,
-    marginRight: 16,
-    marginBottom: 12,
+    gap: 16,
   },
-  memberName: {color: colors.text, fontSize: type.body, fontWeight: '600', marginLeft: 12},
-  hint: {color: colors.secondary, fontSize: type.body},
+  memberName: {color: colors.text, fontSize: type.body, fontWeight: '500'},
+  hint: {color: colors.dim, fontSize: 26},
   chip: {
-    backgroundColor: colors.raised,
-    borderRadius: 28,
-    paddingHorizontal: 22,
-    paddingVertical: 10,
-    marginRight: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    minHeight: 76,
+    backgroundColor: 'rgba(91,212,122,0.16)',
+    borderRadius: 38,
+    paddingHorizontal: 28,
+    marginRight: 24,
   },
-  chipText: {color: colors.accent, fontSize: type.body, fontWeight: '700'},
+  chipText: {color: colors.ok, fontSize: type.body, fontWeight: '500'},
   notice: {
     position: 'absolute',
     top: 80,
@@ -319,24 +308,8 @@ const styles = sheet({
     paddingHorizontal: gutter,
     paddingVertical: 24,
   },
-  faces: {flexDirection: 'row', marginRight: 24},
-  bannerText: {color: colors.text, fontSize: type.body, fontWeight: '600', flex: 1},
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dialog: {width: 820, backgroundColor: colors.raised, borderRadius: 28, padding: 48},
-  dialogTitle: {color: colors.text, fontSize: type.heading, fontWeight: '700'},
-  dialogBody: {color: colors.secondary, fontSize: type.body, marginTop: 8, marginBottom: 24},
-  choice: {backgroundColor: colors.ground, borderRadius: 12, padding: 20, marginBottom: 16},
-  choiceFocused: {backgroundColor: colors.focus},
-  choiceText: {color: colors.text, fontSize: type.body, textAlign: 'center'},
+  faces: {flexDirection: 'row', gap: 4, marginRight: 24},
+  bannerText: {color: colors.text, fontSize: type.body, flex: 1},
   device: {color: colors.text, fontSize: type.body, marginVertical: 8},
   faded: {opacity: 0.45},
 });

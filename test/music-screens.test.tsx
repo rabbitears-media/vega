@@ -173,8 +173,8 @@ test('an album shows its discs, plays from the top, from a song, and stars', asy
   expect(player.state.upNext.map((s) => s.title)).toEqual(['Two', 'Disc Two Opener']);
   fireEvent.press(screen.getByLabelText('Two, Beta Band'));
   await waitFor(() => expect(sentIds()).toEqual([ids.one, ids.two]));
-  press('☆ Star');
-  expect(await screen.findByLabelText('★ Starred')).toBeTruthy();
+  press('Star album');
+  expect(await screen.findByLabelText('Starred album')).toBeTruthy();
 });
 
 test('a song’s More goes to its artist', async () => {
@@ -223,7 +223,11 @@ test('Now playing follows the song, pauses, jumps, removes and stops', async () 
   expect(await screen.findByLabelText('Shuffle: On')).toBeTruthy();
   press('Repeat: Off');
   expect(await screen.findByLabelText('Repeat: All')).toBeTruthy();
-  fireEvent.press(screen.getByLabelText('Remove Disc Two Opener from Next up'));
+  press('Star');
+  expect(await screen.findByLabelText('Starred')).toBeTruthy();
+  expect(screen.getByText('Up next')).toBeTruthy();
+  expect(screen.getByLabelText('Clear')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Remove Disc Two Opener from Up next'));
   await waitFor(() => expect(player.state.upNext).toHaveLength(1));
   fireEvent.press(screen.getByLabelText('Two'));
   await waitFor(() => expect(player.state.song?.title).toBe('Two'));

@@ -2,10 +2,11 @@
 // and Play starts a movie over.
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
-import {Text} from 'react-native';
+import {StyleSheet, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
+import {colors} from '../src/ui/theme';
 import {Detail} from '../src/ui/screens/detail';
 import {world} from './detail-world';
 import {BASE, FakeServer} from './support/fake-server';
@@ -14,6 +15,17 @@ import {trappingRow} from './support/focus';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+
+// The platform's decoders and display, which the verdict's capability snapshot reads.
+jest.mock('../src/player/w3c', () => ({
+  vegaEnv: () => ({
+    decodingInfo: async () => ({supported: true}),
+    displayMode: () => ({width: 1920, height: 1080, refreshRate: 60}),
+    host: 'server.test',
+    hdrFormats: () => [],
+    audioRoute: async () => ({}),
+  }),
+}));
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -24,12 +36,16 @@ function Pushed() {
   return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
 }
 
-async function open(id: number, server = new FakeServer()) {
+const down = () => ({status: 503, body: {code: 'unavailable', message: ''}});
+
+/** Detail of item id, whose server is out of reach unless `answers` says it is not. */
+async function open(id: number, server = new FakeServer(), answers = false) {
   const replica = await fixture.v1(world);
   replica.profile = uid(1);
-  const down = () => ({status: 503, body: {code: 'unavailable', message: ''}});
-  server.on(`GET /items/${uid(id)}`, down);
-  server.on(`GET /items/${uid(id)}/related`, down);
+  if (!answers) {
+    server.on(`GET /items/${uid(id)}`, down);
+    server.on(`GET /items/${uid(id)}/related`, down);
+  }
   const model = {
     api: server.api(),
     base: BASE,
@@ -119,7 +135,7 @@ test('More opens a Watch Together whose lobby replaces Play, and Play together o
     body: wt({started: true, playing: true, positionMs: 0, version: 2}),
   }));
   await open(12, server);
-  fireEvent.press(await screen.findByText('More', {}, {timeout: 10000}));
+  fireEvent.press(await screen.findByLabelText('More', {}, {timeout: 10000}));
   fireEvent.press(await screen.findByText('Watch Together'));
   fireEvent.press(await until(() => screen.getByText('Play together')));
   expect(screen.queryByText('Play')).toBeNull();
@@ -128,4 +144,41 @@ test('More opens a Watch Together whose lobby replaces Play, and Play together o
     name: 'player',
     params: {id: uid(12), startMs: '0', together: uid(90)},
   });
+}, 30000);
+
+test('a movie’s rows give its audio, the video with the server’s verdict, and the file, with icon-only marks', async () => {
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({
+    body: {
+      id: uid(11),
+      editions: [
+        {
+          id: uid(111),
+          name: 'Standard',
+          isDefault: true,
+          runtimeMs: 6000000,
+          copies: [{mediaFileId: uid(211), quality: '1080p'}],
+        },
+      ],
+    },
+  }));
+  server.on(`GET /items/${uid(11)}/related`, down);
+  server.on(`POST /items/${uid(11)}/playability`, () => ({
+    body: {verdict: 'direct_play', negotiated: {}},
+  }));
+  await open(11, server, true);
+  const video = await screen.findByText(
+    '1080p · H264 · 8 Mb/s · Direct play on this device',
+    {},
+    {timeout: 10000},
+  );
+  expect(video).toBeTruthy();
+  expect(StyleSheet.flatten(screen.getByText('Direct play').props.style).color).toBe(colors.ok);
+  expect(screen.getByText('Audio')).toBeTruthy();
+  expect(screen.getAllByText('English · 5.1').length).toBeGreaterThan(0);
+  expect(screen.getByText('File')).toBeTruthy();
+  expect(screen.getByText('100 B')).toBeTruthy();
+  for (const label of ['Mark as watched', 'Favorite', 'More'])
+    expect(screen.getByLabelText(label)).toBeTruthy();
+  expect(screen.queryByText('Mark as watched')).toBeNull();
 }, 30000);

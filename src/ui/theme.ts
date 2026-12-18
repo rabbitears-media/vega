@@ -1,12 +1,24 @@
-// The TV's look, at 1920×1080: dark ground, light text, a lift on focus.
+// The TV's look, at 1920×1080: every client's dark palette, light text, a
+// lift and a light fill on focus.
 import {Dimensions, StyleSheet} from 'react-native';
 export const colors = {
-  ground: '#0b0b0f',
-  raised: '#1c1c24',
-  focus: '#ffffff',
-  text: '#ffffff',
-  secondary: '#a7a7b3',
-  accent: '#f5c518',
+  ground: '#1c1c1e',
+  raised: '#2a2a2d',
+  /** A control's fill at rest. */
+  tonal: 'rgba(255,255,255,0.12)',
+  /** The tab bar's pill. */
+  bar: 'rgba(72,72,76,0.7)',
+  /** The current tab's tint within the bar. */
+  tabCurrent: 'rgba(255,255,255,0.26)',
+  tabText: '#d1d1d6',
+  focus: '#f2f2f7',
+  text: '#f2f2f7',
+  secondary: '#c7c7cc',
+  dim: '#98989d',
+  /** Goldenrod: the primary action, progress, and what costs the server work. */
+  accent: '#f2b33d',
+  /** Green: direct play and anything free. */
+  ok: '#5bd47a',
   error: '#ff6b6b',
 };
 

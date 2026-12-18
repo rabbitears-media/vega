@@ -13,11 +13,10 @@ import {
   type LocalClear,
   type TroubleshootingDetails,
 } from '../../../app/account';
-import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
-import {Block, Row, useBack} from './parts';
+import {Block, Choice, DialogCard, Heading, Row, detailColor, useBack} from './parts';
 
 export function Troubleshooting() {
   const model = useModel();
@@ -60,12 +59,13 @@ export function Troubleshooting() {
   if (confirming)
     return (
       <View style={styles.page}>
-        <Text style={styles.title}>{CLEARS[confirming].question}</Text>
-        <Text style={styles.body}>{clearBody(confirming, details.pending)}</Text>
-        <FocusRow style={styles.buttons}>
-          <Button title="Cancel" preferred onPress={cancel} />
-          <Button
+        <DialogCard
+          title={CLEARS[confirming].question}
+          body={clearBody(confirming, details.pending)}>
+          <Choice title="Cancel" preferred onPress={cancel} />
+          <Choice
             title={CLEARS[confirming].button}
+            danger
             disabled={busy}
             onPress={async () => {
               setBusy(true);
@@ -86,7 +86,7 @@ export function Troubleshooting() {
               }
             }}
           />
-        </FocusRow>
+        </DialogCard>
       </View>
     );
 
@@ -104,43 +104,43 @@ export function Troubleshooting() {
   return (
     <View style={styles.page}>
       <Text style={styles.title}>Troubleshooting</Text>
-      <ScrollView>
+      <ScrollView style={styles.list} contentContainerStyle={styles.content}>
         {details.rows.map((r) => (
           <Block key={r.label}>
-            <Text style={styles.label}>{r.label}</Text>
-            <Text style={styles.detail}>{r.value}</Text>
+            {(lit) => (
+              <>
+                <Text style={[styles.label, lit && styles.onLight]}>{r.label}</Text>
+                <Text style={[styles.detail, {color: detailColor(lit)}]}>{r.value}</Text>
+              </>
+            )}
           </Block>
         ))}
-        {details.errors.length ? <Text style={styles.heading}>Recent errors</Text> : null}
+        {details.errors.length ? <Heading text="Recent errors" /> : null}
         {details.errors.map((e, i) => (
           <Block key={i}>
-            <Text style={styles.detail}>{e}</Text>
+            {(lit) => <Text style={[styles.detail, {color: detailColor(lit)}]}>{e}</Text>}
           </Block>
         ))}
-        <View style={styles.actions}>
+        <Heading text="Actions" />
+        <Row
+          testID="send"
+          title="Send to server log"
+          detail={status}
+          disabled={sending || !details.online}
+          onPress={send}
+        />
+        <Heading text="Danger" />
+        {(Object.keys(CLEARS) as LocalClear[]).map((clear) => (
           <Row
-            testID="send"
-            title="Send to server log"
-            detail={status}
-            disabled={sending || !details.online}
-            onPress={send}
+            key={clear}
+            testID={`clear-${clear}`}
+            title={CLEARS[clear].title}
+            detail={clearDetail(clear, details.online)}
+            callout={CLEARS[clear].callout}
+            disabled={clear === 'cache' && !details.online}
+            onPress={() => setConfirming(clear)}
           />
-          {(Object.keys(CLEARS) as LocalClear[]).map((clear) => (
-            <View key={clear}>
-              <Row
-                testID={`clear-${clear}`}
-                title={CLEARS[clear].title}
-                danger
-                disabled={clear === 'cache' && !details.online}
-                onPress={() => setConfirming(clear)}
-              />
-              {CLEARS[clear].callout ? (
-                <Text style={styles.callout}>{CLEARS[clear].callout}</Text>
-              ) : null}
-              <Text style={styles.note}>{clearDetail(clear, details.online)}</Text>
-            </View>
-          ))}
-        </View>
+        ))}
       </ScrollView>
     </View>
   );
@@ -149,14 +149,11 @@ export function Troubleshooting() {
 const osVersion = () => `${Platform.OS} ${Platform.Version}`;
 
 const styles = sheet({
-  page: {flex: 1, backgroundColor: colors.ground, padding: gutter},
-  title: {color: colors.text, fontSize: type.title, fontWeight: '700', marginBottom: 24},
-  body: {color: colors.secondary, fontSize: type.body, marginTop: 8, width: 1200},
-  buttons: {flexDirection: 'row', marginTop: 48},
-  label: {color: colors.secondary, fontSize: type.small},
-  detail: {color: colors.text, fontSize: type.body},
-  heading: {color: colors.secondary, fontSize: type.body, marginTop: 24, marginLeft: 24},
-  actions: {marginTop: 24},
-  callout: {color: colors.accent, fontSize: type.small, fontWeight: '600', marginLeft: 8},
-  note: {color: colors.secondary, fontSize: type.small, marginLeft: 8, marginBottom: 24},
+  page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter, paddingTop: 60},
+  title: {color: colors.text, fontSize: 48, fontWeight: '700'},
+  list: {flex: 1, marginTop: 24},
+  content: {paddingBottom: 60},
+  label: {color: colors.text, fontSize: type.body, fontWeight: '600'},
+  onLight: {color: colors.ground},
+  detail: {color: colors.secondary, fontSize: type.body},
 });

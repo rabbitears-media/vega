@@ -1,10 +1,11 @@
 // A movie collection: its art, name and overview, then its movies in release
 // order; Play plays on through it from the profile's place.
 import {NEXT_UP} from '@rabbit-ears/core/copy';
+import {playFraction} from '@rabbit-ears/core/data';
 import {itemLine, join} from '@rabbit-ears/core/format';
 import {clearProgress, continues, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
 import {shuffled} from '@rabbit-ears/core/shuffle';
-import {countsOf, watchStatus} from '@rabbit-ears/core/watched';
+import {countsOf, watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
 import React, {useCallback, useEffect, useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {collectionPlace, readCollection, type CollectionPage, type Item} from '../../../app/detail';
@@ -14,14 +15,17 @@ import {
   playRoute,
   readFavorites,
   readWatchStates,
+  toggled,
   type WatchState,
 } from '../../../app/watch';
-import {Button, FocusRow} from '../../focus';
+import {StarButton, WatchedButton} from '../../controls';
+import {Button, Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {AddToPlaylist} from './AddToPlaylist';
-import {Art, Choices, FavoriteButton, Message, Tile, WatchedButton, layout as L} from './parts';
+import {WatchDot} from '../library/Tile';
+import {Art, Bar, Choices, Message, layout as L} from './parts';
 import {useWatchChanges} from '../lists/use-live';
 import {useMarks} from './use-detail';
 
@@ -153,7 +157,6 @@ export function Collection({params}: {params: Params}) {
     <FlatList
       style={L.page}
       contentContainerStyle={L.content}
-      numColumns={6}
       initialNumToRender={12}
       windowSize={5}
       removeClippedSubviews
@@ -162,66 +165,117 @@ export function Collection({params}: {params: Params}) {
       data={movies}
       keyExtractor={(m: Item) => m.id}
       ListHeaderComponent={
-        <View style={[L.head, L.headGap]}>
-          <Art path={collection.posterUrl} label={collection.name} style={L.posterCollection} />
-          <View style={L.info}>
-            <Text numberOfLines={2} style={L.title}>
-              {collection.name}
-            </Text>
-            <Text style={L.facts}>
-              {join(`${collection.movieCount} ${collection.movieCount === 1 ? 'movie' : 'movies'}`)}
-            </Text>
-            {collection.overview ? (
-              <Text numberOfLines={4} style={L.overview}>
-                {collection.overview}
+        <View style={L.stack}>
+          <View style={L.head}>
+            <Art path={collection.posterUrl} label={collection.name} style={L.posterCollection} />
+            <View style={L.info}>
+              <Text numberOfLines={2} style={L.name}>
+                {collection.name}
               </Text>
-            ) : null}
-            <FocusRow style={L.controls}>
-              {movies.length ? (
-                <>
-                  <Button title={resumes ? 'Resume' : 'Play'} onPress={() => play(index)} />
-                  <Text numberOfLines={1} style={L.span}>
-                    {`${index + 1} of ${movies.length} · ${
-                      movies[index].metadata?.title ?? movies[index].parsedTitle
-                    }`}
-                  </Text>
-                </>
-              ) : null}
-              {run.length ? (
+              <Text style={L.facts}>
+                {join(
+                  `${collection.movieCount} ${collection.movieCount === 1 ? 'movie' : 'movies'}`,
+                )}
+              </Text>
+            </View>
+          </View>
+          <FocusRow style={L.controls}>
+            {movies.length ? (
+              <>
                 <Button
-                  title="Shuffle"
-                  onPress={() =>
-                    nav.push(playRoute({id: run[0].id, positionMs: 0, run: run.map((m) => m.id)}))
-                  }
+                  primary
+                  icon="play"
+                  title={resumes ? 'Resume' : 'Play'}
+                  onPress={() => play(index)}
                 />
-              ) : null}
-              <WatchedButton
-                status={status}
-                onPress={(w) =>
-                  marks.watched(
-                    movies.map((m) => m.id),
-                    w,
-                  )
+                <Text numberOfLines={1} style={L.span}>
+                  {`${index + 1} of ${movies.length} · ${
+                    movies[index].metadata?.title ?? movies[index].parsedTitle
+                  }`}
+                </Text>
+              </>
+            ) : null}
+            {run.length ? (
+              <Button
+                iconOnly
+                icon="shuffle"
+                title="Shuffle"
+                onPress={() =>
+                  nav.push(playRoute({id: run[0].id, positionMs: 0, run: run.map((m) => m.id)}))
                 }
               />
-              <FavoriteButton on={favorite} onPress={(on) => marks.favorite(id, on)} />
-              {sections.length ? <Button title="More" onPress={() => setOverlay('more')} /> : null}
-            </FocusRow>
-            {resumes && place ? <Text style={L.facts}>{placeOf(place)}</Text> : null}
-          </View>
+            ) : null}
+            <WatchedButton
+              status={status}
+              onPress={() =>
+                marks.watched(
+                  movies.map((m) => m.id),
+                  toggled(status),
+                )
+              }
+            />
+            <StarButton on={favorite} onPress={() => marks.favorite(id, !favorite)} />
+            {sections.length ? (
+              <Button iconOnly round icon="moreV" title="More" onPress={() => setOverlay('more')} />
+            ) : null}
+          </FocusRow>
+          {collection.overview ? (
+            <Text numberOfLines={4} style={L.overview}>
+              {collection.overview}
+            </Text>
+          ) : null}
+          {resumes && place ? <Text style={L.facts}>{placeOf(place)}</Text> : null}
         </View>
       }
       renderItem={({item, index: i}) => (
-        <View style={L.gapBottom}>
-          <Tile
-            item={item}
-            preferred={i === index}
-            line={join(itemLine(item), resumes && i === index && NEXT_UP)}
-            status={watchStatus(states.get(item.id))}
-            onPress={() => play(i, 0)}
-          />
-        </View>
+        <MovieRow
+          movie={item}
+          current={i === index}
+          status={watchStatus(states.get(item.id))}
+          progress={playFraction(item, states)}
+          line={join(itemLine(item), resumes && i === index && NEXT_UP)}
+          onPress={() => play(i, 0)}
+        />
       )}
     />
+  );
+}
+
+/** A movie of the collection: its square art with the watch marks over it, its title and its line. */
+function MovieRow(p: {
+  movie: Item;
+  current: boolean;
+  status: WatchStatus;
+  progress?: number;
+  line: string;
+  onPress: () => void;
+}) {
+  const title = p.movie.metadata?.title ?? p.movie.parsedTitle;
+  return (
+    <Focusable
+      preferred={p.current}
+      label={title}
+      hint="Opens it"
+      focusedStyle={L.episodeOn}
+      style={[L.mediaRow, p.current && L.episodeCurrent]}
+      onPress={p.onPress}>
+      {(focused) => (
+        <>
+          <View>
+            <Art path={p.movie.posterUrl} style={L.rowArt} />
+            <WatchDot status={p.status} />
+            <Bar value={p.progress} />
+          </View>
+          <View style={L.mediaText}>
+            <Text numberOfLines={1} style={[L.episodeTitle, focused && L.episodeTextOn]}>
+              {title}
+            </Text>
+            <Text numberOfLines={1} style={[L.episodeLine, focused && L.episodeLineOn]}>
+              {p.line}
+            </Text>
+          </View>
+        </>
+      )}
+    </Focusable>
   );
 }

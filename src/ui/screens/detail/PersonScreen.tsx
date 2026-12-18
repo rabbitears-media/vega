@@ -6,6 +6,7 @@ import {readPerson, type Item, type Person as PersonRow} from '../../../app/deta
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
+import {sheet} from '../../theme';
 import {Headshot, Message, Tile, layout as L} from './parts';
 
 const COLUMNS = 6;
@@ -41,16 +42,14 @@ export function Person({params}: {params: Params}) {
       data={items}
       keyExtractor={(i) => i.id}
       ListHeaderComponent={
-        <View style={[L.head, L.headCentered]}>
-          <Headshot id={person.id} name={person.name} path={person.headshotUrl} size={160} />
-          <View style={L.info}>
-            <Text style={L.title}>{person.name}</Text>
-            <Text style={L.facts}>{items.length === 1 ? '1 title' : `${items.length} titles`}</Text>
-          </View>
+        <View style={L.centered}>
+          <Headshot id={person.id} name={person.name} path={person.headshotUrl} size={224} />
+          <Text style={L.name}>{person.name}</Text>
+          <Text style={L.facts}>{items.length === 1 ? '1 title' : `${items.length} titles`}</Text>
         </View>
       }
       renderItem={({item, index}) => (
-        <View style={L.gapBottom}>
+        <View style={styles.cell}>
           <Tile
             item={item}
             preferred={index === 0}
@@ -62,3 +61,5 @@ export function Person({params}: {params: Params}) {
     />
   );
 }
+
+const styles = sheet({cell: {marginBottom: 40}});

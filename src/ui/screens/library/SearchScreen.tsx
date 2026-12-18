@@ -1,13 +1,14 @@
 // Search: a field and, under it, a row of tiles for each kind of match the
 // server finds, kept when a result is opened and the tab comes back.
 import React, {useEffect, useMemo, useReducer, useState} from 'react';
-import {FlatList, ScrollView, Text, View} from 'react-native';
+import {FlatList, Image, ScrollView, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
 import {SECTIONS, SearchModel, type Hit, type Section} from '../../../app/search';
 import {Field, Focusable, FocusRow} from '../../focus';
-import {useModel} from '../../model-context';
+import {Icon} from '../../icon';
+import {useModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
-import {colors, gutter, type, sheet} from '../../theme';
+import {colors, gutter, sheet} from '../../theme';
 import {Tile} from './Tile';
 import {useReady} from '../../ready';
 
@@ -55,19 +56,24 @@ export function SearchScreen() {
   };
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Field
-        testID="search-field"
-        style={styles.field}
-        value={search.query}
-        aria-label="Search"
-        accessibilityHint="Movies, shows, music, videos and people"
-        placeholder="Movies, shows, music, videos and people"
-        onChangeText={(t) => {
-          search.type(t);
-        }}
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+      <View style={styles.search}>
+        <View style={styles.glass} pointerEvents="none">
+          <Icon name="search" size={48} color={colors.secondary} />
+        </View>
+        <Field
+          testID="search-field"
+          style={styles.field}
+          value={search.query}
+          aria-label="Search"
+          accessibilityHint="Movies, shows, music, videos and people"
+          placeholder="Movies, shows, music, videos and people"
+          onChangeText={(t) => {
+            search.type(t);
+          }}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+      </View>
       {search.error ? <Text style={styles.note}>{search.error}</Text> : null}
       {q && search.searching && !search.answered ? (
         <Text style={styles.note}>Searching…</Text>
@@ -85,35 +91,18 @@ export function SearchScreen() {
 function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) => void}) {
   const title = SECTIONS.find((s) => s.key === p.section)!.title;
   return (
-    <FocusRow style={styles.section}>
+    <FocusRow>
       <Text style={styles.heading}>{title}</Text>
       {p.section === 'songs' ? (
-        <View>
+        <View style={styles.songs}>
           {p.hits.map((h) => (
-            <Focusable
-              key={h.id}
-              preferred={h.id === p.focus}
-              label={`${h.title}, ${h.line}`}
-              hint="Opens its album"
-              style={styles.song}
-              focusedStyle={styles.songFocused}
-              onPress={() => p.open(h)}>
-              {(focused) => (
-                <>
-                  <Text numberOfLines={1} style={[styles.songTitle, focused && styles.songLit]}>
-                    {h.title}
-                  </Text>
-                  <Text numberOfLines={1} style={[styles.songLine, focused && styles.songLit]}>
-                    {h.line}
-                  </Text>
-                </>
-              )}
-            </Focusable>
+            <Song key={h.id} hit={h} preferred={h.id === p.focus} open={() => p.open(h)} />
           ))}
         </View>
       ) : (
         <FlatList
           horizontal
+          contentContainerStyle={styles.strip}
           data={p.hits}
           keyExtractor={(h) => h.id}
           renderItem={({item}) => (
@@ -140,35 +129,85 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
   );
 }
 
+/** A song's row: its cover, title and line, lit when focused. */
+function Song(p: {hit: Hit; preferred: boolean; open: () => void}) {
+  const source = useStaticModel().image(p.hit.art);
+  const {hit} = p;
+  return (
+    <Focusable
+      preferred={p.preferred}
+      label={`${hit.title}, ${hit.line}`}
+      hint="Opens its album"
+      style={styles.song}
+      focusedStyle={styles.songFocused}
+      onPress={p.open}>
+      {(focused) => (
+        <>
+          <View style={styles.cover}>
+            {source ? (
+              <Image
+                source={source}
+                style={styles.coverImage}
+                aria-label={hit.title}
+                resizeMode="cover"
+              />
+            ) : null}
+          </View>
+          <View style={styles.songText}>
+            <Text numberOfLines={1} style={[styles.songTitle, focused && styles.songLit]}>
+              {hit.title}
+            </Text>
+            <Text numberOfLines={1} style={[styles.songLine, focused ? styles.songLitLine : null]}>
+              {hit.line}
+            </Text>
+          </View>
+        </>
+      )}
+    </Focusable>
+  );
+}
+
 const styles = sheet({
   page: {flex: 1},
-  content: {paddingBottom: 80},
+  content: {paddingTop: 16, paddingBottom: 160, gap: 32},
+  search: {alignSelf: 'center', width: 1000, minHeight: 112, justifyContent: 'center'},
+  glass: {position: 'absolute', left: 32, top: 32, zIndex: 1},
+  // Vega's text input draws its text at the top and grows with it, so a fixed height, padding and
+  // line height center it in the pill.
   field: {
-    marginTop: 28,
-    marginLeft: gutter,
-    width: 1000,
-    fontSize: type.heading,
+    height: 112,
+    paddingVertical: 30,
+    lineHeight: 40,
+    fontSize: 30,
     color: colors.text,
-    backgroundColor: colors.raised,
-    borderRadius: 12,
-    borderWidth: 4,
-    borderColor: 'transparent',
-    paddingHorizontal: 24,
-    paddingVertical: 14,
+    borderRadius: 48,
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.38)',
+    paddingLeft: 112,
+    paddingRight: 32,
   },
-  note: {color: colors.secondary, fontSize: type.heading, margin: gutter},
-  section: {marginTop: 36, paddingLeft: gutter},
-  heading: {color: colors.text, fontSize: type.heading, fontWeight: '600', marginBottom: 16},
+  note: {color: colors.dim, fontSize: 30, marginHorizontal: gutter},
+  heading: {color: colors.text, fontSize: 30, fontWeight: '600', marginLeft: gutter},
+  strip: {paddingHorizontal: gutter, paddingVertical: 28},
+  songs: {marginHorizontal: gutter, paddingTop: 32, gap: 32},
   song: {
-    width: 1200,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 24,
+    borderRadius: 20,
+  },
+  songFocused: {backgroundColor: colors.focus, transform: [{scale: 1.03}]},
+  cover: {
+    width: 96,
+    height: 96,
     borderRadius: 12,
-    marginBottom: 8,
+    overflow: 'hidden',
     backgroundColor: colors.raised,
   },
-  songFocused: {backgroundColor: colors.focus},
-  songTitle: {color: colors.text, fontSize: type.body, fontWeight: '600'},
-  songLine: {color: colors.secondary, fontSize: type.small},
+  coverImage: {width: '100%', height: '100%'},
+  songText: {flex: 1},
+  songTitle: {color: colors.text, fontSize: 30, fontWeight: '500'},
+  songLine: {color: colors.dim, fontSize: 24},
   songLit: {color: colors.ground},
+  songLitLine: {color: 'rgba(28,28,30,0.7)'},
 });

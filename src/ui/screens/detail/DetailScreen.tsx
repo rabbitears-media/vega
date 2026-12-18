@@ -1,10 +1,11 @@
-// Movie, show, season or episode details, by the item's kind, as on Apple TV:
+// Movie, show, season or episode details, by the item's kind, as on Android TV:
 // the poster and header with the controls beneath, then what the title is
 // related to, its cast and its crew. Back pops the page.
 import {title as itemTitle, playTarget, inProgress, playFraction} from '@rabbit-ears/core/data';
 import {editionLabel, preselect, resumes} from '@rabbit-ears/core/editions';
 import {
   SEP,
+  VERDICT,
   airDate,
   episodeSub,
   formatParts,
@@ -18,17 +19,21 @@ import {
 } from '@rabbit-ears/core/format';
 import {shuffled} from '@rabbit-ears/core/shuffle';
 import {countsOf, watchStatus} from '@rabbit-ears/core/watched';
-import React, {useState} from 'react';
+import React, {useMemo, useState, type ReactNode} from 'react';
 import {ScrollView, Text, View} from 'react-native';
 import {
   audioLabel,
   episodeCode,
   episodeTitle,
+  fileSize,
   playlistKind,
   seasonTitle,
+  videoLine,
   year,
   type DetailModel,
   type Item,
+  type Media,
+  type Verdict,
 } from '../../../app/detail';
 import {
   CHOICES,
@@ -39,25 +44,29 @@ import {
   type Entry,
   type Subject,
 } from '../../../app/menu';
-import {playRoute, type PlayRequest} from '../../../app/watch';
+import {playRoute, toggled, type PlayRequest} from '../../../app/watch';
+import {snapshot} from '../../../player/capabilities';
+import {vegaEnv} from '../../../player/w3c';
+import {StarButton, WatchedButton} from '../../controls';
 import {Button, Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
+import {colors} from '../../theme';
 import {TogetherActions, useTogetherDetails} from '../account/together';
-import {WatchDot} from '../library/Tile';
+import {Tile as CollectionTile, WatchDot} from '../library/Tile';
 import {AddToPlaylist, type AddTarget} from './AddToPlaylist';
 import {
   Art,
   Bar,
   Choices,
   Circle,
-  FavoriteButton,
+  FormatLine,
   KeyValue,
   Message,
+  RatingBadge,
   Shelf,
   Tile,
-  WatchedButton,
   layout as L,
   type ChoiceRow,
 } from './parts';
@@ -66,7 +75,9 @@ import {useReady} from '../../ready';
 
 export function Detail({params}: {params: Params}) {
   const model = useModel();
-  const d = useDetail(model, params.id);
+  const base = model.base;
+  const decodes = useMemo(() => base && (() => snapshot(vegaEnv(base))), [base]);
+  const d = useDetail(model, params.id, decodes || undefined);
   useReady(d?.loaded && d.item && `detail ${d.item.id}`);
   if (!d?.loaded) return <Message text="Loading…" />;
   if (!d.item) return <Message text="Not available" />;
@@ -117,11 +128,11 @@ function Header(p: {
   rating?: string;
   facts: string;
   left?: string;
-  format?: string;
+  format?: {icon: string; text: string}[];
 }) {
   const go = useOpen();
   return (
-    <View>
+    <View style={L.titles}>
       {p.eyebrow?.length ? (
         <View style={L.eyebrow}>
           {p.eyebrow.map((e, i) => (
@@ -129,11 +140,11 @@ function Header(p: {
               key={e.item.id}
               label={e.text}
               hint="Opens it"
-              focusedStyle={{}}
+              focusedStyle={L.linkLift}
               style={L.linkPad}
               onPress={() => go.open(e.item)}>
-              {(focused) => (
-                <Text style={[L.link, focused && L.linkOn]}>
+              {() => (
+                <Text style={L.link}>
                   {i > 0 ? '· ' : ''}
                   {e.text}
                 </Text>
@@ -142,17 +153,52 @@ function Header(p: {
           ))}
         </View>
       ) : null}
-      <Text numberOfLines={2} style={L.title}>
-        {p.title}
-      </Text>
-      {p.rating ? <Text style={L.rating}>{`Rated ${p.rating}`}</Text> : null}
-      {p.facts || p.left ? (
-        <Text style={L.facts}>
-          {p.facts}
-          {p.left ? <Text style={L.amber}>{p.facts ? `${SEP}${p.left}` : p.left}</Text> : null}
+      <View style={L.titleRow}>
+        <Text numberOfLines={2} style={L.title}>
+          {p.title}
         </Text>
+        {p.rating ? <RatingBadge text={p.rating} /> : null}
+      </View>
+      {p.facts || p.format?.length || p.left ? (
+        <View style={L.meta}>
+          {p.facts ? <Text style={L.facts}>{p.facts}</Text> : null}
+          {p.format?.length ? <FormatLine parts={p.format} /> : null}
+          {p.left ? <Text style={L.left}>{p.left}</Text> : null}
+        </View>
       ) : null}
-      {p.format ? <Text style={L.facts}>{p.format}</Text> : null}
+    </View>
+  );
+}
+
+/** The Audio, Subtitles, Video and File lines under a page's overview; File only where the page is not an episode's. */
+function Specs(p: {media: Media; verdict?: Verdict; episode: boolean; before?: ReactNode}) {
+  const {tracks, sizeBytes} = p.media;
+  const audio = tracks.filter((t) => t.kind === 'audio');
+  const main = audio.find((t) => t.isDefault) ?? audio[0];
+  const subs = tracks.filter((t) => t.kind === 'subtitle');
+  const video = videoLine(p.media);
+  return (
+    <View>
+      {p.before}
+      {main ? <KeyValue name="Audio">{audioLabel(main)}</KeyValue> : null}
+      {subs.length ? <KeyValue name="Subtitles">{subtitles(subs)}</KeyValue> : null}
+      {video ? (
+        <KeyValue name="Video">
+          {video}
+          {p.verdict ? (
+            <>
+              {SEP}
+              <Text style={{color: p.verdict === 'direct_play' ? colors.ok : colors.accent}}>
+                {VERDICT[p.verdict]}
+              </Text>
+              {' on this device'}
+            </>
+          ) : null}
+        </KeyValue>
+      ) : null}
+      {!p.episode && sizeBytes !== undefined ? (
+        <KeyValue name="File">{fileSize(sizeBytes)}</KeyValue>
+      ) : null}
     </View>
   );
 }
@@ -244,7 +290,8 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
     editions.find((e) => e.id === pickedEdition) ??
     (editions.length ? preselect(editions, state) : undefined);
   const resuming = !!state && resumes(editions, state, chosen?.id);
-  const tracks = d.tracksOf(chosen?.id);
+  const media = d.mediaOf(chosen?.id);
+  const tracks = media.tracks;
   const audio = tracks.filter((t) => t.kind === 'audio');
   const minutes = item.metadata?.runtimeMinutes;
   const adult = model.profile?.kind === 'adult';
@@ -341,7 +388,6 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
     );
   if (overlay?.kind === 'add') return <AddToPlaylist target={overlay.target} onClose={close} />;
 
-  const subs = tracks.filter((t) => t.kind === 'subtitle');
   const guests = episode
     ? d.credits.cast
         .slice(0, 3)
@@ -376,20 +422,35 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
           />
           {resuming ? <Bar value={fraction} /> : null}
         </View>
-        <View style={L.info}>
+        <View style={episode ? L.infoEpisode : L.info}>
           <Header
             {...heading}
             rating={ratingOf(item, d.show)}
             left={resuming && minutes && state ? left(minutes, state.positionMs) : undefined}
-            format={join(...formatParts(tracks).map((p) => p.text))}
+            format={formatParts(tracks)}
           />
           <TogetherActions together={together}>
             <FocusRow style={L.controls}>
-              <Button preferred title={resuming ? 'Resume' : 'Play'} onPress={() => play()} />
-              <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
-              <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
+              <Button
+                preferred
+                primary
+                icon="play"
+                title={resuming ? 'Resume' : 'Play'}
+                onPress={() => play()}
+              />
+              <WatchedButton
+                status={status}
+                onPress={() => marks.watched([item.id], toggled(status))}
+              />
+              <StarButton on={d.favorite} onPress={() => marks.favorite(item.id, !d.favorite)} />
               {sections.length ? (
-                <Button title="More" onPress={() => open({kind: 'more'})} />
+                <Button
+                  iconOnly
+                  round
+                  icon="moreV"
+                  title="More"
+                  onPress={() => open({kind: 'more'})}
+                />
               ) : null}
               {editions.length > 1 ? (
                 <Button
@@ -403,22 +464,16 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
             </FocusRow>
           </TogetherActions>
           {item.metadata?.overview ? (
-            <Text numberOfLines={4} style={L.overview}>
+            <Text numberOfLines={3} style={L.overview}>
               {item.metadata.overview}
             </Text>
           ) : null}
-          <View style={L.gapTop}>
-            {guests ? <KeyValue name="Guest stars" value={guests} /> : null}
-            {subs.length ? <KeyValue name="Subtitles" value={subtitles(subs)} /> : null}
-            {d.collections.length ? (
-              <FocusRow style={L.controls}>
-                <Text style={L.span}>Collections</Text>
-                {d.collections.map((c) => (
-                  <Button key={c.id} title={c.name} onPress={() => go.collection(c.id)} />
-                ))}
-              </FocusRow>
-            ) : null}
-          </View>
+          <Specs
+            media={media}
+            verdict={d.verdict}
+            episode={episode}
+            before={guests ? <KeyValue name="Guest stars">{guests}</KeyValue> : null}
+          />
         </View>
       </View>
       {!episode
@@ -439,6 +494,19 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
           ))
         : null}
       <Cast d={d} episode={episode} />
+      <Shelf
+        title="Collections"
+        data={d.collections}
+        idOf={(c) => c.id}
+        render={(c) => (
+          <CollectionTile
+            title={c.name}
+            line={plural(c.movieCount, 'movie')}
+            art={c.posterUrl}
+            onPress={() => go.collection(c.id)}
+          />
+        )}
+      />
       <Neighbors d={d} />
     </ScrollView>
   );
@@ -485,11 +553,15 @@ function Neighbors({d}: {d: DetailModel}) {
   );
 }
 
-/** A show's or season's controls: Play or Resume with the episode it plays, Shuffle, Watched, Favorite and More. */
+/**
+ * A show's or season's controls: Play or Resume with the episode it plays, Shuffle, Watched, Favorite
+ * and More. `stacked` gives Play a row of its own, as in a narrow column, with its episode beneath.
+ */
 function ContainerControls(p: {
   d: DetailModel;
   item: Item;
   preferred?: boolean;
+  stacked?: boolean;
   onMore: () => void;
   moreShown: boolean;
 }) {
@@ -499,29 +571,48 @@ function ContainerControls(p: {
   const target = playTarget(d.episodes, d.states);
   const status = watchStatus(countsOf(d.episodes, d.states));
   const shuffle = shuffled(d.episodes.filter((e) => !e.unavailable));
-  return (
-    <FocusRow style={L.controls}>
-      {target ? (
-        <>
-          <Button
-            preferred={p.preferred}
-            title={target.resume ? 'Resume' : 'Play'}
-            onPress={() => go.play({id: target.episode.id})}
-          />
-          <Text numberOfLines={1} style={L.span}>
-            {join(episodeCode(target.episode), episodeTitle(target.episode))}
-          </Text>
-        </>
-      ) : null}
+  const play = target ? (
+    <Button
+      preferred={p.preferred}
+      primary
+      icon="play"
+      title={target.resume ? 'Resume' : 'Play'}
+      onPress={() => go.play({id: target.episode.id})}
+    />
+  ) : null;
+  const span = target ? (
+    <Text numberOfLines={1} style={L.span}>
+      {join(episodeCode(target.episode), episodeTitle(target.episode))}
+    </Text>
+  ) : null;
+  const rest = (
+    <>
       {shuffle.length ? (
         <Button
+          iconOnly
+          icon="shuffle"
           title="Shuffle"
           onPress={() => go.play({id: shuffle[0].id, positionMs: 0, run: shuffle.map((e) => e.id)})}
         />
       ) : null}
-      <WatchedButton status={status} onPress={(w) => marks.watched([item.id], w)} />
-      <FavoriteButton on={d.favorite} onPress={(on) => marks.favorite(item.id, on)} />
-      {p.moreShown ? <Button title="More" onPress={p.onMore} /> : null}
+      <WatchedButton status={status} onPress={() => marks.watched([item.id], toggled(status))} />
+      <StarButton on={d.favorite} onPress={() => marks.favorite(item.id, !d.favorite)} />
+      {p.moreShown ? <Button iconOnly round icon="moreV" title="More" onPress={p.onMore} /> : null}
+    </>
+  );
+  if (p.stacked)
+    return (
+      <FocusRow style={L.stackedRows}>
+        {play ? <View style={L.stackedRow}>{play}</View> : null}
+        <View style={L.stackedRow}>{rest}</View>
+        {span}
+      </FocusRow>
+    );
+  return (
+    <FocusRow style={L.controls}>
+      {play}
+      {span}
+      {rest}
     </FocusRow>
   );
 }
@@ -581,7 +672,7 @@ function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
   return (
     <ScrollView style={L.page} contentContainerStyle={L.content}>
       <View style={L.head}>
-        <Art path={item.posterUrl} label={text(item)} style={L.poster} />
+        <Art path={item.posterUrl} label={text(item)} style={L.posterShow} />
         <View style={L.info}>
           <Header
             title={`${text(item)}${year(item) ? ` (${year(item)})` : ''}`}
@@ -602,6 +693,7 @@ function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
             </Text>
           ) : null}
           <Shelf
+            nested
             title="Seasons"
             data={seasons}
             idOf={(s) => s.id}
@@ -641,25 +733,24 @@ function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
     <View style={[L.page, L.head, L.seasonPage]}>
       <ScrollView style={L.seasonLeft} contentContainerStyle={L.seasonLeftContent}>
         <Art path={item.posterUrl} label={text(item)} style={L.posterSmall} />
-        <View style={L.gapTopSmall}>
-          <Header
-            eyebrow={d.show ? [{text: text(d.show), item: d.show}] : []}
-            title={`${seasonTitle(item)}${yr ? ` (${yr})` : ''}`}
-            rating={ratingOf(item, d.show)}
-            facts={join(
-              runtime(minutes),
-              d.episodes.length > 0 && plural(d.episodes.length, 'episode'),
-            )}
-          />
-        </View>
+        <Header
+          eyebrow={d.show ? [{text: text(d.show), item: d.show}] : []}
+          title={`${seasonTitle(item)}${yr ? ` (${yr})` : ''}`}
+          rating={ratingOf(item, d.show)}
+          facts={join(
+            runtime(minutes),
+            d.episodes.length > 0 && plural(d.episodes.length, 'episode'),
+          )}
+        />
         <ContainerControls
+          stacked
           d={d}
           item={item}
           onMore={more.more}
           moreShown={more.sections.length > 0}
         />
         {item.metadata?.overview ? (
-          <Text numberOfLines={5} style={L.overview}>
+          <Text numberOfLines={3} style={L.overview}>
             {item.metadata.overview}
           </Text>
         ) : null}
@@ -689,9 +780,9 @@ function EpisodeRow(p: {d: DetailModel; item: Item; preferred: boolean; onPress:
       label={`${item.episodeNumber ?? 0}. ${text(item)}`}
       hint="Opens it"
       focusedStyle={L.episodeOn}
-      style={L.episodeRow}
+      style={[L.episodeRow, p.preferred && L.episodeCurrent]}
       onPress={p.onPress}>
-      {() => (
+      {(focused) => (
         <>
           <View>
             <Art path={item.backdropUrl ?? item.posterUrl} style={L.rowStill} />
@@ -699,17 +790,17 @@ function EpisodeRow(p: {d: DetailModel; item: Item; preferred: boolean; onPress:
             <Bar value={playFraction(item, d.states)} />
           </View>
           <View style={L.episodeText}>
-            <Text numberOfLines={1} style={L.episodeTitle}>
+            <Text numberOfLines={1} style={[L.episodeTitle, focused && L.episodeTextOn]}>
               {`${item.episodeNumber ?? 0}. ${text(item)}`}
             </Text>
-            <Text numberOfLines={1} style={L.facts}>
+            <Text numberOfLines={1} style={[L.episodeLine, focused && L.episodeLineOn]}>
               {join(
                 episodeSub(item),
                 state && minutes && inProgress(state) && left(minutes, state.positionMs),
               )}
             </Text>
             {item.metadata?.overview ? (
-              <Text numberOfLines={1} style={L.facts}>
+              <Text numberOfLines={1} style={[L.episodeLine, focused && L.episodeLineOn]}>
                 {item.metadata.overview}
               </Text>
             ) : null}

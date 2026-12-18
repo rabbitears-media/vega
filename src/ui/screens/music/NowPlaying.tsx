@@ -2,17 +2,22 @@
 // Selecting the art turns it over to the file's details and back.
 import {audioDetails, clock} from '@rabbit-ears/core/format';
 import React, {useEffect, useRef, useState} from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {Dimensions, ScrollView, StyleSheet, Text, View} from 'react-native';
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {Defs, LinearGradient, Rect, Stop, Svg} from '@amazon-devices/react-native-svg';
+import {StarButton} from '../../controls';
 import {Button, Focusable} from '../../focus';
 import {useNav} from '../../nav';
-import {colors, gutter, type, sheet} from '../../theme';
+import {colors, type, sheet} from '../../theme';
 import {useMusicPlayer, useMusicState} from './context';
 import {useCatalog, useFavorites} from './hooks';
-import {Art} from './parts';
+import {Art, BareButton, LIT_DETAIL} from './parts';
 import {useReady} from '../../ready';
 
 /** Up next shows this many of the songs after the one playing. */
 const UP_NEXT = 8;
+/** Android TV's warm corner of the backdrop. */
+const WARM = '#2d2326';
 const REPEAT = {off: 'Repeat: Off', all: 'Repeat: All', one: 'Repeat: One'};
 
 export function NowPlaying() {
@@ -43,6 +48,7 @@ export function NowPlaying() {
   const groups = state.audio ? audioDetails(state.audio) : [];
   return (
     <View style={styles.page}>
+      <Backdrop />
       <View style={styles.now}>
         {state.audio ? (
           <Focusable
@@ -74,12 +80,12 @@ export function NowPlaying() {
                   ))}
                 </View>
               ) : (
-                <Art path={song.posterUrl} size={500} label={song.albumTitle} />
+                <Art path={song.posterUrl} size={500} radius={20} label={song.albumTitle} />
               )
             }
           </Focusable>
         ) : (
-          <Art path={song.posterUrl} size={500} label={song.albumTitle} />
+          <Art path={song.posterUrl} size={500} radius={20} label={song.albumTitle} />
         )}
         <Text numberOfLines={2} style={styles.title}>
           {song.title}
@@ -109,35 +115,71 @@ export function NowPlaying() {
             </View>
           </>
         )}
-        {state.station ? (
-          <View style={styles.controls}>
-            <Button title="Stop" preferred onPress={() => player.stop()} />
-          </View>
-        ) : (
-          <>
-            <View style={styles.controls}>
-              <Button title="Previous" onPress={() => player.previous()} />
+        <View style={styles.controls}>
+          {state.station ? null : (
+            <>
               <Button
+                iconOnly
+                round
+                icon="prev"
+                title="Previous"
+                hint="Plays the previous song"
+                onPress={() => player.previous()}
+              />
+              <Button
+                iconOnly
+                round
+                icon={state.playing ? 'pause' : 'play'}
                 title={state.playing ? 'Pause' : 'Play'}
+                hint={state.playing ? 'Pauses the song' : 'Plays the song'}
                 preferred
                 onPress={() => player.toggle()}
               />
-              <Button title="Next" onPress={() => player.next()} />
-            </View>
-            <View style={styles.controls}>
               <Button
+                iconOnly
+                round
+                icon="next"
+                title="Next"
+                hint="Plays the next song"
+                onPress={() => player.next()}
+              />
+              <Button
+                iconOnly
+                round
+                icon="shuffle"
                 title={state.shuffle ? 'Shuffle: On' : 'Shuffle: Off'}
+                hint="Turns shuffle on or off"
+                tint={state.shuffle ? colors.accent : undefined}
                 onPress={() => player.setShuffle(!state.shuffle)}
               />
-              <Button title={REPEAT[state.repeat]} onPress={() => player.cycleRepeat()} />
               <Button
-                title={starred ? '★ Starred' : '☆ Star'}
+                iconOnly
+                round
+                icon={state.repeat === 'one' ? 'repeatOne' : 'repeat'}
+                title={REPEAT[state.repeat]}
+                hint="Changes the repeat mode"
+                tint={state.repeat !== 'off' ? colors.accent : undefined}
+                onPress={() => player.cycleRepeat()}
+              />
+              <StarButton
+                round
+                on={starred}
+                label={starred ? 'Starred' : 'Star'}
+                hint={starred ? 'Takes the star off' : 'Puts a star on it'}
                 onPress={() => favorites.toggle(song.id)}
               />
-              <Button title="Stop" onPress={() => player.stop()} />
-            </View>
-          </>
-        )}
+            </>
+          )}
+          <Button
+            iconOnly
+            round
+            icon="stop"
+            title="Stop"
+            hint="Stops playback"
+            preferred={!!state.station}
+            onPress={() => player.stop()}
+          />
+        </View>
         {state.alert ? (
           <Focusable
             label={state.alert}
@@ -149,13 +191,18 @@ export function NowPlaying() {
       </View>
       <View style={styles.next}>
         <View style={styles.nextHeader}>
-          <Text style={styles.heading}>Next up</Text>
+          <Text style={styles.heading}>Up next</Text>
           {state.upNext.length ? (
-            <Button title="Clear" onPress={() => player.clearUpNext()} />
+            <Button
+              round
+              title="Clear"
+              hint="Clears Up next"
+              onPress={() => player.clearUpNext()}
+            />
           ) : null}
         </View>
         <Text style={styles.from}>{`Playing from ${state.from}`}</Text>
-        <ScrollView>
+        <ScrollView style={styles.list}>
           {state.upNext.slice(0, UP_NEXT).map((entry, index) => (
             <View key={`${index}-${entry.id}`} style={styles.entry}>
               <Focusable
@@ -166,26 +213,22 @@ export function NowPlaying() {
                 onPress={() => player.jump(entry)}>
                 {(focused) => (
                   <>
-                    <Text style={[styles.index, focused && styles.onFocus]}>{index + 1}</Text>
+                    <Text style={[styles.index, focused && styles.litDetail]}>{index + 1}</Text>
                     <Text numberOfLines={1} style={[styles.entryTitle, focused && styles.onFocus]}>
                       {entry.title}
                     </Text>
-                    <Text style={[styles.index, focused && styles.onFocus]}>
+                    <Text style={[styles.length, focused && styles.litDetail]}>
                       {entry.durationMs ? clock(entry.durationMs / 1000) : ''}
                     </Text>
                   </>
                 )}
               </Focusable>
-              <Focusable
-                label={`Remove ${entry.title} from Next up`}
+              <BareButton
+                icon="x"
+                label={`Remove ${entry.title} from Up next`}
                 hint="Removes it"
-                style={styles.remove}
-                focusedStyle={styles.removeFocused}
-                onPress={() => player.removeFromUpNext(entry)}>
-                {(focused) => (
-                  <Text style={[styles.removeText, focused && styles.onFocus]}>Remove</Text>
-                )}
-              </Focusable>
+                onPress={() => player.removeFromUpNext(entry)}
+              />
             </View>
           ))}
           {!state.upNext.length ? <Text style={styles.from}>Nothing after this</Text> : null}
@@ -195,12 +238,31 @@ export function NowPlaying() {
   );
 }
 
+/** Android TV's backdrop: a warm corner fading to the ground. */
+function Backdrop() {
+  const screen = Dimensions.get('window');
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {/* Vega's SVG mis-sizes percentages; the whole screen is the window. */}
+      <Svg width={screen.width} height={screen.height} aria-hidden>
+        <Defs>
+          <LinearGradient id="backdrop" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={WARM} />
+            <Stop offset="1" stopColor={colors.ground} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width={screen.width} height={screen.height} fill="url(#backdrop)" />
+      </Svg>
+    </View>
+  );
+}
+
 const styles = sheet({
   page: {
     flex: 1,
     flexDirection: 'row',
     backgroundColor: colors.ground,
-    paddingHorizontal: gutter,
+    paddingHorizontal: 80,
     paddingTop: 60,
   },
   nothing: {
@@ -213,48 +275,55 @@ const styles = sheet({
   },
   now: {width: 760, marginRight: 96},
   art: {width: 500, height: 500},
-  artFocused: {transform: [{scale: 1.03}]},
+  artFocused: {transform: [{scale: 1.05}]},
   details: {width: 500, height: 500, backgroundColor: colors.raised, borderRadius: 20, padding: 28},
   group: {marginBottom: 14},
   groupTitle: {color: colors.text, fontSize: type.small, fontWeight: '700'},
   detail: {flexDirection: 'row', justifyContent: 'space-between'},
   label: {color: colors.secondary, fontSize: type.small},
   value: {color: colors.text, fontSize: type.small},
-  ok: {color: '#5fd38d'},
+  ok: {color: colors.ok},
   warn: {color: colors.accent},
-  title: {color: colors.text, fontSize: type.title * 0.8, fontWeight: '700', marginTop: 24},
-  artist: {color: colors.text, fontSize: type.body, fontWeight: '600'},
-  album: {color: colors.secondary, fontSize: type.body},
+  title: {
+    color: colors.text,
+    fontSize: 60,
+    lineHeight: 72,
+    minHeight: 144,
+    fontWeight: '700',
+    marginTop: 32,
+  },
+  artist: {color: colors.secondary, fontSize: 32, fontWeight: '600'},
+  album: {color: colors.secondary, fontSize: 30},
   track: {
     height: 8,
-    backgroundColor: colors.raised,
+    backgroundColor: colors.tonal,
     borderRadius: 4,
-    marginTop: 24,
+    marginTop: 28,
     overflow: 'hidden',
   },
   fill: {height: 8, backgroundColor: colors.accent},
   times: {flexDirection: 'row', justifyContent: 'space-between', marginTop: 8},
-  time: {color: colors.secondary, fontSize: type.small},
-  controls: {flexDirection: 'row', marginTop: 20},
+  time: {color: colors.secondary, fontSize: 30},
+  controls: {flexDirection: 'row', alignItems: 'center', marginTop: 24},
   error: {color: colors.error, fontSize: type.small, marginTop: 16},
   next: {flex: 1},
   nextHeader: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-  heading: {color: colors.text, fontSize: type.heading, fontWeight: '700'},
-  from: {color: colors.secondary, fontSize: type.body, marginVertical: 16},
-  entry: {flexDirection: 'row', alignItems: 'center', marginBottom: 6},
+  heading: {color: colors.text, fontSize: 52, fontWeight: '700'},
+  from: {color: colors.secondary, fontSize: 30, marginTop: 4, marginBottom: 28},
+  list: {flex: 1},
+  entry: {flexDirection: 'row', alignItems: 'center'},
   entryLine: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 18,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 20,
   },
-  entryFocused: {backgroundColor: colors.focus},
-  index: {color: colors.secondary, fontSize: type.small, width: 72, textAlign: 'center'},
-  entryTitle: {flex: 1, color: colors.text, fontSize: type.body, fontWeight: '600'},
+  entryFocused: {backgroundColor: colors.focus, transform: [{scale: 1.03}]},
+  index: {color: colors.secondary, fontSize: 30, width: 56, textAlign: 'right', marginRight: 24},
+  length: {color: colors.secondary, fontSize: 30, marginLeft: 24},
+  entryTitle: {flex: 1, color: colors.text, fontSize: 32, fontWeight: '600'},
   onFocus: {color: colors.ground},
-  remove: {paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, marginLeft: 8},
-  removeFocused: {backgroundColor: colors.focus},
-  removeText: {color: colors.secondary, fontSize: type.small},
+  litDetail: {color: LIT_DETAIL},
 });

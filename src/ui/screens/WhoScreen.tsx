@@ -1,16 +1,37 @@
 // Who's watching: the household's profiles, a PIN pad for one that has a PIN.
-import {ApiError} from '@rabbit-ears/core';
-import {color} from '@rabbit-ears/core/data';
-import React, {useState} from 'react';
+import {ApiError, ok} from '@rabbit-ears/core';
+import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import type {Profile} from '../../app/model';
 import {Button, Focusable, FocusRow} from '../focus';
+import {Icon} from '../icon';
 import {useModel} from '../model-context';
-import {colors, gutter, type, sheet} from '../theme';
+import {colors, type, sheet} from '../theme';
 import {useReady} from '../ready';
+import {Brand} from './Page';
+import {Face} from './account/parts';
+
+/** The server's name, read once; absent until it answers, and when the server has none. */
+function useServerName(): string | undefined {
+  const model = useModel();
+  const [name, setName] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    // A model not yet signed in has no client to ask.
+    Promise.resolve()
+      .then(() => ok(model.api.GET('/health')))
+      .then((h) => live && setName(h.serverName))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [model]);
+  return name;
+}
 
 export function WhoScreen() {
   const model = useModel();
+  const serverName = useServerName();
   const [pinFor, setPinFor] = useState<Profile>();
   const [error, setError] = useState<string>();
   useReady(!pinFor && model.profiles.length > 0 && 'who');
@@ -25,55 +46,68 @@ export function WhoScreen() {
   };
   if (pinFor)
     return (
-      <View style={styles.page}>
-        <Text style={styles.title}>{`Enter ${pinFor.name}’s PIN`}</Text>
-        <PinPad onDone={(pin) => choose(pinFor, pin)} />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Button title="Back" onPress={() => setPinFor(undefined)} />
+      <View style={styles.scrim}>
+        <View style={styles.card}>
+          <Face id={pinFor.id} name={pinFor.name} color={pinFor.color} size={120} />
+          <Text style={styles.pinTitle}>{`Enter ${pinFor.name}’s PIN`}</Text>
+          <PinPad onDone={(pin) => choose(pinFor, pin)} />
+          <Text style={[styles.hint, error ? {color: colors.accent} : null]}>
+            {error ?? 'Forgot it? An adult in your household can reset it.'}
+          </Text>
+          <Button title="Back" onPress={() => setPinFor(undefined)} />
+        </View>
       </View>
     );
   const household = model.me?.household?.name;
   return (
     <View style={styles.page}>
-      <Text style={styles.title}>Who’s watching?</Text>
-      <FocusRow style={styles.faces}>
-        {model.profiles.map((p, i) => (
-          <Focusable
-            key={p.id}
-            testID={`profile-${p.name}`}
-            label={p.name}
-            hint={`Watch as ${p.name}`}
-            preferred={i === 0}
-            onPress={() => (p.hasPin ? setPinFor(p) : choose(p))}
-            style={styles.face}>
-            {(focused) => (
-              <>
-                <View
-                  style={[
-                    styles.circle,
-                    {backgroundColor: p.color ?? color(p.id)},
-                    focused && styles.circleFocused,
-                  ]}>
-                  <Text style={styles.initial}>{p.name.slice(0, 1).toUpperCase()}</Text>
-                </View>
-                <Text style={[styles.name, focused && styles.nameFocused]}>{p.name}</Text>
-              </>
-            )}
-          </Focusable>
-        ))}
-      </FocusRow>
-      {household ? (
-        <Text style={styles.household}>{`This Fire TV is in ${household}.`}</Text>
-      ) : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <View style={styles.footer}>
-        <Button title="Sign out" onPress={() => model.signOut()} />
+      <View style={styles.brand}>
+        <Brand name={serverName} />
+      </View>
+      <View style={styles.center}>
+        <Text style={styles.title}>Who’s watching?</Text>
+        <FocusRow style={styles.faces}>
+          {model.profiles.map((p, i) => (
+            <Focusable
+              key={p.id}
+              testID={`profile-${p.name}`}
+              label={p.name}
+              hint={`Watch as ${p.name}`}
+              preferred={i === 0}
+              onPress={() => (p.hasPin ? setPinFor(p) : choose(p))}
+              style={styles.face}
+              focusedStyle={styles.faceFocused}>
+              {(focused) => (
+                <>
+                  <Face
+                    id={p.id}
+                    name={p.name}
+                    color={p.color}
+                    size={200}
+                    locked={p.hasPin}
+                    style={focused ? styles.cast : undefined}
+                  />
+                  <Text style={styles.name} numberOfLines={1}>
+                    {p.name}
+                  </Text>
+                </>
+              )}
+            </Focusable>
+          ))}
+        </FocusRow>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <View style={styles.household}>
+          <Text style={styles.householdText}>
+            {`This Fire TV is in ${household ? `${household}’s` : 'your'} household.`}
+          </Text>
+          <Button title="Sign in as someone else" onPress={() => model.signOut()} />
+        </View>
       </View>
     </View>
   );
 }
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'];
 
 /** Four digits, sent on the fourth. */
 function PinPad({onDone}: {onDone: (pin: string) => void}) {
@@ -85,61 +119,82 @@ function PinPad({onDone}: {onDone: (pin: string) => void}) {
     if (next.length === 4) onDone(next);
   };
   return (
-    <View>
-      <Text style={styles.dots}>{'●'.repeat(pin.length) + '○'.repeat(4 - pin.length)}</Text>
-      <View style={styles.pad}>
-        {KEYS.map((k, i) =>
-          k ? (
-            <Focusable
-              key={k}
-              label={k === '⌫' ? 'Delete' : k}
-              preferred={k === '1'}
-              onPress={() => press(k)}
-              style={styles.key}
-              focusedStyle={styles.keyFocused}>
-              {() => <Text style={styles.keyText}>{k}</Text>}
-            </Focusable>
-          ) : (
-            <View key={`gap-${i}`} style={styles.gap} />
-          ),
-        )}
+    <>
+      <View style={styles.dots} aria-label={`${pin.length} of 4 digits entered`}>
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={[styles.dot, i < pin.length && styles.dotFilled]} />
+        ))}
       </View>
-    </View>
+      <View style={styles.keys}>
+        {KEYS.map((k) => (
+          <Focusable
+            key={k}
+            label={k === '⌫' ? 'Delete' : k}
+            preferred={k === '1'}
+            onPress={() => press(k)}
+            style={styles.key}
+            focusedStyle={styles.keyFocused}>
+            {(focused) =>
+              k === '⌫' ? (
+                <Icon name="backspace" size={40} color={focused ? colors.ground : colors.text} />
+              ) : (
+                <Text style={[styles.keyText, focused && {color: colors.ground}]}>{k}</Text>
+              )
+            }
+          </Focusable>
+        ))}
+      </View>
+    </>
   );
 }
 
 const styles = sheet({
-  page: {flex: 1, backgroundColor: colors.ground, alignItems: 'center', paddingTop: 140},
-  title: {color: colors.text, fontSize: type.title, fontWeight: '700'},
-  faces: {flexDirection: 'row', marginTop: 80, paddingHorizontal: gutter},
-  face: {alignItems: 'center', marginHorizontal: 28},
-  circle: {
-    width: 200,
-    height: 200,
-    borderRadius: 100,
+  page: {flex: 1, backgroundColor: colors.ground},
+  brand: {position: 'absolute', top: 60, left: 80},
+  center: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 56},
+  title: {color: colors.text, fontSize: 80, fontWeight: '700'},
+  faces: {flexDirection: 'row', gap: 88, paddingVertical: 24},
+  face: {alignItems: 'center', gap: 40, padding: 8},
+  faceFocused: {transform: [{scale: 1.14}]},
+  cast: {
+    shadowColor: '#000',
+    shadowOpacity: 0.6,
+    shadowRadius: 30,
+    shadowOffset: {width: 0, height: 16},
+    elevation: 24,
+  },
+  name: {color: colors.text, fontSize: type.body, fontWeight: '600'},
+  error: {color: colors.accent, fontSize: type.body},
+  household: {flexDirection: 'row', alignItems: 'center', gap: 28},
+  householdText: {color: colors.secondary, fontSize: type.body},
+  scrim: {
+    flex: 1,
+    backgroundColor: colors.ground,
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: 0.8,
   },
-  circleFocused: {opacity: 1, borderWidth: 6, borderColor: colors.focus},
-  initial: {color: colors.text, fontSize: 96, fontWeight: '700'},
-  name: {color: colors.secondary, fontSize: type.body, marginTop: 20},
-  nameFocused: {color: colors.text},
-  household: {color: colors.secondary, fontSize: type.small, marginTop: 60},
-  error: {color: colors.error, fontSize: type.body, marginTop: 24},
-  footer: {position: 'absolute', bottom: 60, right: gutter},
-  dots: {color: colors.text, fontSize: 56, letterSpacing: 16, textAlign: 'center', marginTop: 40},
-  pad: {flexDirection: 'row', flexWrap: 'wrap', width: 3 * 132, marginTop: 30, marginBottom: 30},
-  key: {
-    width: 112,
-    height: 96,
-    margin: 10,
-    borderRadius: 12,
+  card: {
     backgroundColor: colors.raised,
+    borderRadius: 36,
+    paddingVertical: 52,
+    paddingHorizontal: 80,
+    alignItems: 'center',
+    gap: 34,
+  },
+  pinTitle: {color: colors.text, fontSize: 48, fontWeight: '700'},
+  dots: {flexDirection: 'row', gap: 28},
+  dot: {width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(242,242,247,0.25)'},
+  dotFilled: {backgroundColor: colors.accent},
+  keys: {flexDirection: 'row', gap: 14},
+  key: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: colors.tonal,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  keyFocused: {backgroundColor: colors.focus},
-  keyText: {color: colors.text, fontSize: type.heading},
-  gap: {width: 112, height: 96, margin: 10},
+  keyFocused: {backgroundColor: colors.focus, transform: [{scale: 1.08}]},
+  keyText: {color: colors.text, fontSize: 40, fontWeight: '600'},
+  hint: {color: colors.secondary, fontSize: 26},
 });

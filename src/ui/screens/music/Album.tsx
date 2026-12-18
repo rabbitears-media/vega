@@ -1,8 +1,9 @@
-// An album: the cover and Play on the left, its songs by disc and track on the right.
+// An album: the cover and its line, Play, Shuffle and the star, then its songs by disc and track.
 import {join, plural, minutes} from '@rabbit-ears/core/format';
 import React from 'react';
 import {ScrollView, Text, View} from 'react-native';
 import type {AlbumDetail} from '../../../app/music';
+import {StarButton} from '../../controls';
 import {Button, Focusable} from '../../focus';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
@@ -33,25 +34,21 @@ export function Album({params}: {params: Params}) {
       <View style={styles.chip}>
         <NowPlayingChip />
       </View>
-      <View style={styles.body}>
-        <View style={styles.summary}>
-          <Art path={album.posterUrl} size={440} label={album.title} />
-          <Text numberOfLines={2} style={styles.title}>
-            {album.title}
-          </Text>
-          <View style={styles.meta}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <Art path={album.posterUrl} size={272} radius={24} label={album.title} />
+          <View style={styles.about}>
             <Focusable
               label={album.artistName}
               hint="Opens the artist"
               style={styles.artist}
               focusedStyle={styles.artistFocused}
               onPress={() => nav.push({name: 'artist', params: {id: album.artistId}})}>
-              {(focused) => (
-                <Text style={[styles.artistText, focused && styles.artistTextFocused]}>
-                  {album.artistName}
-                </Text>
-              )}
+              {() => <Text style={styles.artistText}>{album.artistName}</Text>}
             </Focusable>
+            <Text numberOfLines={2} style={styles.title}>
+              {album.title}
+            </Text>
             <Text style={styles.line}>
               {join(
                 album.year,
@@ -61,28 +58,42 @@ export function Album({params}: {params: Params}) {
               )}
             </Text>
           </View>
-          <View style={styles.buttons}>
-            <Button title="Play" preferred disabled={!player} onPress={() => play()} />
-            <Button title="Shuffle" disabled={!player} onPress={() => play(true)} />
-            <Button
-              title={starred ? '★ Starred' : '☆ Star'}
-              onPress={() => favorites.toggle(album.id)}
-            />
-          </View>
-          {album.overview ? (
-            <Text numberOfLines={3} style={styles.overview}>
-              {album.overview}
-            </Text>
-          ) : null}
         </View>
-        <ScrollView style={styles.songs} contentContainerStyle={styles.songsContent}>
+        <View style={styles.buttons}>
+          <Button
+            title="Play"
+            icon="play"
+            primary
+            preferred
+            disabled={!player}
+            onPress={() => play()}
+          />
+          <Button
+            iconOnly
+            icon="shuffle"
+            title="Shuffle"
+            hint="Shuffles the album"
+            disabled={!player}
+            onPress={() => play(true)}
+          />
+          <StarButton
+            label={starred ? 'Starred album' : 'Star album'}
+            hint={starred ? 'Takes the star off' : 'Puts a star on it'}
+            on={starred}
+            onPress={() => favorites.toggle(album.id)}
+          />
+        </View>
+        {album.overview ? (
+          <Text numberOfLines={3} style={styles.overview}>
+            {album.overview}
+          </Text>
+        ) : null}
+        <View style={styles.songs}>
           {songs.map((song, index) => (
             <React.Fragment key={song.id}>
               {discs.length > 1 &&
               (index === 0 || song.discNumber !== songs[index - 1].discNumber) ? (
-                <Text style={[styles.disc, index === 0 && styles.firstDisc]}>
-                  {`Disc ${song.discNumber ?? 1}`}
-                </Text>
+                <Text style={styles.disc}>{`Disc ${song.discNumber ?? 1}`}</Text>
               ) : null}
               <TrackRow
                 song={song}
@@ -93,36 +104,26 @@ export function Album({params}: {params: Params}) {
               />
             </React.Fragment>
           ))}
-        </ScrollView>
-      </View>
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = sheet({
-  page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter, paddingTop: 48},
+  page: {flex: 1, backgroundColor: colors.ground},
   chip: {position: 'absolute', top: 40, right: gutter, zIndex: 1},
   empty: {color: colors.secondary, fontSize: type.heading, marginTop: 120, textAlign: 'center'},
-  body: {flex: 1, flexDirection: 'row', paddingTop: 48},
-  summary: {width: 640, marginRight: 80},
-  title: {color: colors.text, fontSize: type.title, fontWeight: '700', marginTop: 28},
-  meta: {flexDirection: 'row', alignItems: 'center', marginTop: 8},
-  artist: {paddingHorizontal: 12, paddingVertical: 4, borderRadius: 10, marginRight: 16},
-  artistFocused: {backgroundColor: colors.focus},
-  artistText: {color: colors.accent, fontSize: type.body},
-  artistTextFocused: {color: colors.ground},
-  line: {color: colors.secondary, fontSize: type.body},
-  buttons: {flexDirection: 'row', marginTop: 28},
-  overview: {color: colors.secondary, fontSize: type.body, marginTop: 28},
-  songs: {flex: 1},
-  songsContent: {paddingVertical: 20, paddingBottom: 80},
-  disc: {
-    color: colors.secondary,
-    fontSize: type.body,
-    fontWeight: '700',
-    paddingHorizontal: 22,
-    marginTop: 24,
-    marginBottom: 8,
-  },
-  firstDisc: {marginTop: 0},
+  content: {paddingHorizontal: gutter, paddingTop: 88, paddingBottom: 80},
+  header: {flexDirection: 'row', alignItems: 'center'},
+  about: {flex: 1, marginLeft: 32},
+  artist: {alignSelf: 'flex-start'},
+  artistFocused: {transform: [{scale: 1.04}]},
+  artistText: {color: colors.accent, fontSize: 30, fontWeight: '500'},
+  title: {color: colors.text, fontSize: 48, lineHeight: 60, fontWeight: '700', marginTop: 8},
+  line: {color: colors.dim, fontSize: 30, marginTop: 8},
+  buttons: {flexDirection: 'row', alignItems: 'center', marginTop: 32, paddingVertical: 12},
+  overview: {color: colors.secondary, fontSize: 30, lineHeight: 42, marginTop: 20},
+  songs: {marginTop: 20},
+  disc: {color: colors.text, fontSize: 30, fontWeight: '600', marginTop: 24, marginBottom: 8},
 });

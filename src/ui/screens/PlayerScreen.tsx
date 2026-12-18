@@ -14,7 +14,7 @@ import {HOLD_MS, SCAN_MS, chapterAt, chapterLine, previewFrame, scanStep} from '
 import {W3cOutput, vegaEnv} from '../../player/w3c';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
-import {MemberNotice, WaitingCard, useTogether} from './account/together';
+import {LeaveDialog, MemberNotice, WaitingCard, useTogether} from './account/together';
 import {UpNextCard} from './detail/UpNextCard';
 import {useMusicPlayer} from './music/context';
 import {
@@ -22,10 +22,13 @@ import {
   ChapterStrip,
   ControlButton,
   Menu,
+  QualityButton,
+  Scrim,
   SeekBar,
-  pillLabel,
+  Tag,
   qualityHeading,
   qualityRows,
+  scanStage,
   styles,
   subtitleRows,
 } from './player/parts';
@@ -66,6 +69,7 @@ export function PlayerScreen({params}: {params: Params}) {
   const [target, setTarget] = useState<number>();
   const [leaving, setLeaving] = useState<string>();
   const [strip, setStrip] = useState(false);
+  const [scan, setScan] = useState<number>();
   const held = useRef<{key: string; timer: ReturnType<typeof setTimeout>}>(undefined);
   const [autoplay, setAutoplay] = useState(model.profile?.autoplay !== false);
   const onBar = useRef(true);
@@ -134,7 +138,11 @@ export function PlayerScreen({params}: {params: Params}) {
     const h = {
       key,
       timer: setTimeout(() => {
-        h.timer = setInterval(() => scrubRef.current(sign * scanStep(Date.now() - since)), SCAN_MS);
+        h.timer = setInterval(() => {
+          const step = scanStep(Date.now() - since);
+          setScan(scanStage(step));
+          scrubRef.current(sign * step);
+        }, SCAN_MS);
       }, HOLD_MS),
     };
     held.current = h;
@@ -143,6 +151,7 @@ export function PlayerScreen({params}: {params: Params}) {
     clearTimeout(held.current?.timer);
     clearInterval(held.current?.timer);
     held.current = undefined;
+    setScan(undefined);
   };
   useEffect(() => release, []);
 
@@ -252,107 +261,113 @@ export function PlayerScreen({params}: {params: Params}) {
         </View>
       ) : null}
       {c.phase === 'playing' && stream ? (
-        <View style={[styles.overlay, !controls && styles.hidden]}>
-          {target === undefined ? (
-            <View style={styles.head}>
-              <View style={styles.titleBox}>
-                <View style={styles.titleRow}>
-                  <Text style={styles.title} numberOfLines={1}>
-                    {c.title}
-                  </Text>
-                  {output.paused() ? <Text style={styles.tag}>Paused</Text> : null}
-                </View>
-                {c.line ? (
-                  <Text style={styles.line} numberOfLines={1}>
-                    {c.line}
-                  </Text>
-                ) : null}
-                {chapters.length ? (
-                  <Text style={styles.line} numberOfLines={1}>
-                    {chapterLine(chapters, position)}
-                  </Text>
-                ) : null}
-              </View>
-              {strip ? null : (
-                <FocusRow style={styles.buttons}>
-                  {c.live ? null : (
-                    <ControlButton
-                      title={pillLabel(stream, c.adjusting)}
-                      onPress={() => setPopup('quality')}
-                      onFocus={() => (onBar.current = false)}
-                    />
-                  )}
-                  <ControlButton
-                    title="Subtitles"
-                    onPress={() => setPopup('subtitles')}
-                    onFocus={() => (onBar.current = false)}
-                  />
-                  {c.next && !c.together ? (
-                    <ControlButton
-                      title="Next"
-                      onPress={() => c.playNext()}
-                      onFocus={() => (onBar.current = false)}
-                    />
+        <View style={[styles.frame, !controls && styles.hidden]} pointerEvents="box-none">
+          <Scrim strip={strip} />
+          <View style={styles.stack}>
+            {popup === 'quality' ? (
+              <Menu
+                heading={qualityHeading(stream)}
+                rows={qualityRows(stream, c.pick, (p) => {
+                  setPopup(undefined);
+                  c.selectQuality(p);
+                })}
+              />
+            ) : null}
+            {popup === 'subtitles' ? (
+              <Menu
+                rows={subtitleRows(c.subtitleTracks, c.subtitle, (s) => {
+                  setPopup(undefined);
+                  c.selectSubtitles(s);
+                })}
+              />
+            ) : null}
+            {target === undefined ? (
+              <View style={styles.head}>
+                <View style={styles.titleBox}>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.title} numberOfLines={1}>
+                      {c.title}
+                    </Text>
+                    {output.paused() ? <Tag text="Paused" /> : null}
+                  </View>
+                  {c.line && !strip ? (
+                    <Text style={styles.line} numberOfLines={1}>
+                      {c.line}
+                    </Text>
                   ) : null}
-                </FocusRow>
-              )}
-            </View>
-          ) : null}
-          <SeekBar
-            positionMs={position}
-            durationMs={c.durationMs}
-            targetMs={target}
-            live={c.live}
-            preferred={!!controls && !popup && !strip}
-            marks={chapters.map((ch) => ch.startMs)}
-            preview={
-              target === undefined
-                ? undefined
-                : {
-                    uri: frame(target),
-                    chapter: chapters.length ? chapterLine(chapters, target) : undefined,
-                  }
-            }
-            onFocus={() => (onBar.current = true)}
-            onPress={commit}
-          />
-          {strip ? (
-            <ChapterStrip
-              chapters={chapters}
-              playing={chapterAt(chapters, position)}
-              frame={(ms) => frame(ms + 1000)}
-              play={(ms) => {
-                setStrip(false);
-                c.seek(ms);
-              }}
+                  {chapters.length && !strip ? (
+                    <Text style={styles.line} numberOfLines={1}>
+                      {chapterLine(chapters, position)}
+                    </Text>
+                  ) : null}
+                </View>
+                {strip ? null : (
+                  <FocusRow style={styles.buttons}>
+                    {c.live ? null : (
+                      <QualityButton
+                        stream={stream}
+                        adjusting={c.adjusting}
+                        onPress={() => setPopup('quality')}
+                        onFocus={() => (onBar.current = false)}
+                      />
+                    )}
+                    <ControlButton
+                      title="Subtitles"
+                      icon="cc"
+                      onPress={() => setPopup('subtitles')}
+                      onFocus={() => (onBar.current = false)}
+                    />
+                    {c.next && !c.together ? (
+                      <ControlButton
+                        title="Next"
+                        icon="next"
+                        onPress={() => c.playNext()}
+                        onFocus={() => (onBar.current = false)}
+                      />
+                    ) : null}
+                  </FocusRow>
+                )}
+              </View>
+            ) : null}
+            <SeekBar
+              positionMs={position}
+              durationMs={c.durationMs}
+              targetMs={target}
+              scan={scan}
+              live={c.live}
+              preferred={!!controls && !popup && !strip}
+              marks={chapters.map((ch) => ch.startMs)}
+              preview={
+                target === undefined
+                  ? undefined
+                  : {
+                      uri: frame(target),
+                      chapter: chapters.length ? chapterLine(chapters, target) : undefined,
+                    }
+              }
+              onFocus={() => (onBar.current = true)}
+              onPress={commit}
             />
-          ) : null}
+            {strip ? (
+              <ChapterStrip
+                chapters={chapters}
+                playing={chapterAt(chapters, position)}
+                frame={(ms) => frame(ms + 1000)}
+                play={(ms) => {
+                  setStrip(false);
+                  c.seek(ms);
+                }}
+              />
+            ) : null}
+          </View>
         </View>
-      ) : null}
-      {popup === 'quality' && stream ? (
-        <Menu
-          heading={qualityHeading(stream)}
-          rows={qualityRows(stream, c.pick, (p) => {
-            setPopup(undefined);
-            c.selectQuality(p);
-          })}
-        />
-      ) : null}
-      {popup === 'subtitles' ? (
-        <Menu
-          heading="Subtitles"
-          rows={subtitleRows(c.subtitleTracks, c.subtitle, (s) => {
-            setPopup(undefined);
-            c.selectSubtitles(s);
-          })}
-        />
       ) : null}
       {c.together?.hold ? <WaitingCard devices={c.together.hold.devices} /> : null}
       {shared?.pausedNotice ?? shared?.leftNotice ? (
         <MemberNotice text={(shared.pausedNotice ?? shared.leftNotice)!} />
       ) : null}
       {c.upNext ? (
-        <View style={styles.scrim}>
+        <View style={styles.corner} pointerEvents="box-none">
           <UpNextCard
             title={c.upNext.title}
             autoplay={autoplay}
@@ -384,13 +399,11 @@ export function PlayerScreen({params}: {params: Params}) {
         />
       ) : null}
       {leaving ? (
-        <Card
-          title={leaving}
-          buttons={[
-            {title: 'Keep watching', onPress: () => setLeaving(undefined)},
-            {title: 'Leave', onPress: () => close('self')},
-            {title: 'End for everyone', onPress: () => close('everyone')},
-          ]}
+        <LeaveDialog
+          text={leaving}
+          keep={() => setLeaving(undefined)}
+          leave={() => close('self')}
+          endForAll={() => close('everyone')}
         />
       ) : null}
     </View>

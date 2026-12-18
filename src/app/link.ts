@@ -73,6 +73,40 @@ export function linkAddress(base: string, publicUrl?: string): string {
   );
 }
 
+/** A code `XXXX-XXXX` as its two halves; the second is absent for a code without a dash. */
+export function codeParts(code: string): [string, string?] {
+  const [head, ...rest] = code.split('-');
+  return [head, rest.length ? rest.join('-') : undefined];
+}
+
+/** Seconds as `M:SS`, or `H:MM:SS` from an hour. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const [h, m, ss] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60];
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
+}
+
+/** What the link screen says of the code; `remaining` seconds are left while it waits. */
+export function linkStatus(state: LinkState, remaining?: number): string {
+  switch (state.kind) {
+    case 'starting':
+      return 'Getting a code.';
+    case 'waiting':
+      return remaining === undefined || remaining <= 0
+        ? 'This code expired.'
+        : `Waiting for approval. This code expires in ${clock(remaining)}.`;
+    case 'expired':
+      return 'This code expired.';
+    case 'denied':
+      return 'This code was turned down.';
+    case 'failed':
+      return state.message;
+    case 'approved':
+      return 'Signing in.';
+  }
+}
+
 /**
  * The platform this device reports to the server, the only place the app names
  * one. The server's shared Platform enum has no `vega`, and released Apple and

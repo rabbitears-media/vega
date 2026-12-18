@@ -2,12 +2,15 @@
 import React, {useState} from 'react';
 import {FlatList, ScrollView, View} from 'react-native';
 import {patchVideos, VIDEO_SORTS, type ChannelSort} from '../../../app/youtube';
+import {Tabs} from '../../controls';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {gutter, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
 import {useLive} from '../lists/use-live';
-import {ChannelTile, Chip, COLUMNS, Message, useYouTube, VideoTile} from './parts';
+import {ChannelTile, COLUMNS, Message, useYouTube, VideoTile} from './parts';
+
+type Show = 'videos' | 'channels' | ListView;
 
 const PAGE = 100;
 const CHANNEL_SORTS: {sort: ChannelSort; title: string}[] = [
@@ -67,31 +70,21 @@ export function YouTubeScreen() {
   return (
     <View style={styles.page}>
       <FocusRow style={styles.bar}>
-        <Chip
-          title="Videos"
-          active={!listView && view === 'videos'}
-          preferred
-          onPress={() => {
-            setListView(undefined);
-            setView('videos');
+        <Tabs<Show>
+          options={[
+            {key: 'videos', title: 'Videos'},
+            {key: 'channels', title: 'Channels'},
+            ...lists.map((v) => ({key: v, title: LIST_VIEW_TITLE[v]})),
+          ]}
+          selected={listView ?? view}
+          preferred="videos"
+          onSelect={(key) => {
+            if (key === 'videos' || key === 'channels') {
+              setListView(undefined);
+              setView(key);
+            } else setListView(key);
           }}
         />
-        <Chip
-          title="Channels"
-          active={!listView && view === 'channels'}
-          onPress={() => {
-            setListView(undefined);
-            setView('channels');
-          }}
-        />
-        {lists.map((v) => (
-          <Chip
-            key={v}
-            title={LIST_VIEW_TITLE[v]}
-            active={v === listView}
-            onPress={() => setListView(v)}
-          />
-        ))}
         <View style={styles.spacer} />
         {listView ? null : (
           <>

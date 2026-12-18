@@ -1,8 +1,9 @@
-// An artist: Play and Shuffle, Popular, and the albums.
+// An artist: the portrait and its line, Play, Shuffle and the star, Popular, and the albums.
 import {join, plural} from '@rabbit-ears/core/format';
 import React from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import type {ArtistDetail} from '../../../app/music';
+import {StarButton} from '../../controls';
 import {Button, FocusRow} from '../../focus';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -41,7 +42,7 @@ export function Artist({params}: {params: Params}) {
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Art path={artist.posterUrl} size={280} round label={artist.name} glyph="☺" />
+          <Art path={artist.posterUrl} size={224} round icon="person" label={artist.name} />
           <View style={styles.about}>
             <Text numberOfLines={1} style={styles.name}>
               {artist.name}
@@ -53,38 +54,54 @@ export function Artist({params}: {params: Params}) {
                 artist.genres[0]?.name,
               )}
             </Text>
-            <View style={styles.buttons}>
-              <Button title="Play" preferred disabled={!player} onPress={() => play(false)} />
-              <Button title="Shuffle" disabled={!player} onPress={() => play(true)} />
-              <Button
-                title={starred ? '★ Starred' : '☆ Star'}
-                onPress={() => favorites.toggle(artist.id)}
-              />
-            </View>
-            {artist.overview ? (
-              <Text numberOfLines={4} style={styles.overview}>
-                {artist.overview}
-              </Text>
-            ) : null}
           </View>
-          {popular.length ? (
-            <View style={styles.popular}>
-              <Text style={styles.heading}>Popular</Text>
-              {popular.map((song, index) => (
-                <TrackRow
-                  key={song.id}
-                  song={song}
-                  favorites={favorites}
-                  number={index + 1}
-                  here={['artist']}
-                  onPlay={() => player?.play(popular, {start: index, from: artist.name})}
-                />
-              ))}
-            </View>
-          ) : null}
         </View>
+        <View style={styles.buttons}>
+          <Button
+            title="Play"
+            icon="play"
+            primary
+            preferred
+            disabled={!player}
+            onPress={() => play(false)}
+          />
+          <Button
+            iconOnly
+            icon="shuffle"
+            title="Shuffle"
+            hint="Shuffles the artist"
+            disabled={!player}
+            onPress={() => play(true)}
+          />
+          <StarButton
+            label={starred ? 'Starred artist' : 'Star artist'}
+            hint={starred ? 'Takes the star off' : 'Puts a star on it'}
+            on={starred}
+            onPress={() => favorites.toggle(artist.id)}
+          />
+        </View>
+        {artist.overview ? (
+          <Text numberOfLines={4} style={styles.overview}>
+            {artist.overview}
+          </Text>
+        ) : null}
+        {popular.length ? (
+          <View style={styles.section}>
+            <Text style={styles.heading}>Popular</Text>
+            {popular.map((song, index) => (
+              <TrackRow
+                key={song.id}
+                song={song}
+                favorites={favorites}
+                number={index + 1}
+                here={['artist']}
+                onPlay={() => player?.play(popular, {start: index, from: artist.name})}
+              />
+            ))}
+          </View>
+        ) : null}
         {albums.length ? (
-          <FocusRow style={styles.albums}>
+          <FocusRow style={styles.section}>
             <Text style={styles.heading}>Albums</Text>
             <FlatList
               horizontal
@@ -99,6 +116,7 @@ export function Artist({params}: {params: Params}) {
               updateCellsBatchingPeriod={50}
               removeClippedSubviews
               windowSize={3}
+              contentContainerStyle={styles.strip}
             />
           </FocusRow>
         ) : null}
@@ -112,13 +130,13 @@ const styles = sheet({
   chip: {position: 'absolute', top: 40, right: gutter, zIndex: 1},
   empty: {color: colors.secondary, fontSize: type.heading, marginTop: 120, textAlign: 'center'},
   content: {paddingHorizontal: gutter, paddingTop: 88, paddingBottom: 80},
-  header: {flexDirection: 'row', alignItems: 'flex-start'},
-  about: {flex: 1, marginLeft: 56, marginRight: 56},
-  name: {color: colors.text, fontSize: type.title, fontWeight: '700'},
-  line: {color: colors.secondary, fontSize: type.body, marginTop: 4},
-  buttons: {flexDirection: 'row', marginTop: 28},
-  overview: {color: colors.secondary, fontSize: type.body, marginTop: 28},
-  popular: {width: 700},
-  heading: {color: colors.text, fontSize: type.heading, fontWeight: '700', marginBottom: 16},
-  albums: {marginTop: 56},
+  header: {flexDirection: 'row', alignItems: 'center'},
+  about: {flex: 1, marginLeft: 32},
+  name: {color: colors.text, fontSize: 48, lineHeight: 60, fontWeight: '700'},
+  line: {color: colors.dim, fontSize: 30, marginTop: 8},
+  buttons: {flexDirection: 'row', alignItems: 'center', marginTop: 32, paddingVertical: 12},
+  overview: {color: colors.secondary, fontSize: 30, lineHeight: 42, marginTop: 20},
+  section: {marginTop: 32},
+  heading: {color: colors.text, fontSize: 30, fontWeight: '600', marginBottom: 12},
+  strip: {paddingVertical: 16, paddingLeft: 16},
 });

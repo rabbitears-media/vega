@@ -89,6 +89,8 @@ test('plays, skips back by the profile’s amount to a pending position, and pla
   const out = outputs[0];
   expect(out.loads[0].source.url).toBe(`${BASE}/stream/201/master.m3u8`);
   expect(screen.getByLabelText('1080p Direct play 8 Mb/s')).toBeTruthy();
+  for (const part of ['1080p', 'Direct play', '8 Mb/s'])
+    expect(screen.getByText(part)).toBeTruthy();
 
   out.position = 100_000;
   send('left');
@@ -216,9 +218,14 @@ test('scrubbing shows the frame and chapter there; a held key scans; Down opens 
 
   act(() => remote.send!({eventType: 'right', eventKeyAction: 0}));
   expect(screen.getByTestId('scrub-preview')).toBeTruthy();
+  expect(screen.getByText('+0:10')).toBeTruthy();
+  expect(screen.queryByText('40 s a second')).toBeNull();
   expect(screen.getByLabelText('Preview').props.source).toEqual({uri: `${BASE}/p/101.jpg`});
   await act(() => new Promise((r) => setTimeout(r, 900)));
+  expect(screen.getByText('40 s a second')).toBeTruthy();
+  expect(screen.getByText('Release to stop')).toBeTruthy();
   act(() => remote.send!({eventType: 'right', eventKeyAction: 1}));
+  expect(screen.queryByText('40 s a second')).toBeNull();
   const scanned = screen.getByTestId('seek-bar').props.accessibilityLabel;
   await act(() => new Promise((r) => setTimeout(r, 400)));
   expect(screen.getByTestId('seek-bar').props.accessibilityLabel).toBe(scanned);

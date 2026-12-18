@@ -22,7 +22,7 @@ import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {useMusicPlayer} from '../music/context';
 import {colors, gutter, type, sheet} from '../../theme';
-import {Art} from './art';
+import {Art, StationIdentity} from './art';
 import {useLive} from './use-live';
 
 const TICK_MS = 5000;
@@ -86,29 +86,32 @@ export function StationScreen({params}: {params: Params}) {
   const program = station.onAir.now;
   const fraction = progress(program, now);
   const art = station.imageUrl ?? stationKey(station);
+  const lines = caption(station, now);
   return (
     <View style={styles.page}>
       <View style={styles.identity}>
         <Art model={model} url={art} style={music ? styles.artSquare : styles.art}>
-          {art ? null : <Text style={styles.artName}>{station.name}</Text>}
+          {art ? null : <StationIdentity name={station.name} big />}
+          {program ? (
+            <View style={styles.bar}>
+              <View style={[styles.barFill, {width: `${fraction * 100}%`}]} />
+            </View>
+          ) : null}
         </Art>
         <Text numberOfLines={2} style={styles.name}>
           {onNowName(station)}
         </Text>
-        {caption(station, now).map((line) => (
-          <Text key={line} style={styles.line}>
+        {lines.map((line, i) => (
+          <Text key={line} style={[styles.line, i === 0 && lines.length > 1 && styles.lineFirst]}>
             {line}
           </Text>
         ))}
-        {program ? (
-          <View style={styles.bar}>
-            <View style={[styles.barFill, {width: `${fraction * 100}%`}]} />
-          </View>
-        ) : null}
         {live ? (
           <FocusRow style={styles.controls}>
             <Button
               title={music ? 'Listen now' : 'Watch now'}
+              icon="play"
+              primary
               preferred
               disabled={tuning}
               hint="Joins the station where it is"
@@ -151,36 +154,37 @@ const styles = sheet({
     flex: 1,
     flexDirection: 'row',
     backgroundColor: colors.ground,
-    paddingTop: 140,
+    paddingTop: 80,
     paddingLeft: gutter,
   },
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
   identity: {width: 800, paddingRight: 60},
-  art: {width: 720, height: 405, justifyContent: 'center'},
-  artSquare: {width: 480, height: 480, justifyContent: 'center'},
-  artName: {
-    color: colors.text,
-    fontSize: type.heading,
-    fontWeight: '700',
-    textAlign: 'center',
-    padding: 24,
+  art: {width: 720, height: 405, borderRadius: 32},
+  artSquare: {width: 480, height: 480, borderRadius: 32},
+  name: {color: colors.text, fontSize: 48, fontWeight: '700', lineHeight: 60, marginTop: 28},
+  line: {color: colors.dim, fontSize: type.body, marginTop: 6},
+  lineFirst: {color: colors.secondary},
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 8,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
-  name: {color: colors.text, fontSize: 56, fontWeight: '700', marginTop: 28},
-  line: {color: colors.secondary, fontSize: type.body, marginTop: 8},
-  bar: {height: 8, borderRadius: 4, backgroundColor: colors.raised, marginTop: 24, width: 720},
-  barFill: {height: 8, borderRadius: 4, backgroundColor: colors.accent},
+  barFill: {height: 8, backgroundColor: colors.accent},
   controls: {flexDirection: 'row', marginTop: 36},
   upNext: {flex: 1, paddingRight: gutter},
-  heading: {color: colors.text, fontSize: 52, fontWeight: '700'},
-  sub: {color: colors.secondary, fontSize: type.body, marginTop: 8, marginBottom: 20},
-  row: {flexDirection: 'row', alignItems: 'center', paddingVertical: 16},
+  heading: {color: colors.text, fontSize: 34, fontWeight: '700'},
+  sub: {color: colors.dim, fontSize: type.body, marginTop: 8, marginBottom: 20},
+  row: {flexDirection: 'row', alignItems: 'center', paddingVertical: 14},
   number: {
-    color: colors.secondary,
+    color: colors.dim,
     fontSize: type.body,
     width: 56,
     textAlign: 'right',
     marginRight: 24,
   },
-  rowTitle: {color: colors.text, fontSize: 32, fontWeight: '600', flex: 1},
-  time: {color: colors.secondary, fontSize: type.body, marginLeft: 20},
+  rowTitle: {color: colors.text, fontSize: 30, fontWeight: '500', flex: 1},
+  time: {color: colors.dim, fontSize: type.body, marginLeft: 20},
 });

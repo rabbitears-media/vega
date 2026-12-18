@@ -5,7 +5,7 @@ import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import {countdown} from '../../../app/watch';
 import {Button, FocusRow} from '../../focus';
-import {colors, type, sheet} from '../../theme';
+import {colors, sheet} from '../../theme';
 
 interface UpNextCardProps {
   /** What the card names: "Up next: title". */
@@ -58,8 +58,8 @@ export function UpNextCard(p: UpNextCardProps) {
 }
 
 const styles = sheet({
-  card: {backgroundColor: colors.raised, borderRadius: 28, padding: 48, width: 1100},
-  title: {color: colors.text, fontSize: 38, fontWeight: '600'},
-  line: {color: colors.secondary, fontSize: type.body, marginTop: 16},
-  row: {flexDirection: 'row', marginTop: 24},
+  card: {backgroundColor: colors.raised, borderRadius: 28, padding: 48, width: 1100, gap: 24},
+  title: {color: colors.text, fontSize: 44, fontWeight: '500'},
+  line: {color: colors.secondary, fontSize: 32},
+  row: {flexDirection: 'row'},
 });

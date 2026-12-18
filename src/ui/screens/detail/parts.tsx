@@ -1,14 +1,22 @@
 // The pieces the detail pages share: artwork, tiles, rows, the buttons of a
 // controls row, and the list that stands in for a page while one is chosen from.
-import {MARK_UNWATCHED, MARK_WATCHED} from '@rabbit-ears/core/copy';
 import {artKey} from '@rabbit-ears/core/artwork';
 import {color} from '@rabbit-ears/core/data';
 import type {WatchStatus} from '@rabbit-ears/core/watched';
 import React, {useEffect, type ReactNode} from 'react';
-import {BackHandler, FlatList, Image, ScrollView, Text, View, type ViewStyle} from 'react-native';
+import {
+  BackHandler,
+  Dimensions,
+  FlatList,
+  Image,
+  ScrollView,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import type {Item} from '../../../app/detail';
-import {toggled} from '../../../app/watch';
-import {Button, Focusable, FocusRow} from '../../focus';
+import {Focusable, FocusRow} from '../../focus';
+import {Icon, type IconName} from '../../icon';
 import {Tile as LibraryTile} from '../library/Tile';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -25,9 +33,13 @@ export function Art(p: {path?: string; label?: string; style: ViewStyle}) {
   );
 }
 
-/** A tile's or row's corner mark: a full dot while unwatched, a ring while partly watched, none once watched. */
+/** The watched fraction along the foot of art, over a dark track. */
 export function Bar({value}: {value?: number}) {
-  return value ? <View style={[styles.bar, {width: `${Math.min(1, value) * 100}%`}]} /> : null;
+  return value ? (
+    <View style={styles.track}>
+      <View style={[styles.bar, {width: `${Math.min(1, value) * 100}%`}]} />
+    </View>
+  ) : null;
 }
 
 /** A poster or still that opens something; its caption lines sit beneath. */
@@ -58,13 +70,15 @@ export function Tile(p: {
 /** A titled row of things, left to right. */
 export function Shelf<T>(p: {
   title: string;
+  /** Within a column that spaces its children itself. */
+  nested?: boolean;
   data: T[];
   render: (item: T, index: number) => ReactNode;
   idOf: (item: T, index: number) => string;
 }) {
   if (!p.data.length) return null;
   return (
-    <FocusRow style={styles.shelf}>
+    <FocusRow style={p.nested ? undefined : styles.shelf}>
       <Text style={styles.shelfTitle}>{p.title}</Text>
       <FlatList
         horizontal
@@ -94,17 +108,16 @@ export function Circle(p: {
     <Focusable
       label={p.detail ? `${p.name}, ${p.detail}` : p.name}
       hint="Opens their titles"
-      focusedStyle={styles.none}
       style={styles.person}
       onPress={p.onPress}>
-      {(focused) => (
+      {() => (
         <>
-          <Headshot id={p.id} name={p.name} path={p.headshot} size={104} focused={focused} />
-          <Text numberOfLines={1} style={[styles.caption, focused && styles.captionOn]}>
+          <Headshot id={p.id} name={p.name} path={p.headshot} size={128} />
+          <Text numberOfLines={2} style={styles.caption}>
             {p.name}
           </Text>
           {p.detail ? (
-            <Text numberOfLines={1} style={styles.line}>
+            <Text numberOfLines={2} style={styles.line}>
               {p.detail}
             </Text>
           ) : null}
@@ -114,38 +127,23 @@ export function Circle(p: {
   );
 }
 
-export function Headshot(p: {
-  id: string;
-  name: string;
-  path?: string;
-  size: number;
-  focused?: boolean;
-}) {
+export function Headshot(p: {id: string; name: string; path?: string; size: number}) {
+  const k = Dimensions.get('window').width / 1920;
   return (
     <View
       style={[
         styles.head,
-        {width: p.size, height: p.size, borderRadius: p.size / 2, backgroundColor: color(p.id)},
-        p.focused && styles.focused,
+        {
+          width: p.size * k,
+          height: p.size * k,
+          borderRadius: (p.size * k) / 2,
+          backgroundColor: color(p.id),
+        },
       ]}>
-      <Text style={[styles.initial, {fontSize: p.size * 0.42}]}>{p.name.slice(0, 1)}</Text>
+      <Text style={[styles.initial, {fontSize: p.size * k * 0.42}]}>{p.name.slice(0, 1)}</Text>
       <Art path={p.path} style={styles.fillBox} />
     </View>
   );
-}
-
-/** The watched toggle: names what it sets. */
-export function WatchedButton(p: {status: WatchStatus; onPress: (watched: boolean) => void}) {
-  return (
-    <Button
-      title={p.status === 'watched' ? MARK_UNWATCHED : MARK_WATCHED}
-      onPress={() => p.onPress(toggled(p.status))}
-    />
-  );
-}
-
-export function FavoriteButton(p: {on: boolean; onPress: (on: boolean) => void}) {
-  return <Button title={p.on ? 'Unfavorite' : 'Favorite'} onPress={() => p.onPress(!p.on)} />;
 }
 
 export interface ChoiceRow {
@@ -213,13 +211,32 @@ export function Choices(p: {
 }
 
 /** A line of the page: the dim key and its value. */
-export function KeyValue(p: {name: string; value: string}) {
+export function KeyValue(p: {name: string; children: ReactNode}) {
   return (
     <View style={styles.kv}>
       <Text style={styles.key}>{p.name}</Text>
-      <Text style={styles.value}>{p.value}</Text>
+      <Text style={styles.value}>{p.children}</Text>
     </View>
   );
+}
+
+/** What Play's file offers, each part a dim icon and its words. */
+export function FormatLine(p: {parts: {icon: string; text: string}[]}) {
+  return (
+    <View style={styles.format}>
+      {p.parts.map((part) => (
+        <View key={part.icon} style={styles.formatPart}>
+          <Icon name={part.icon as IconName} size={32} color={colors.dim} />
+          <Text style={styles.formatText}>{part.text}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A rating as a small outlined badge. */
+export function RatingBadge(p: {text: string}) {
+  return <Text style={styles.badge}>{p.text}</Text>;
 }
 
 export function Message(p: {text: string}) {
@@ -228,65 +245,82 @@ export function Message(p: {text: string}) {
 
 export const layout = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
-  content: {paddingHorizontal: gutter, paddingTop: 80, paddingBottom: 120},
+  content: {paddingHorizontal: gutter, paddingTop: 92, paddingBottom: 120},
   head: {flexDirection: 'row'},
-  info: {flex: 1, marginLeft: 56},
-  title: {color: colors.text, fontSize: 64, fontWeight: '700'},
-  facts: {color: colors.secondary, fontSize: type.body, marginTop: 12},
-  amber: {color: colors.accent},
-  rating: {color: colors.secondary, fontSize: type.small, marginTop: 8},
-  overview: {color: colors.secondary, fontSize: type.body, marginTop: 28},
-  controls: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 32},
-  span: {color: colors.secondary, fontSize: type.body, marginRight: 20, flexShrink: 1},
-  eyebrow: {flexDirection: 'row', marginBottom: 6},
-  link: {color: colors.secondary, fontSize: type.body, fontWeight: '600'},
-  linkOn: {color: colors.focus},
+  info: {flex: 1, marginLeft: 64, gap: 28},
+  infoEpisode: {flex: 1, marginLeft: 56, gap: 28, maxWidth: 1040},
+  titles: {gap: 12},
+  titleRow: {flexDirection: 'row', alignItems: 'center', gap: 20},
+  title: {color: colors.text, fontSize: 72, lineHeight: 88, fontWeight: '500', flexShrink: 1},
+  name: {color: colors.text, fontSize: 56, lineHeight: 68},
+  meta: {gap: 8},
+  facts: {color: colors.dim, fontSize: type.body, lineHeight: 40},
+  left: {color: colors.accent, fontSize: type.body, lineHeight: 40, fontWeight: '500'},
+  overview: {color: colors.secondary, fontSize: 30, lineHeight: 44},
+  controls: {flexDirection: 'row', alignItems: 'center'},
+  span: {color: colors.secondary, fontSize: 26, flexShrink: 1, marginRight: 24},
+  eyebrow: {flexDirection: 'row', flexWrap: 'wrap'},
+  link: {color: colors.accent, fontSize: type.body, fontWeight: '500'},
+  linkLift: {transform: [{scale: 1.04}]},
   linkPad: {paddingVertical: 4, paddingRight: 12},
   row: {flexDirection: 'row'},
   side: {marginRight: 48},
-  gapTop: {marginTop: 30},
-  gapTopSmall: {marginTop: 26},
-  gapBottom: {marginBottom: 40},
-  headGap: {marginBottom: 50},
-  headCentered: {marginBottom: 50, alignItems: 'center'},
   // Hugs the poster so its progress bar sits on the poster, not at the foot of a taller info column.
   art: {alignSelf: 'flex-start'},
-  poster: {width: 400, height: 600, borderRadius: 16},
-  posterSmall: {width: 280, height: 420, borderRadius: 16},
-  posterCollection: {width: 300, height: 450, borderRadius: 16},
-  still: {width: 560, height: 315, borderRadius: 16},
-  rowStill: {width: 240, height: 135, borderRadius: 12},
-  seasonPage: {paddingHorizontal: 96, paddingTop: 80},
-  seasonLeft: {width: 900},
-  seasonLeftContent: {paddingBottom: 100},
+  poster: {width: 480, height: 720, borderRadius: 32},
+  posterShow: {width: 400, height: 600, borderRadius: 24},
+  posterSmall: {width: 260, height: 390, borderRadius: 32},
+  posterCollection: {width: 320, height: 480, borderRadius: 24},
+  still: {width: 560, height: 316, borderRadius: 32},
+  rowStill: {width: 352, height: 198, borderRadius: 16},
+  rowArt: {width: 96, height: 96, borderRadius: 12},
+  centered: {alignItems: 'center', gap: 20, marginBottom: 32},
+  stack: {gap: 24, marginBottom: 24},
+  stackedRows: {gap: 8},
+  stackedRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center'},
+  mediaRow: {flexDirection: 'row', alignItems: 'center', gap: 24, padding: 12, borderRadius: 24},
+  mediaText: {flex: 1},
+  seasonPage: {paddingHorizontal: gutter, paddingTop: 92},
+  seasonLeft: {width: 680, marginRight: 68},
+  seasonLeftContent: {paddingBottom: 100, gap: 32},
   episodes: {flex: 1},
-  episodesContent: {paddingVertical: 20, paddingLeft: 40},
-  episodeRow: {flexDirection: 'row', padding: 14, borderRadius: 16, marginBottom: 20},
-  episodeOn: {backgroundColor: '#2a2a35'},
-  episodeText: {flex: 1, marginLeft: 28, justifyContent: 'center'},
-  episodeTitle: {color: colors.text, fontSize: 32, fontWeight: '700'},
+  episodesContent: {paddingVertical: 28, paddingHorizontal: 28},
+  episodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 24,
+    borderRadius: 24,
+    marginBottom: 8,
+  },
+  episodeCurrent: {backgroundColor: colors.raised},
+  episodeOn: {backgroundColor: colors.focus, transform: [{scale: 1.03}]},
+  episodeText: {flex: 1, marginLeft: 24, justifyContent: 'center'},
+  episodeTitle: {color: colors.text, fontSize: 34, fontWeight: '500'},
+  episodeLine: {color: colors.dim, fontSize: 24},
+  episodeLineOn: {color: 'rgba(28,28,30,0.7)'},
+  episodeTextOn: {color: colors.ground},
+  rows: {gap: 8},
 });
 
 const styles = sheet({
-  none: {},
   art: {backgroundColor: colors.raised, overflow: 'hidden'},
   fill: {width: '100%', height: '100%'},
   fillBox: {position: 'absolute', left: 0, top: 0, right: 0, bottom: 0},
-  bar: {position: 'absolute', left: 0, bottom: 0, height: 8, backgroundColor: colors.accent},
-  focused: {borderColor: colors.focus},
-  caption: {color: colors.secondary, fontSize: type.small, marginTop: 10},
-  captionOn: {color: colors.text},
-  line: {color: colors.secondary, fontSize: type.small, marginTop: 2},
-  shelf: {marginTop: 44},
-  shelfTitle: {color: colors.text, fontSize: type.heading, fontWeight: '600', marginBottom: 16},
-  person: {width: 212, marginRight: 28},
-  head: {
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 4,
-    borderColor: 'transparent',
+  track: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 8,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
+  bar: {height: 8, backgroundColor: colors.accent},
+  caption: {color: colors.text, fontSize: 24, fontWeight: '500', lineHeight: 32, marginTop: 12},
+  line: {color: colors.dim, fontSize: 24, lineHeight: 32},
+  shelf: {marginTop: 32},
+  shelfTitle: {color: colors.text, fontSize: 32, fontWeight: '500', marginBottom: 12},
+  person: {width: 224, marginRight: 40, alignItems: 'center'},
+  head: {overflow: 'hidden', alignItems: 'center', justifyContent: 'center'},
   initial: {color: colors.text, fontWeight: '700'},
   page: {flex: 1, backgroundColor: colors.ground},
   choices: {paddingHorizontal: gutter + 24, paddingTop: 100, paddingBottom: 100, width: 1100},
@@ -304,8 +338,20 @@ const styles = sheet({
   choiceLine: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   choiceText: {color: colors.text, fontSize: type.heading - 6, fontWeight: '600'},
   choiceTextOn: {color: colors.ground},
-  kv: {flexDirection: 'row', marginTop: 12},
-  key: {color: colors.secondary, fontSize: type.body, width: 164},
-  value: {color: colors.text, fontSize: type.body, flexShrink: 1},
+  kv: {flexDirection: 'row', paddingVertical: 8},
+  key: {color: colors.dim, fontSize: type.body, lineHeight: 42, width: 154},
+  value: {color: colors.text, fontSize: type.body, lineHeight: 42, flexShrink: 1},
+  format: {flexDirection: 'row', flexWrap: 'wrap', gap: 24},
+  formatPart: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  formatText: {color: colors.dim, fontSize: 26},
+  badge: {
+    color: colors.dim,
+    fontSize: 22,
+    borderWidth: 2,
+    borderColor: colors.dim,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
   message: {color: colors.secondary, fontSize: type.heading, margin: gutter},
 });

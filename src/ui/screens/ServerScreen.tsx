@@ -24,7 +24,10 @@ export function ServerScreen() {
     }
   };
   return (
-    <Page title="Choose your server" error={error}>
+    <Page title="Choose your server" large error={error}>
+      <Text style={pageStyles.body}>
+        This Fire TV can’t search the network. Enter your server’s address.
+      </Text>
       <Field
         testID="server-address"
         aria-label="Server address"
@@ -40,7 +43,7 @@ export function ServerScreen() {
       />
       <FocusRow style={pageStyles.row}>
         <Button
-          title={checking ? `Checking ${address}…` : 'Continue'}
+          title={checking ? `Checking ${address}…` : 'Check address'}
           onPress={check}
           disabled={checking || !address.trim()}
         />
@@ -55,7 +58,7 @@ export function UnencryptedScreen() {
   useReady(phase.kind === 'unencrypted' && 'unencrypted');
   if (phase.kind !== 'unencrypted') return null;
   return (
-    <Page title="This connection isn’t encrypted">
+    <Page title="This connection isn’t encrypted" name={phase.found.health.serverName} plain large>
       <Text style={pageStyles.body}>
         {`${phase.found.base} answers only without encryption. Anyone on this network could read what this TV sends, your password among it.`}
       </Text>

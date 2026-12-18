@@ -1,12 +1,16 @@
 // Pages read from Avery's replica, with editions and related titles from the server.
+import {formatParts} from '@rabbit-ears/core/format';
 import {
   DetailModel,
   audioLabel,
   collectionPlace,
+  fileSize,
   readCollection,
   readPerson,
+  videoLine,
   type Track,
 } from '../src/app/detail';
+import type {Replica} from '../src/sync/replica';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
@@ -144,6 +148,90 @@ test('an audio track names its language and sound, and only its sound without a 
   expect(audioLabel(track({language: 'und', channels: 6}))).toBe('5.1');
   expect(audioLabel(track({language: 'eng'}))).toBe('English · AAC');
   expect(audioLabel(track({}))).toBe('AAC');
+  expect(audioLabel(track({channels: 3}))).toBe('3 ch');
+});
+
+/** A movie's one file: a 1080p H.264 video and one default audio track with no language. */
+async function addFile(
+  replica: Replica,
+  movie: number,
+  audio: {channels: number; layout?: string},
+) {
+  const f = movie * 10;
+  await poke(replica, async (db) => {
+    await db.run(
+      `INSERT INTO media_file(id, size_bytes, container, duration_ms, bitrate) VALUES (${sqlId(
+        f,
+      )}, 110600000, 'mp4', 600000, 1400000)`,
+    );
+    await db.run(
+      `INSERT INTO edition(id, item_id, tag, runtime_ms) VALUES (${sqlId(f)}, ${sqlId(
+        movie,
+      )}, NULL, 600000)`,
+    );
+    await db.run(`INSERT INTO edition_file VALUES (${sqlId(f)}, ${sqlId(f)})`);
+    await db.run(
+      `INSERT INTO track(id, media_file_id, stream_index, kind, codec, width, height, is_default, is_forced) VALUES (${sqlId(
+        f + 1,
+      )}, ${sqlId(f)}, 0, 'video', 'h264', 1920, 1080, 1, 0)`,
+    );
+    await db.run(
+      `INSERT INTO track(id, media_file_id, stream_index, kind, codec, language, channels, channel_layout, is_default, is_forced) VALUES (${sqlId(
+        f + 2,
+      )}, ${sqlId(f)}, 1, 'audio', 'aac', 'und', ?, ?, 1, 0)`,
+      [audio.channels, audio.layout ?? null],
+    );
+  });
+}
+
+test('a file’s format line names its sound, never an unknown language', async () => {
+  const stereo = await model(12);
+  await addFile(stereo.replica, 12, {channels: 2});
+  await stereo.m.load();
+  expect(formatParts(stereo.m.tracksOf())).toEqual([
+    {icon: 'tv', text: '1080p'},
+    {icon: 'vol', text: 'Stereo'},
+  ]);
+  // A layout the channel count does not name reads from the probed layout, which the page must read.
+  const odd = await model(13);
+  await addFile(odd.replica, 13, {channels: 3, layout: '2.1'});
+  await odd.m.load();
+  expect(formatParts(odd.m.tracksOf()).map((p) => p.text)).toEqual(['1080p', '2.1']);
+});
+
+test('a file reads as the Video and File rows say it', async () => {
+  const {m, replica} = await model(12);
+  await addFile(replica, 12, {channels: 2});
+  await m.load();
+  expect(videoLine(m.mediaOf())).toBe('1080p · H264 · 1.4 Mb/s');
+  expect(m.mediaOf().sizeBytes).toBe(110600000);
+  expect(fileSize(110600000)).toBe('110.6 MB');
+  expect([fileSize(0), fileSize(999), fileSize(1000), fileSize(2.5e12)]).toEqual([
+    '0 B',
+    '999 B',
+    '1.0 KB',
+    '2.5 TB',
+  ]);
+});
+
+test('the server’s verdict on this device joins the page, and none out of reach leaves it out', async () => {
+  const snapshot = {display: {width: 1920, height: 1080}};
+  server.on(`POST /items/${uid(11)}/playability`, () => ({
+    body: {verdict: 'direct_play', negotiated: {}},
+  }));
+  const {replica} = await model(11);
+  const opts = {api: server.api(), replica, profileId: uid(1)};
+  const m = new DetailModel({...opts, itemId: uid(11), snapshot: async () => snapshot as never});
+  await m.load();
+  expect(m.verdict).toBe('direct_play');
+  expect(server.sent.find((s) => s.path.endsWith('/playability'))?.body).toEqual(snapshot);
+  const unreachable = new DetailModel({
+    ...opts,
+    itemId: uid(12),
+    snapshot: async () => snapshot as never,
+  });
+  await unreachable.load();
+  expect(unreachable.verdict).toBeUndefined();
 });
 
 test('a watch change patches only the states it names, and only those the page shows', async () => {
