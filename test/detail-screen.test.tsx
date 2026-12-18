@@ -1,6 +1,6 @@
 // Detail drawn for Avery (1): Resume plays an episode from where she stopped,
 // and Play starts a movie over.
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {ScrollView, StyleSheet, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
@@ -115,6 +115,33 @@ test('a movie opens with focus on Play, and focus in its header scrolls the whol
   scrollTo.mockClear();
   fireEvent(screen.getByLabelText('Favorite'), 'focus');
   expect(scrollTo).toHaveBeenCalledWith({y: 0, animated: true});
+}, 30000);
+
+test('a season puts Resume on its own line and centers its poster, titles and button rows in the left column', async () => {
+  await open(21);
+  const play = await screen.findByLabelText('Resume', {}, {timeout: 10000});
+  const style = (el: {props: {style?: unknown}}) =>
+    (StyleSheet.flatten(el.props?.style as object) ?? {}) as Record<string, unknown>;
+  // Resume alone in its row, Shuffle, Watched, Favorite and More in the next; both rows center.
+  // The nearest host view above a button is the row it sits in.
+  const rowOf = (el: {parent: unknown}) => {
+    let n = el.parent as {type: unknown; parent: unknown};
+    while (typeof n.type !== 'string') n = n.parent as typeof n;
+    return n as unknown as {props: {style?: unknown}};
+  };
+  const row = rowOf(play);
+  const rest = rowOf(screen.getByLabelText('Shuffle'));
+  expect(rest).not.toBe(row);
+  expect(within(row as never).getAllByRole('button')).toHaveLength(1);
+  expect(within(rest as never).getAllByRole('button').length).toBeGreaterThan(2);
+  expect(style(row).justifyContent).toBe('center');
+  expect(style(rest).justifyContent).toBe('center');
+  const left = screen.UNSAFE_getAllByType(ScrollView)[0];
+  expect(style({props: {style: left.props.contentContainerStyle}}).alignItems).toBe('center');
+  // Each line of the header is centered within its own width.
+  expect(style(screen.getByText('Season 1')).textAlign).toBe('center');
+  expect(style(rowOf(screen.getByText('Season 1'))).justifyContent).toBe('center');
+  expect(style(rowOf(screen.getByLabelText('Orbit'))).justifyContent).toBe('center');
 }, 30000);
 
 test('More opens a Watch Together whose lobby replaces Play, and Play together opens the player in it', async () => {

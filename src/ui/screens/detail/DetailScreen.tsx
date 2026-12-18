@@ -129,12 +129,15 @@ function Header(p: {
   facts: string;
   left?: string;
   format?: {icon: string; text: string}[];
+  /** Each line centered within its own width, as in the season's narrow column. */
+  centered?: boolean;
 }) {
   const go = useOpen();
+  const c = p.centered;
   return (
-    <View style={L.titles}>
+    <View style={[L.titles, c && L.alignCenter]}>
       {p.eyebrow?.length ? (
-        <View style={L.eyebrow}>
+        <View style={[L.eyebrow, c && L.justifyCenter]}>
           {p.eyebrow.map((e, i) => (
             <Focusable
               key={e.item.id}
@@ -153,17 +156,17 @@ function Header(p: {
           ))}
         </View>
       ) : null}
-      <View style={L.titleRow}>
-        <Text numberOfLines={2} style={L.title}>
+      <View style={[L.titleRow, c && L.justifyCenter]}>
+        <Text numberOfLines={2} style={[L.title, c && L.textCenter]}>
           {p.title}
         </Text>
         {p.rating ? <RatingBadge text={p.rating} /> : null}
       </View>
       {p.facts || p.format?.length || p.left ? (
-        <View style={L.meta}>
-          {p.facts ? <Text style={L.facts}>{p.facts}</Text> : null}
+        <View style={[L.meta, c && L.alignCenter]}>
+          {p.facts ? <Text style={[L.facts, c && L.textCenter]}>{p.facts}</Text> : null}
           {p.format?.length ? <FormatLine parts={p.format} /> : null}
-          {p.left ? <Text style={L.left}>{p.left}</Text> : null}
+          {p.left ? <Text style={[L.left, c && L.textCenter]}>{p.left}</Text> : null}
         </View>
       ) : null}
     </View>
@@ -584,7 +587,7 @@ function ContainerControls(p: {
     />
   ) : null;
   const span = target ? (
-    <Text numberOfLines={1} style={L.span}>
+    <Text numberOfLines={1} style={[L.span, p.stacked && L.spanStacked]}>
       {join(episodeCode(target.episode), episodeTitle(target.episode))}
     </Text>
   ) : null;
@@ -740,6 +743,7 @@ function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
       <ScrollView style={L.seasonLeft} contentContainerStyle={L.seasonLeftContent}>
         <Art path={item.posterUrl} label={text(item)} style={L.posterSmall} />
         <Header
+          centered
           eyebrow={d.show ? [{text: text(d.show), item: d.show}] : []}
           title={`${seasonTitle(item)}${yr ? ` (${yr})` : ''}`}
           rating={ratingOf(item, d.show)}
