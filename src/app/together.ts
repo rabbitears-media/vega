@@ -24,8 +24,8 @@ export type {Member, Port, Together};
 const isOpen = (wt: Together) => wt.status !== 'ended';
 const inIt = (wt: Together, me: string) => wt.members.some((m) => mine(m, me));
 
-/** A member as the lobby names them: this device as This device, else as core names them. */
-const called = (m: Member, me: string) => (mine(m, me) ? 'This device' : named(m, me));
+/** A member as the lobby names them: this device as You, else as core names them. */
+const called = (m: Member, me: string) => (mine(m, me) ? 'You' : named(m, me));
 
 /** A held read stays open this long at most before the server answers unchanged. */
 const POLL_MS = 5000;
@@ -97,7 +97,7 @@ export class TogetherModel {
     return this.current && `${WATCH_TOGETHER} · ${this.current.members.length} here`;
   }
 
-  /** Each member, earliest first, this device's as "This device". */
+  /** Each member, earliest first, this device's as "You". */
   get lobbyMembers(): {name: string; member: Member}[] {
     return (this.current?.members ?? []).map((member) => ({
       name: called(member, this.o.profileId),

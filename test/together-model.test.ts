@@ -71,7 +71,7 @@ test('an ended one is not offered', async () => {
   expect(t.canOpen).toBe(true);
 });
 
-test('joining takes this device into the lobby, named This device beside the others', async () => {
+test('joining takes this device into the lobby, named You beside the others', async () => {
   const joined = together({members: [member(2, 'Helga'), mine()], version: 2});
   server.on('GET /watch-together', () => ({body: {items: [together()]}}));
   server.on(`POST /watch-together/${uid(50)}/join`, () => ({body: joined}));
@@ -81,7 +81,7 @@ test('joining takes this device into the lobby, named This device beside the oth
   expect(server.sent[1].query.get('waits')).toBe('true');
   expect(t.inLobby).toBe(true);
   expect(t.lobbyHeading).toBe('Watch Together · 2 here');
-  expect(t.lobbyMembers.map((m) => m.name)).toEqual(['Helga', 'This device']);
+  expect(t.lobbyMembers.map((m) => m.name)).toEqual(['Helga', 'You']);
   expect(t.syncLabel).toBe('In sync with Helga');
   expect(t.joinLabel).toBeUndefined();
   expect(t.error).toBeUndefined();
@@ -230,7 +230,7 @@ test('the profile’s own other device is named by its device, and lists beside 
   }));
   const t = model();
   await t.open();
-  expect(t.lobbyMembers.map((m) => m.name)).toEqual(['This device', 'Bedroom']);
+  expect(t.lobbyMembers.map((m) => m.name)).toEqual(['You', 'Bedroom']);
   expect(t.others).toEqual(['Bedroom']);
 });
 
