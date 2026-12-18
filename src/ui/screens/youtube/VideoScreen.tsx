@@ -1,5 +1,5 @@
-// A video: its header and actions, more from its channel and the videos
-// either side of it.
+// A video: its header and actions, the videos either side of it and more from
+// its channel.
 import {videoSub} from '@rabbit-ears/core/format';
 import {watchStatus} from '@rabbit-ears/core/watched';
 import React from 'react';
@@ -106,6 +106,14 @@ export function VideoScreen({params}: {params: Params}) {
           ) : null}
         </View>
       </View>
+      {next || previous ? (
+        <FocusRow style={styles.neighbors}>
+          {next ? <Button title={`Next: ${next.title}`} onPress={() => open(next.id)} /> : null}
+          {previous ? (
+            <Button title={`Previous: ${previous.title}`} onPress={() => open(previous.id)} />
+          ) : null}
+        </FocusRow>
+      ) : null}
       {more.length ? (
         <FocusRow>
           <Text style={h.section}>{`More from ${video.channelTitle}`}</Text>
@@ -123,14 +131,6 @@ export function VideoScreen({params}: {params: Params}) {
           />
         </FocusRow>
       ) : null}
-      {next || previous ? (
-        <FocusRow style={styles.neighbors}>
-          {next ? <Button title={`Next: ${next.title}`} onPress={() => open(next.id)} /> : null}
-          {previous ? (
-            <Button title={`Previous: ${previous.title}`} onPress={() => open(previous.id)} />
-          ) : null}
-        </FocusRow>
-      ) : null}
     </ScrollView>
   );
 }
@@ -138,5 +138,5 @@ export function VideoScreen({params}: {params: Params}) {
 const styles = sheet({
   art: {width: 640, height: 360, borderRadius: 32},
   linkFocused: {transform: [{scale: 1.04}]},
-  neighbors: {flexDirection: 'row', marginTop: 24},
+  neighbors: {flexDirection: 'row', marginBottom: 40},
 });

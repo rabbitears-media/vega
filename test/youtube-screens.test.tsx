@@ -95,6 +95,16 @@ test('a video resumes where it stopped, links its channel and its neighbors', as
   ]);
 }, 30000);
 
+test('a video lists its neighbors above more from its channel', async () => {
+  await draw(<VideoScreen params={{id: uid(22)}} />);
+  await screen.findByLabelText('Next: Vises', {}, wait);
+  const tree = JSON.stringify(screen.toJSON());
+  const at = (text: string) => tree.indexOf(text);
+  expect(at('Next: Vises')).toBeGreaterThan(-1);
+  expect(at('Next: Vises')).toBeLessThan(at('More from Workbench'));
+  expect(at('More from Workbench')).toBeGreaterThan(-1);
+}, 30000);
+
 test('marking a video watched shows at once in its button', async () => {
   await draw(<VideoScreen params={{id: uid(22)}} />);
   fireEvent.press(await screen.findByLabelText('Mark as watched', {}, wait));
