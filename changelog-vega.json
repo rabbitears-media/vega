@@ -1,5 +1,18 @@
 [
   {
+    "date": "2026-12-17",
+    "changes": [
+      "Needs Rabbit Ears server 0.55.0 or later.",
+      "A change made just before switching profile is no longer lost.",
+      "Sync starts again on its own after the Fire TV sleeps or loses its network.",
+      "Sync and live updates keep trying after a server error instead of stopping until the app restarts.",
+      "When the server is too old for this app, the app asks you to update the server, even with changes waiting to sync.",
+      "Home no longer shows yesterday's rows after the app opens.",
+      "A title that fails to play now tries its fallback instead of showing an error.",
+      "Channel pages update after watching a video without reloading every video."
+    ]
+  },
+  {
     "date": "2026-12-14",
     "changes": [
       "Rabbit Ears comes to Fire TV.",
