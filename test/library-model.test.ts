@@ -48,7 +48,6 @@ const title = (n: string, over: Partial<Title> = {}): Title => ({
   genres: [],
   apart: false,
   unwatched: 1,
-  inProgress: false,
   status: 'unwatched',
   favorite: false,
   ...over,
@@ -90,14 +89,13 @@ describe('grid', () => {
 
   test('every filter must match; apart titles show only under Kids', () => {
     const fav = title('F', {favorite: true, unwatched: 0, status: 'watched'});
-    const started = title('S', {inProgress: true, status: 'partial', favorite: true});
+    const started = title('S', {status: 'partial', favorite: true});
     const apart = title('K', {apart: true, audience: 'kids'});
     const list = [fav, started, apart, title('U', {audience: 'adults', genres: ['g1']})];
     const f = (over: Partial<typeof noFilters>) => ({...noFilters, ...over});
     const names = (x: typeof noFilters) => grid(list, x, 'added', false).map((t) => t.title);
     expect(names(noFilters).sort()).toEqual(['F', 'S', 'U']);
     expect(names(f({on: ['unwatched']})).sort()).toEqual(['S', 'U']);
-    expect(names(f({on: ['inProgress']}))).toEqual(['S']);
     expect(names(f({on: ['favorites']})).sort()).toEqual(['F', 'S']);
     expect(names(f({on: ['favorites', 'unwatched']}))).toEqual(['S']);
     expect(names(f({genre: 'g1'}))).toEqual(['U']);
@@ -130,11 +128,10 @@ describe('LibraryModel', () => {
     expect(by.get(uid(3))).toMatchObject({
       line: '1h 40m · 2004',
       status: 'partial',
-      inProgress: true,
       progress: 0.3,
       lastPlayedAt: 5000,
     });
-    expect(by.get(uid(4))).toMatchObject({status: 'watched', unwatched: 0, inProgress: false});
+    expect(by.get(uid(4))).toMatchObject({status: 'watched', unwatched: 0});
     expect(by.get(uid(5))).toMatchObject({status: 'unwatched', unwatched: 1});
     expect(by.get(uid(1))).toMatchObject({audience: 'kids', genres: [uid(1)]});
     expect(m.genres).toEqual([{id: uid(1), name: 'Drama'}]);
@@ -153,10 +150,10 @@ describe('LibraryModel', () => {
     await m.load();
     const by = new Map(m.titles.map((t) => [t.title, t]));
     expect([...by.keys()].sort()).toEqual(['Family', 'General', 'Teen', 'Tots', 'Unrated Show']);
-    expect(by.get('Tots')).toMatchObject({status: 'partial', unwatched: 1, inProgress: true});
+    expect(by.get('Tots')).toMatchObject({status: 'partial', unwatched: 1});
     expect(by.get('Tots')!.line).toBe('1 season');
-    expect(by.get('Teen')).toMatchObject({status: 'watched', unwatched: 0, inProgress: false});
-    expect(by.get('Family')).toMatchObject({status: 'partial', inProgress: true});
+    expect(by.get('Teen')).toMatchObject({status: 'watched', unwatched: 0});
+    expect(by.get('Family')).toMatchObject({status: 'partial'});
     expect(by.get('General')).toMatchObject({status: 'unwatched', unwatched: 1});
   });
 
@@ -189,7 +186,7 @@ describe('LibraryModel', () => {
     expect(draws).toBe(1);
   });
 
-  test('a list depends on watch states when sorted by Last watched or filtered to Unwatched or In progress', async () => {
+  test('a list depends on watch states when sorted by Last watched or filtered to Unwatched', async () => {
     const m = await model(ADA, 'movie');
     expect(m.dependsOnWatch).toBe(false);
     await m.setSort('watched');
@@ -197,7 +194,7 @@ describe('LibraryModel', () => {
     await m.setSort('title');
     m.toggle('favorites');
     expect(m.dependsOnWatch).toBe(false);
-    m.toggle('inProgress');
+    m.toggle('unwatched');
     expect(m.dependsOnWatch).toBe(true);
   });
 

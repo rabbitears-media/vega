@@ -28,7 +28,6 @@ export interface Title {
   apart: boolean;
   /** Episodes or the movie itself not watched. */
   unwatched: number;
-  inProgress: boolean;
   status: WatchStatus;
   /** How far into a movie or episode a play resumes; none for a show. */
   progress?: number;
@@ -44,10 +43,9 @@ export const SORTS: {key: Sort; title: string}[] = [
   {key: 'watched', title: 'Last watched'},
 ];
 
-export type Filter = 'unwatched' | 'inProgress' | 'favorites';
+export type Filter = 'unwatched' | 'favorites';
 export const FILTERS: {key: Filter; title: string}[] = [
   {key: 'unwatched', title: 'Unwatched'},
-  {key: 'inProgress', title: 'In progress'},
   {key: 'favorites', title: 'Favorites'},
 ];
 
@@ -95,11 +93,7 @@ export function grid(titles: Title[], filters: Filters, sort: Sort, reversed: bo
     .filter((t) => filters.audience === 'kids' || !t.apart)
     .filter((t) => !filters.genre || t.genres.includes(filters.genre))
     .filter((t) => !filters.audience || t.audience === filters.audience)
-    .filter((t) =>
-      filters.on.every((f) =>
-        f === 'unwatched' ? t.unwatched > 0 : f === 'inProgress' ? t.inProgress : t.favorite,
-      ),
-    )
+    .filter((t) => filters.on.every((f) => (f === 'unwatched' ? t.unwatched > 0 : t.favorite)))
     .sort((a, b) => {
       const [x, y] = [lacks(a), lacks(b)];
       if (x !== y) return x ? 1 : -1;
@@ -214,7 +208,6 @@ export async function readTitles(
           ...base,
           line: join(runtime(minutes), seasons.has(id) && plural(seasons.get(id)!, 'season')),
           unwatched: eps.total - eps.watched,
-          inProgress: eps.started || (eps.watched > 0 && eps.watched < eps.total),
           status: watchStatus(eps),
           lastPlayedAt: eps.lastPlayedAt,
         };
@@ -225,7 +218,6 @@ export async function readTitles(
         ...base,
         line: join(runtime(minutes), r.kind === 'movie' && year),
         unwatched: watched ? 0 : 1,
-        inProgress: position > 0,
         status: watchStatus({watched, positionMs: position}),
         progress:
           !watched && position > 0 && minutes
@@ -371,9 +363,9 @@ export class LibraryModel {
     await this.keepSort();
   }
 
-  /** Whether its order or membership derives from watch states: Last watched, Unwatched and In progress. */
+  /** Whether its order or membership derives from watch states: Last watched and Unwatched. */
   get dependsOnWatch(): boolean {
-    return this.sort === 'watched' || this.filters.on.some((f) => f !== 'favorites');
+    return this.sort === 'watched' || this.filters.on.includes('unwatched');
   }
 
   /** Whether the list holds the title id. */

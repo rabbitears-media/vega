@@ -80,8 +80,9 @@ test('Filter narrows the list and the count, and Clear all brings it back', asyn
   draw(await seeded());
   await screen.findByText('9 movies', {}, {timeout: 20000});
   fireEvent.press(screen.getByTestId('library-filter'));
-  for (const label of ['Unwatched', 'In progress', 'Favorites', 'For', 'Genre'])
+  for (const label of ['Unwatched', 'Favorites', 'For', 'Genre'])
     expect(menu().getByText(label)).toBeTruthy();
+  expect(menu().queryByText('In progress')).toBeNull();
   expect(menu().queryByText('Clear all')).toBeNull();
   fireEvent.press(menu().getByLabelText('Genre'));
   for (const label of ['Any genre', 'Drama']) expect(menu().getByText(label)).toBeTruthy();
@@ -141,7 +142,8 @@ test('TV lists shows, and For is offered to an adult alone', async () => {
   draw(replica, 'tv', 'kid');
   expect(await screen.findByText('5 shows', {}, {timeout: 20000})).toBeTruthy();
   fireEvent.press(screen.getByTestId('library-filter'));
-  expect(screen.getByLabelText('In progress')).toBeTruthy();
+  expect(screen.getByLabelText('Favorites')).toBeTruthy();
+  expect(screen.queryByLabelText('In progress')).toBeNull();
   expect(screen.queryByLabelText('For')).toBeNull();
   expect(menu().queryByText('For')).toBeNull();
 });
