@@ -7,12 +7,18 @@ import {useEffect} from 'react';
 const log = new KPLogger('rabbit-ears-ready');
 let last: string | undefined;
 
-/** Logs marker each time it turns truthy or changes. */
+/**
+ * Logs marker each time it turns truthy or changes, and again once the device's log suppression
+ * has passed: a screen's images can flood the shared tag past its lines-per-second limit, which
+ * drops every line of it for a second.
+ */
 export function useReady(marker: string | false | null | undefined) {
   useEffect(() => {
     if (!marker) return;
     last = marker;
     log.info(marker);
+    const again = setTimeout(() => log.info(marker), 2000);
+    return () => clearTimeout(again);
   }, [marker]);
 }
 

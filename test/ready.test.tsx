@@ -31,6 +31,22 @@ test('a marker is logged each time it appears or changes, not on every draw', ()
   expect(takeMarkers()).toEqual(['detail 1', 'detail 1']);
 });
 
+test('a marker still shown is logged again after the device log’s one-second suppression', () => {
+  jest.useFakeTimers();
+  try {
+    const r = render(<Probe marker="detail 1" />);
+    expect(takeMarkers()).toEqual(['detail 1']);
+    jest.advanceTimersByTime(2000);
+    expect(takeMarkers()).toEqual(['detail 1']);
+    r.rerender(<Probe marker="player playing" />);
+    r.rerender(<Probe marker="player paused" />);
+    jest.advanceTimersByTime(2000);
+    expect(takeMarkers()).toEqual(['player playing', 'player paused', 'player paused']);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('the latest marker can be logged again, as the device log drops the app’s first lines', () => {
   const r = render(<Probe marker="who" />);
   r.rerender(<Probe marker="home" />);
