@@ -7,6 +7,7 @@ import {Pager, type Album, type Artist, type Genre, type Song} from '../../../ap
 import {Tabs} from '../../controls';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
+import {useTabView} from '../../tab-view';
 import {colors, gutter, type, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
 import {useWatchChanges} from '../lists/use-live';
@@ -51,8 +52,8 @@ export function Music() {
   const catalog = useCatalog();
   const player = useMusicPlayer();
   const favorites = useFavorites(catalog);
-  const [tab, setTab] = useState<Tab>('albums');
-  const [listView, setListView] = useState<ListView>();
+  const [tab, setTab] = useTabView<Tab>('tab', 'albums');
+  const [listView, setListView] = useTabView<ListView | undefined>('list', undefined);
   const lists = useListViews('music');
   const [sortAt, setSortAt] = useState<Record<Tab, number>>({albums: 0, artists: 0, songs: 0});
   const [backwards, setBackwards] = useState(false);

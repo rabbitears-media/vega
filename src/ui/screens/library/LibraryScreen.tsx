@@ -14,6 +14,7 @@ import {
 import type {AppModel} from '../../../app/model';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {useTabView} from '../../tab-view';
 import {useWatchChanges} from '../lists/use-live';
 import {colors, gutter, type, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
@@ -139,7 +140,7 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
   const nav = useNav();
   const [menu, setMenu] = useState<Menu>();
   const [back, setBack] = useState<Menu>();
-  const [view, setView] = useState<'titles' | ListView>('titles');
+  const [view, setView] = useTabView<'titles' | ListView>('view', 'titles');
   const lists = useListViews(params.kind === 'tv' ? 'tv' : 'movies');
   // Read once: the title opened before this tab was taken down.
   const [focus] = useState(() => library?.takeFocus());

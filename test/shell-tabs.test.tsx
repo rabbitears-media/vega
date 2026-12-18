@@ -1,0 +1,71 @@
+// The shell's tab bar over Ada's (101) seeded replica: a tab shows the view it last had, a second
+// press on the shown tab returns it to its first view, and Movies and TV keep their own.
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import React from 'react';
+import type {AppModel} from '../src/app/model';
+import {ModelContext} from '../src/ui/model-context';
+import {NavProvider} from '../src/ui/nav';
+import {Stack} from '../src/ui/Shell';
+import {BASE, FakeServer} from './support/fake-server';
+import {Fixture, uid} from './support/fixture';
+import {imageSource} from '../src/app/model';
+import {serverUrl} from '@rabbit-ears/core';
+
+// The shell's playback is not what these draw.
+jest.mock('../src/player/w3c', () => ({W3cOutput: class {}, vegaEnv: () => ({})}));
+jest.mock('../src/ui/screens/player/surface', () => ({VideoSurface: () => null}));
+
+jest.setTimeout(60000);
+
+let fixture: Fixture;
+beforeEach(() => (fixture = new Fixture()));
+afterEach(() => fixture.remove());
+
+const wait = {timeout: 20000};
+const shown = (tab: string) =>
+  act(async () => fireEvent(screen.getByTestId(`tab-${tab}`), 'focus'));
+const press = (tab: string) => act(async () => fireEvent.press(screen.getByTestId(`tab-${tab}`)));
+
+async function draw() {
+  const replica = await fixture.v1(undefined, true);
+  const server = new FakeServer();
+  server.on(`GET /profiles/${uid(0x65)}/home`, () => ({body: {rows: []}}));
+  server.on('GET /watch-together', () => ({body: {items: []}}));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(0x65), name: 'Ada', kind: 'adult'},
+    session: {replica},
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: () => () => {},
+    fail: () => {},
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Stack />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  await screen.findByTestId('tab-movies', {}, wait);
+}
+
+test('a tab comes back to the view it last showed, and a second press on it returns to its first', async () => {
+  await draw();
+  await shown('movies');
+  await screen.findByText('9 movies', {}, wait);
+  fireEvent.press(screen.getByLabelText('Collections'));
+  await screen.findByLabelText('Lent', {}, wait);
+  expect(screen.queryByText('9 movies')).toBeNull();
+  // TV is its own tab, on its own first view.
+  await shown('tv');
+  expect(await screen.findByText('5 shows', {}, wait)).toBeTruthy();
+  // Back on Movies, Collections is still the view.
+  await shown('movies');
+  expect(await screen.findByLabelText('Lent', {}, wait)).toBeTruthy();
+  expect(screen.queryByText('9 movies')).toBeNull();
+  // Selecting the tab already shown returns it to its first view.
+  await press('movies');
+  expect(await screen.findByText('9 movies', {}, wait)).toBeTruthy();
+});

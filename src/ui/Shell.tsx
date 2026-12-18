@@ -1,6 +1,6 @@
 // Browsing: the top bar of tabs over the tab's screen, and screens pushed
 // over both. The D-pad's up from a tab's first row reaches the bar.
-import React, {useEffect, useState, type ReactNode} from 'react';
+import React, {useEffect, useRef, useState, type ReactNode} from 'react';
 import {Text, View} from 'react-native';
 import {stationSeam} from '../app/lists-stations';
 import {MusicPlayer} from '../app/music-player';
@@ -17,6 +17,7 @@ import {MusicPlayerContext, useMusicSelect} from './screens/music/context';
 import {NowPlayingChip} from './screens/music/parts';
 import {color} from '@rabbit-ears/core/data';
 import {Icon} from './icon';
+import {TabViewsContext} from './tab-view';
 import {colors, sheet} from './theme';
 import {useReady} from './ready';
 
@@ -91,6 +92,9 @@ export function Stack() {
   // The banner leaving with focus hands it to the shown tab, then to the tab's screen.
   const [reclaim, setReclaim] = useState(false);
   const [refocus, setRefocus] = useState(0);
+  // Each tab's chosen view, kept for it to come back to; selecting the tab shown forgets it.
+  const kept = useRef(new Map<string, string>());
+  const [roots, setRoots] = useState(0);
   const kinds = useLibraryKinds();
   const tabs = TABS.filter((t) => !t.library || kinds?.has(t.library));
   const top = nav.stack[nav.stack.length - 1];
@@ -111,6 +115,7 @@ export function Stack() {
     );
   }
   const Current = shown.screen;
+  const views = {tab: shown.key, kept: kept.current};
   return (
     <View style={styles.page}>
       {/* Above the screen, as on Apple TV, not over its top bar. */}
@@ -119,6 +124,11 @@ export function Stack() {
         tabs={tabs}
         tab={tab}
         onTab={setTab}
+        onReselect={(key) => {
+          for (const k of [...kept.current.keys()])
+            if (k.startsWith(`${key}:`)) kept.current.delete(k);
+          setRoots((n) => n + 1);
+        }}
         onBar={setOnBar}
         reclaim={reclaim}
         onReclaimed={() => {
@@ -128,7 +138,12 @@ export function Stack() {
       />
       <Refocus.Provider value={refocus}>
         <BarFocus.Provider value={onBar}>
-          <Current params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}} />
+          <TabViewsContext.Provider value={views}>
+            <Current
+              key={`${shown.key}:${roots}`}
+              params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}}
+            />
+          </TabViewsContext.Provider>
         </BarFocus.Provider>
       </Refocus.Provider>
     </View>
@@ -149,6 +164,8 @@ function Bar(p: {
   tabs: typeof TABS;
   tab: string;
   onTab: (key: string) => void;
+  /** The tab shown was selected again. */
+  onReselect: (key: string) => void;
   onBar: (on: boolean) => void;
   /** Asks focus onto the shown tab; onReclaimed once it has it. */
   reclaim: boolean;
@@ -171,6 +188,7 @@ function Bar(p: {
             label={t.title}
             hint={`Shows ${t.title}`}
             preferred={p.reclaim && t.key === p.tab}
+            onPress={() => p.onReselect(t.key)}
             onFocus={() => {
               // Focus landing on the shown tab, as at launch, leaves its screen free to take it.
               if (t.key !== p.tab) p.onBar(true);
