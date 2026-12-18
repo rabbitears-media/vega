@@ -140,6 +140,10 @@ export class PlayerController {
   private offLive: (() => void) | undefined;
   private answered: ((h: Handoff) => void) | undefined;
   private played = false;
+  /** The player has the media and its start applied; before, its own position reads 0. */
+  private loaded = false;
+  /** The played edition's length, else the title's, for the bar until the player knows it. */
+  private runtimeMs: number | undefined;
   /** Set once a pause has been reported; playing again clears it and checks the session. */
   private pauseReported = false;
   private buffering = false;
@@ -162,6 +166,17 @@ export class PlayerController {
 
   get live(): boolean {
     return this.stream?.live === true;
+  }
+
+  /** The bar's position: where the stream starts until the player has the media. */
+  get positionMs(): number {
+    const guess = !this.loaded && !this.together && this.stream && !this.live;
+    return guess ? this.stream!.positionMs : this.o.output.positionMs();
+  }
+
+  /** The bar's length: the title's runtime until the player reports it. */
+  get durationMs(): number | undefined {
+    return this.o.output.durationMs() ?? (this.together || this.live ? undefined : this.runtimeMs);
   }
 
   /** The cue on screen at positionMs. */
@@ -305,6 +320,7 @@ export class PlayerController {
 
   private async load(stream: Stream, paused = false): Promise<void> {
     this.stream = stream;
+    this.loaded = false;
     this.played = false;
     this.pauseReported = false;
     this.phase = 'playing';
@@ -322,6 +338,7 @@ export class PlayerController {
       },
       paused,
     );
+    if (this.stream === stream) this.loaded = true;
     await this.loadCues();
   }
 
@@ -502,6 +519,10 @@ export class PlayerController {
 
   private async name(itemId: string) {
     const item = await ok(this.o.api.GET('/items/{itemId}', {params: {path: {itemId}}}));
+    const editionId = (this.start as ItemStart).editionId;
+    const edition = item.editions?.find((e) => (editionId ? e.id === editionId : e.isDefault));
+    const minutes = item.metadata?.runtimeMinutes;
+    this.runtimeMs = edition?.runtimeMs ?? (minutes ? minutes * 60_000 : undefined);
     if (item.kind === 'episode') {
       this.title = item.showTitle ?? itemTitle(item);
       this.line = join(`S${item.seasonNumber ?? 0} E${item.episodeNumber ?? 0}`, epTitle(item));

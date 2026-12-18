@@ -215,7 +215,7 @@ export function PlayerScreen({params}: {params: Params}) {
     }
   });
 
-  const position = output.positionMs();
+  const position = c.positionMs;
   const cue = c.cue(position);
   const stream = c.stream;
   const controls = shown || popup || strip || target !== undefined || output.paused();
@@ -300,7 +300,7 @@ export function PlayerScreen({params}: {params: Params}) {
           ) : null}
           <SeekBar
             positionMs={position}
-            durationMs={output.durationMs()}
+            durationMs={c.durationMs}
             targetMs={target}
             live={c.live}
             preferred={!!controls && !popup && !strip}

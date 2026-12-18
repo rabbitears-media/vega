@@ -796,3 +796,109 @@ test('a Watch Together another device opened from this session is joined, playin
   expect(c.next).toBeUndefined();
   await c.close();
 });
+
+/** A player that has not yet loaded: it reports no duration and the pre-seek 0 until released. */
+function holdLoad(output: FakeOutput) {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  output.load = async (source, paused = false) => {
+    output.loads.push({source, paused});
+    output.duration = undefined;
+    output.position = 0;
+    await gate;
+    output.position = source.startMs + 500;
+    output.duration = 7_000_000;
+  };
+  return release;
+}
+
+const editions = [
+  {id: uid(31), name: 'Standard', isDefault: true, runtimeMs: 6_000_000, copies: []},
+  {id: uid(32), name: 'Extended', isDefault: false, runtimeMs: 8_000_000, copies: []},
+];
+
+test('until the player has the media, the bar shows the stream’s start and the played edition’s runtime', async () => {
+  const {server, output, c} = setup({edition: uid(32)});
+  server.on(`GET /items/${uid(11)}`, () => ({
+    body: item(11, {editions, metadata: {runtimeMinutes: 99}}),
+  }));
+  server.on('POST /playback/sessions', () => ({
+    status: 201,
+    body: stream(201, {positionMs: 754_000}),
+  }));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  const release = holdLoad(output);
+  const opened = c.open();
+  await settle();
+  expect(c.phase).toBe('playing');
+  expect(c.positionMs).toBe(754_000);
+  expect(c.durationMs).toBe(8_000_000);
+  release();
+  await opened;
+  expect(c.positionMs).toBe(754_500);
+  expect(c.durationMs).toBe(7_000_000);
+  c.close();
+});
+
+test.each([
+  [
+    'the default edition’s runtime when none is requested',
+    {},
+    {editions, metadata: {runtimeMinutes: 99}},
+    6_000_000,
+  ],
+  [
+    'the title’s runtime when the edition has none',
+    {},
+    {editions: [{...editions[0], runtimeMs: undefined}], metadata: {runtimeMinutes: 99}},
+    5_940_000,
+  ],
+  ['nothing when the title has no runtime', {}, {}, undefined],
+])(
+  'before the player has the media, the bar’s duration is %s',
+  async (_, params, over, expected) => {
+    const {server, output, c} = setup(params);
+    server.on(`GET /items/${uid(11)}`, () => ({body: item(11, over)}));
+    server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+    server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+    const release = holdLoad(output);
+    const opened = c.open();
+    await settle();
+    expect(c.durationMs).toBe(expected);
+    release();
+    await opened;
+    c.close();
+  },
+);
+
+test('a Watch Together’s bar is the player’s own, never a guess', async () => {
+  const {server, output, c} = setup({together: uid(90)});
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {editions})}));
+  server.on(`GET /watch-together/${uid(90)}`, () => ({
+    body: {
+      id: uid(90),
+      itemId: uid(11),
+      status: 'started',
+      started: true,
+      members: [],
+      playing: false,
+      positionMs: 300_000,
+      effectivePositionMs: 300_000,
+      version: 3,
+      serverTimeMs: Date.now(),
+      effectiveAtMs: Date.now(),
+    },
+  }));
+  server.on('POST /playback/sessions', () => ({
+    status: 201,
+    body: stream(201, {positionMs: 300_000}),
+  }));
+  const release = holdLoad(output);
+  const opened = c.open();
+  await settle();
+  expect(c.positionMs).toBe(0);
+  expect(c.durationMs).toBeUndefined();
+  release();
+  await opened;
+  await c.close();
+});
