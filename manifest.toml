@@ -22,6 +22,10 @@ allowed-domains = ["*"]
 [[wants.module]]
 id = "/com.amazon.kepler.net.net_manager@INetManager"
 
+# The system keyboard a text field opens.
+[[wants.service]]
+id = "com.amazon.inputmethod.service"
+
 # The W3C media player's services.
 [[wants.service]]
 id = "com.amazon.mediametrics.service"

@@ -208,6 +208,8 @@ export function Field(p: TextInputProps) {
   return (
     <TextInput
       placeholderTextColor={colors.secondary}
+      // Select opens the keyboard; on focus it would cover the screen whenever focus lands here.
+      showSoftInputOnFocus={false}
       {...p}
       onFocus={(e) => {
         setFocused(true);

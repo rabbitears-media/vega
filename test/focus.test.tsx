@@ -109,3 +109,10 @@ test('Backspace on a focused Field passes the shorter text on', () => {
   expect(seen).toEqual(['toy', 'to']);
   expect(screen.getByTestId('field').props.value).toBe('to');
 });
+
+// Vega opens its keyboard on Select; opening it on focus too would cover the screen whenever
+// focus lands on a field, as at launch or when a pressed button disables itself.
+test('a Field leaves the keyboard closed until Select', () => {
+  render(<Field testID="field" />);
+  expect(screen.getByTestId('field').props.showSoftInputOnFocus).toBe(false);
+});
