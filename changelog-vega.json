@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-19",
+    "changes": [
+      "Selecting a text field, such as the server address, sign-in, search or a new playlist's name, opens the Fire TV keyboard."
+    ]
+  },
+  {
     "date": "2026-12-18",
     "changes": [
       "The In progress filter is gone from Movies and TV.",
