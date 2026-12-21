@@ -174,8 +174,8 @@ test('skip amounts cycle through the server’s four and back, and languages kee
   expect(languageChoices(undefined)).toEqual([]);
 });
 
-test('a kid sees Playback alone, and Household only shows where there is one', () => {
-  expect(sections(true, true)).toEqual(['playback']);
+test('a kid sees Browsing, Playback, What’s new and Troubleshooting, and Household only shows where there is one', () => {
+  expect(sections(true, true)).toEqual(['browsing', 'playback', 'whats-new', 'troubleshooting']);
   expect(sections(false, false)).toEqual([
     'browsing',
     'playback',

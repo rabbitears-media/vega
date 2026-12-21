@@ -110,14 +110,28 @@ test('Preferences lists an adult’s sections with what each is set to, and open
 });
 
 // Switching profile and signing out are the profile menu's, as on the other TV clients.
-test('Preferences offers a kid Playback alone, and neither switching profile nor signing out', async () => {
+test('Preferences offers a kid Browsing, Playback, What’s new and Troubleshooting, and nothing else', async () => {
   const {model} = await appModel(profiles[1]);
   mount(model, <account.Preferences />);
   expect(await screen.findByText('Playback')).toBeTruthy();
-  for (const t of ['Browsing', 'This Fire TV', 'Household', 'Troubleshooting'])
+  for (const t of ['Browsing', 'What’s new', 'Troubleshooting'])
+    expect(screen.getByText(t)).toBeTruthy();
+  for (const t of ['This Fire TV', 'Household', 'Switch profile', 'Sign out'])
     expect(screen.queryByText(t)).toBeNull();
-  expect(screen.queryByText('Switch profile')).toBeNull();
-  expect(screen.queryByText('Sign out')).toBeNull();
+  fireEvent.press(screen.getByTestId('section-browsing'));
+  expect(await screen.findByText('Home rows')).toBeTruthy();
+  expect(screen.queryByText('Hide kids’ content')).toBeNull();
+});
+
+test('Troubleshooting offers a kid none of its clear actions', async () => {
+  const {model} = await appModel(profiles[1]);
+  server.on('GET /health', () => ({
+    body: {status: 'ok', version: '0.51.0', setupRequired: false, passwordReset: false},
+  }));
+  mount(model, <account.Troubleshooting />);
+  expect(await screen.findByText('Send to server log')).toBeTruthy();
+  for (const t of ['Clear cached data', 'Reset']) expect(screen.queryByText(t)).toBeNull();
+  expect(screen.queryByTestId('troubleshooting-separator')).toBeNull();
 });
 
 test('a Playback setting saves at once, in the replica and in the queue, and the page shows it', async () => {

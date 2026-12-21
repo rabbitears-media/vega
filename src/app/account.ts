@@ -183,7 +183,10 @@ export function languageChoices(listed: string[] | undefined, current?: string):
   return [...codes].sort();
 }
 
-/** Preferences' top-level sections, in order: a kid's Playback alone, Household only where there is one to show. */
+/**
+ * Preferences' top-level sections, in order: a kid's Browsing, Playback, What's new and
+ * Troubleshooting alone; Household only where there is one to show.
+ */
 export type Section =
   | 'browsing'
   | 'playback'
@@ -209,7 +212,7 @@ export const SECTIONS: Record<Section, {title: string; detail: string}> = {
 
 export function sections(kid: boolean, household: boolean): Section[] {
   return kid
-    ? ['playback']
+    ? ['browsing', 'playback', 'whats-new', 'troubleshooting']
     : (Object.keys(SECTIONS) as Section[]).filter((s) => s !== 'household' || household);
 }
 

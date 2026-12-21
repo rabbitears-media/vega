@@ -1,6 +1,7 @@
 // Preferences → Troubleshooting: this Fire TV's details, a way to send them
-// to the server's admin, and what can be cleared, each confirmed first. Each
-// detail takes the remote's focus, so the list scrolls to the next.
+// to the server's admin, and, for an adult, what can be cleared, each
+// confirmed first. Each detail takes the remote's focus, so the list scrolls
+// to the next.
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Platform, ScrollView, Text, View} from 'react-native';
 import {
@@ -47,6 +48,7 @@ export function Troubleshooting() {
   }, [load, model]);
 
   const memory = useMemo(() => new ProfileMemory(model.storage), [model]);
+  const kid = model.profile?.kind === 'kid';
 
   if (!details)
     return (
@@ -129,19 +131,23 @@ export function Troubleshooting() {
           disabled={sending || !details.online}
           onPress={send}
         />
-        <Separator testID="troubleshooting-separator" />
-        {(Object.keys(CLEARS) as LocalClear[]).map((clear) => (
-          <Row
-            key={clear}
-            testID={`clear-${clear}`}
-            title={CLEARS[clear].title}
-            detail={clearDetail(clear, details.online)}
-            callout={CLEARS[clear].callout}
-            danger
-            disabled={clear === 'cache' && !details.online}
-            onPress={() => setConfirming(clear)}
-          />
-        ))}
+        {kid ? null : (
+          <>
+            <Separator testID="troubleshooting-separator" />
+            {(Object.keys(CLEARS) as LocalClear[]).map((clear) => (
+              <Row
+                key={clear}
+                testID={`clear-${clear}`}
+                title={CLEARS[clear].title}
+                detail={clearDetail(clear, details.online)}
+                callout={CLEARS[clear].callout}
+                danger
+                disabled={clear === 'cache' && !details.online}
+                onPress={() => setConfirming(clear)}
+              />
+            ))}
+          </>
+        )}
       </ScrollView>
     </View>
   );
