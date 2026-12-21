@@ -18,7 +18,6 @@ import {
   summary,
   type EntryRow,
 } from '../../../app/lists';
-import {ALL} from '../../../app/music';
 import {playRoute} from '../../../app/watch';
 import {Button, Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
@@ -106,14 +105,9 @@ export function PlaylistScreen({params}: {params: Params}) {
   /** The play order's songs through the app's music player, from row `index`. */
   const playSongs = async (index: number, shuffle = false) => {
     if (!player || !catalog) return;
-    const found = await catalog.songs({ids: order.map((r) => r.itemId), limit: ALL});
-    const byId = new Map(found.items.map((s) => [s.id, s]));
-    const rows = order.filter((r) => byId.has(r.itemId));
+    const {rows, songs} = await catalog.inOrder(order);
     const at = Math.max(0, rows.indexOf(order[index]));
-    await player.play(
-      rows.map((r) => byId.get(r.itemId)!),
-      {start: at, from: playlist.name, playlistId: id, shuffled: shuffle},
-    );
+    await player.play(songs, {start: at, from: playlist.name, playlistId: id, shuffled: shuffle});
     nav.push({name: 'now-playing'});
   };
   const playShuffled = () => {

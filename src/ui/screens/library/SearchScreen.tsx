@@ -8,7 +8,7 @@ import {Field, Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
 import {useModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
-import {usePlayKey} from '../../play-key';
+import {useMusicPlayKey, usePlayKey} from '../../play-key';
 import {colors, gutter, sheet} from '../../theme';
 import {Tile} from './Tile';
 import {useReady} from '../../ready';
@@ -91,12 +91,17 @@ export function SearchScreen() {
 
 function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) => void}) {
   const plays = usePlayKey();
-  // Titles and videos play; albums, artists, channels and people have nothing to resume.
+  const music = useMusicPlayKey();
+  // Titles, videos, albums and artists play; channels and people have no Play.
   const playKey = (h: Hit) =>
     h.route.name === 'detail'
       ? plays.title(h.id)
       : h.route.name === 'video'
       ? plays.resumable(h.id, !!h.progress && h.status !== 'watched')
+      : p.section === 'albums'
+      ? music.album(h.id)
+      : p.section === 'artists'
+      ? music.artist(h.id, h.title)
       : undefined;
   const title = SECTIONS.find((s) => s.key === p.section)!.title;
   return (
@@ -105,7 +110,13 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
       {p.section === 'songs' ? (
         <View style={styles.songs}>
           {p.hits.map((h) => (
-            <Song key={h.id} hit={h} preferred={h.id === p.focus} open={() => p.open(h)} />
+            <Song
+              key={h.id}
+              hit={h}
+              preferred={h.id === p.focus}
+              open={() => p.open(h)}
+              play={music.song(h.id)}
+            />
           ))}
         </View>
       ) : (
@@ -140,7 +151,7 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
 }
 
 /** A song's row: its cover, title and line, lit when focused. */
-function Song(p: {hit: Hit; preferred: boolean; open: () => void}) {
+function Song(p: {hit: Hit; preferred: boolean; open: () => void; play: () => void}) {
   const source = useStaticModel().image(p.hit.art);
   const {hit} = p;
   return (
@@ -150,6 +161,7 @@ function Song(p: {hit: Hit; preferred: boolean; open: () => void}) {
       hint="Opens its album"
       style={styles.song}
       focusedStyle={styles.songFocused}
+      onPlayKey={p.play}
       onPress={p.open}>
       {(focused) => (
         <>

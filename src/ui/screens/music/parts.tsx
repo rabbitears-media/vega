@@ -8,6 +8,7 @@ import {Button, Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {useMusicPlayKey} from '../../play-key';
 import {colors, type, sheet} from '../../theme';
 import {useMusicPlayer, useMusicSelect} from './context';
 import type {Favorites} from './hooks';
@@ -74,6 +75,7 @@ export function BareButton(p: {
 
 export function AlbumTile(p: {album: Album; caption?: string; preferred?: boolean}) {
   const nav = useNav();
+  const plays = useMusicPlayKey();
   return (
     <Focusable
       preferred={p.preferred}
@@ -81,6 +83,7 @@ export function AlbumTile(p: {album: Album; caption?: string; preferred?: boolea
       hint="Opens the album"
       focusedStyle={styles.tileFocused}
       style={styles.tile}
+      onPlayKey={plays.album(p.album.id)}
       onPress={() => nav.push({name: 'album', params: {id: p.album.id}})}>
       {() => (
         <>
@@ -99,6 +102,7 @@ export function AlbumTile(p: {album: Album; caption?: string; preferred?: boolea
 
 export function ArtistTile(p: {artist: Artist; preferred?: boolean}) {
   const nav = useNav();
+  const plays = useMusicPlayKey();
   const {artist} = p;
   return (
     <Focusable
@@ -107,6 +111,7 @@ export function ArtistTile(p: {artist: Artist; preferred?: boolean}) {
       hint="Opens the artist"
       focusedStyle={styles.tileFocused}
       style={styles.tile}
+      onPlayKey={plays.artist(artist.id, artist.name)}
       onPress={() => nav.push({name: 'artist', params: {id: artist.id}})}>
       {() => (
         <>
@@ -137,7 +142,7 @@ function Bars() {
 const duration = (ms?: number) => (ms ? clock(ms / 1000) : '');
 
 /**
- * A song: the row plays it, its star follows, and More opens Go to artist
+ * A song: the row plays on from it and Play/Pause plays it alone, its star follows, and More opens Go to artist
  * and Go to album, less the pages `here` the row is on. `art` shows the
  * album's cover, for a list that mixes albums.
  */
@@ -152,6 +157,7 @@ export function TrackRow(p: {
   onPlay: () => void;
 }) {
   const nav = useNav();
+  const plays = useMusicPlayKey();
   const {song} = p;
   const playingId = useMusicSelect((s) => (s.active ? s.song?.id : undefined));
   const playing = playingId === song.id;
@@ -166,6 +172,7 @@ export function TrackRow(p: {
         hint="Plays it"
         style={styles.line}
         focusedStyle={styles.lineFocused}
+        onPlayKey={plays.song(song)}
         onPress={p.onPlay}>
         {(focused) => (
           <>

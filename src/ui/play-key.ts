@@ -7,9 +7,13 @@ import {
   videoPlay,
   type Reach,
 } from '../app/play-key';
+import {readPlayOrder, readPlaylist} from '../app/lists';
+import type {Song} from '../app/music';
 import {playRoute, type PlayRequest} from '../app/watch';
 import {useModel} from './model-context';
 import {useNav} from './nav';
+import {useMusicPlayer} from './screens/music/context';
+import {useCatalog} from './screens/music/hooks';
 
 /** Each returns an `onPlayKey` that plays the thing it names, once it knows what to play. */
 export function usePlayKey() {
@@ -33,5 +37,43 @@ export function usePlayKey() {
     resumable: (id: string, resumes: boolean) => run(() => resumeOrStart(id, resumes)),
     collection: (id: string) => run(() => collectionPlay(reach(), id)),
     playlist: (id: string) => run(() => playlistPlay(reach(), id)),
+  };
+}
+
+/**
+ * The music tiles' Play, as their menus on the other clients: a song alone, an album or an
+ * artist's songs, a music playlist from its top. It plays on, with no Now playing pushed.
+ */
+export function useMusicPlayKey() {
+  const model = useModel();
+  const catalog = useCatalog();
+  const player = useMusicPlayer();
+  const run = (play: (c: NonNullable<typeof catalog>) => Promise<unknown>) => () => {
+    if (!catalog || !player) return;
+    play(catalog).catch((e) => model.fail('play.key', e, 'Couldn’t play it.'));
+  };
+  return {
+    song: (song: Song | string) =>
+      run(async (c) => {
+        const s =
+          typeof song === 'string' ? (await c.songs({ids: [song], limit: 1})).items[0] : song;
+        if (s) await player!.play([s], {from: s.albumTitle});
+      }),
+    album: (id: string) =>
+      run(async (c) => {
+        const {album, songs} = await c.album(id);
+        await player!.play(songs, {from: album.title});
+      }),
+    artist: (id: string, name: string) =>
+      run(async (c) => player!.play(await c.songsByArtist(id), {from: name})),
+    playlist: (id: string) =>
+      run(async (c) => {
+        const {replica} = model.session!;
+        const profileId = model.profile!.id;
+        const playlist = await readPlaylist(replica, profileId, id);
+        if (!playlist) return;
+        const {songs} = await c.inOrder(await readPlayOrder(replica, profileId, id));
+        if (songs.length) await player!.play(songs, {from: playlist.name, playlistId: id});
+      }),
   };
 }

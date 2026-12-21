@@ -8,9 +8,15 @@ import {ActionQueue} from '../src/sync/queue';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {Album, Artist, Music, NowPlaying} from '../src/ui/screens/music';
+import {PlaylistTiles} from '../src/ui/screens/lists';
+import {Search} from '../src/ui/screens/library';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 import {MusicPlayerContext} from '../src/ui/screens/music/context';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
+import type {Db} from '../src/sync/db';
 import {FakeAudio, ids, musicReplica} from './music-support';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
@@ -59,6 +65,8 @@ const SCREENS: Record<string, React.ComponentType<{params: Record<string, string
   album: Album,
   artist: Artist,
   'now-playing': NowPlaying,
+  playlists: () => <PlaylistTiles kind="music" />,
+  search: Search,
 };
 
 /** The top pushed screen over Music, as the shell shows them. */
@@ -76,9 +84,13 @@ function Stack({open}: {open?: {name: string; params?: Record<string, string>}})
   return Screen ? <Screen params={top.params ?? {}} /> : <Music />;
 }
 
-async function show(open?: {name: string; params?: Record<string, string>}) {
+async function show(
+  open?: {name: string; params?: Record<string, string>},
+  more?: (db: Db) => Promise<unknown>,
+) {
   const replica = await musicReplica(fixture);
   replica.profile = ids.me;
+  if (more) await poke(replica, more);
   const queue = new ActionQueue({
     replica,
     api: server.api(),
@@ -240,4 +252,101 @@ test('Now playing follows the song, pauses, jumps, removes and stops', async () 
 test('with nothing playing, Now playing says so', async () => {
   await show({name: 'now-playing'});
   expect(await screen.findByText('Nothing is playing')).toBeTruthy();
+});
+
+/** Play/Pause with the control labeled `label` focused, as the remote sends it. */
+const playKey = async (label: string) => {
+  fireEvent(screen.getByLabelText(label), 'focus');
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 1}));
+  fireEvent(screen.getByLabelText(label), 'blur');
+};
+
+// Each plays as its tile menu's Play does on the other TV clients; Select keeps opening it.
+test('Play/Pause on an album tile plays the album from its top', async () => {
+  await show();
+  await screen.findByLabelText('Zed, Beta Band');
+  await playKey('Zed, Beta Band');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  expect(sentIds()).toEqual([ids.one]);
+  expect(player.state.from).toBe('Zed');
+  expect(player.state.upNext.map((x) => x.title)).toEqual(['Two', 'Disc Two Opener']);
+});
+
+test('Play/Pause on an artist tile plays every song of the artist', async () => {
+  await show();
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Artists');
+  await screen.findByLabelText('Beta Band');
+  await playKey('Beta Band');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  expect(player.state.from).toBe('Beta Band');
+  expect(player.state.upNext.length).toBe(4);
+});
+
+test('Play/Pause on a song row plays that song alone, where Select plays on from it', async () => {
+  await show({name: 'album', params: {id: ids.zed}});
+  await screen.findByText('Disc 1');
+  await playKey('Two, Beta Band');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  expect(sentIds()).toEqual([ids.two]);
+  expect(player.state.upNext).toHaveLength(0);
+});
+
+test('Play/Pause on a music playlist tile plays the playlist from its top', async () => {
+  await show({name: 'playlists'}, async (db) => {
+    await db.run(
+      'INSERT INTO playlist(id, account_id, owner_id, name, kind, station_owned, created_at, modified_at) ' +
+        `VALUES (${sqlId(50)}, ${sqlId(1)}, ${sqlId(1)}, 'Mix', 'music', 0, 0, 0)`,
+    );
+    // Two (41), then Solo (43).
+    for (const [n, song, rank] of [
+      [60, 41, 'a'],
+      [61, 43, 'b'],
+    ] as const)
+      await db.run(
+        'INSERT INTO playlist_entry(id, playlist_id, item_id, rank, added_at, created_at, modified_at) ' +
+          `VALUES (${sqlId(n)}, ${sqlId(50)}, ${sqlId(song)}, ?, 0, 0, 0)`,
+        [rank],
+      );
+  });
+  await screen.findByLabelText('Mix', {}, {timeout: 10000});
+  await playKey('Mix');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  expect(sentIds()).toEqual([ids.two]);
+  expect(player.state.from).toBe('Mix');
+  expect(player.state.upNext.map((x) => x.title)).toEqual(['Solo']);
+});
+
+test('Play/Pause on a search hit plays its song alone, or its album or artist', async () => {
+  const found = {
+    movies: [],
+    shows: [],
+    episodes: [],
+    people: [],
+    channels: [],
+    videos: [],
+    artists: [{id: ids.beta, name: 'Beta Band', albumCount: 2}],
+    albums: [{id: ids.zed, title: 'Zed', artistName: 'Beta Band'}],
+    songs: [
+      {id: ids.two, title: 'Two', artistName: 'Beta Band', albumTitle: 'Zed', albumId: ids.zed},
+    ],
+  };
+  server.queue('GET /search', {body: found});
+  await show({name: 'search'});
+  fireEvent.changeText(await screen.findByTestId('search-field'), 'be');
+  await screen.findByText('Songs');
+  await playKey('Two, Beta Band · Zed');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  expect(sentIds()).toEqual([ids.two]);
+  expect(player.state.from).toBe('Zed');
+  expect(player.state.upNext).toHaveLength(0);
+  await playKey('Zed');
+  await waitFor(() => expect(player.state.from).toBe('Zed'));
+  await waitFor(() =>
+    expect(player.state.upNext.map((x) => x.title)).toEqual(['Two', 'Disc Two Opener']),
+  );
+  await playKey('Beta Band');
+  await waitFor(() => expect(player.state.upNext.length).toBe(4));
+  expect(player.state.from).toBe('Beta Band');
 });

@@ -228,6 +228,14 @@ export class MusicCatalog {
     );
   }
 
+  /** A play order's rows the profile hears a song for, and those songs, in its order. */
+  async inOrder<R extends {itemId: string}>(rows: R[]): Promise<{rows: R[]; songs: Song[]}> {
+    const found = await this.songs({ids: rows.map((r) => r.itemId), limit: ALL});
+    const byId = new Map(found.items.map((s) => [s.id, s]));
+    const heard = rows.filter((r) => byId.has(r.itemId));
+    return {rows: heard, songs: heard.map((r) => byId.get(r.itemId)!)};
+  }
+
   /** Ids the profile has starred. */
   favorites(): Promise<Set<string>> {
     return this.read(
