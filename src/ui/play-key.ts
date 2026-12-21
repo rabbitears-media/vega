@@ -11,7 +11,6 @@ import {
   type Reach,
 } from '../app/play-key';
 import {readPlayOrder, readPlaylist} from '../app/lists';
-import type {Song} from '../app/music';
 import {playRoute, type PlayRequest} from '../app/watch';
 import {YouTubeModel} from '../app/youtube';
 import {useModel} from './model-context';
@@ -19,8 +18,11 @@ import {useNav} from './nav';
 import {useMusicPlayer} from './screens/music/context';
 import {useCatalog} from './screens/music/hooks';
 
-/** Each returns an `onPlayKey` that plays the thing it names, once it knows what to play. */
-export function usePlayKey() {
+/**
+ * Each returns an `onPlayKey` that plays the thing it names, once it knows what to play. `alone`,
+ * as Search plays, lets nothing follow it.
+ */
+export function usePlayKey(o: {alone?: boolean} = {}) {
   const model = useModel();
   const nav = useNav();
   const reach = (): Reach => ({
@@ -31,7 +33,7 @@ export function usePlayKey() {
   const run = (find: () => Promise<PlayRequest | undefined> | PlayRequest) => () => {
     Promise.resolve()
       .then(find)
-      .then((r) => r && nav.push(playRoute(r)))
+      .then((r) => r && nav.push(playRoute(o.alone ? {...r, alone: true} : r)))
       .catch((e) => model.fail('play.key', e, 'Couldn’t play it.'));
   };
   return {
@@ -65,10 +67,10 @@ export function useMusicPlayKey() {
     play(catalog).catch((e) => model.fail('play.key', e, 'Couldn’t play it.'));
   };
   return {
-    song: (song: Song | string) =>
+    /** A song alone, as Search plays it. */
+    song: (id: string) =>
       run(async (c) => {
-        const s =
-          typeof song === 'string' ? (await c.songs({ids: [song], limit: 1})).items[0] : song;
+        const [s] = (await c.songs({ids: [id], limit: 1})).items;
         if (s) await player!.play([s], {from: s.albumTitle});
       }),
     album: (id: string) =>

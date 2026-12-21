@@ -324,6 +324,8 @@ export interface PlayRequest {
   run?: string[];
   /** The Watch Together it plays in. */
   together?: string;
+  /** Played from Search: nothing follows it, neither Next nor Up next. */
+  alone?: boolean;
 }
 
 /**
@@ -341,6 +343,7 @@ export function playRoute(r: PlayRequest | {stationId: string}) {
   if (r.index !== undefined) params.index = String(r.index);
   if (r.run) params.run = r.run.join(',');
   if (r.together) params.together = r.together;
+  if (r.alone) params.alone = '1';
   return {name: 'player', params};
 }
 

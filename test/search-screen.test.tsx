@@ -131,7 +131,7 @@ const playKey = async (label: string) => {
   fireEvent(screen.getByLabelText(label), 'blur');
 };
 
-// What plays from a result plays alone, never on through the other results.
+// What plays from a result plays alone: never on through the other results, nor to an Up next.
 test('Play/Pause on a movie, an episode or a video plays it alone', async () => {
   const video = {
     id: uid(0x40),
@@ -158,15 +158,15 @@ test('Play/Pause on a movie, an episode or a video plays it alone', async () => 
     await waitFor(() => expect(pushed()).toHaveLength(before + 1), wait);
   }
   expect(pushed()).toEqual([
-    {name: 'player', params: {id: uid(2), startMs: '0'}},
-    {name: 'player', params: {id: uid(0x10), startMs: '0'}},
-    {name: 'player', params: {id: uid(0x40)}},
+    {name: 'player', params: {id: uid(2), startMs: '0', alone: '1'}},
+    {name: 'player', params: {id: uid(0x10), startMs: '0', alone: '1'}},
+    {name: 'player', params: {id: uid(0x40), alone: '1'}},
   ]);
   expect(takeMarkers()).toContain('search te');
 });
 
-// As the channel's Play, on its page and on the YouTube tab's tile: its newest video.
-test('Play/Pause on a channel plays its newest video', async () => {
+// As the channel's Play, on its page and on the YouTube tab's tile, alone.
+test('Play/Pause on a channel plays as its Play does, alone', async () => {
   const channel = {
     id: uid(0x34),
     title: 'Grown Channel',
@@ -179,7 +179,7 @@ test('Play/Pause on a channel plays its newest video', async () => {
   await screen.findByText('Channels', {}, wait);
   await playKey('Grown Channel');
   await waitFor(() => expect(pushed()).toHaveLength(1), wait);
-  expect(pushed()).toEqual([{name: 'player', params: {id: uid(0x35)}}]);
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(0x35), startMs: '0', alone: '1'}}]);
   expect(takeMarkers()).toContain('search te');
 });
 

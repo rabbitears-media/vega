@@ -421,6 +421,23 @@ test('with nothing next the player closes at the end', async () => {
   expect(c.done).toBe(true);
 });
 
+// As Search plays a result: no Next, no Up next, never what the server would play after it.
+test('a title played alone offers nothing next and closes at its end', async () => {
+  const {server, output, c} = setup({alone: '1'});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'episode', title: 'Episode 12'},
+  }));
+  await c.open();
+  await settle();
+  expect(c.next).toBeUndefined();
+  output.emit('ended');
+  await settle();
+  expect(c.upNext).toBeUndefined();
+  expect(c.done).toBe(true);
+  expect(server.paths('GET').some((p) => p.includes('up-next'))).toBe(false);
+});
+
 test('the picture rolls once the player plays, and not while it waits for data', async () => {
   const {server, output, c} = setup({});
   server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));

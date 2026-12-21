@@ -481,7 +481,7 @@ export class PlayerController {
     }
     if (this.together) return this.finish();
     await this.endSession();
-    const next = await this.askNext();
+    const next = this.o.params.alone ? undefined : await this.askNext();
     if (this.stopped) return;
     if (!next) return this.finish();
     this.upNext = {title: next.title, start: next.start};
@@ -533,9 +533,9 @@ export class PlayerController {
     this.changed();
   }
 
-  /** What Next plays; nothing in a Watch together, which plays one title for every member. */
+  /** What Next plays; nothing in a Watch together, which plays one title for every member, nor alone. */
   private async findNext() {
-    if (this.together || 'stationId' in this.start) return;
+    if (this.together || 'stationId' in this.start || this.o.params.alone) return;
     const n = await this.askNext().catch(() => undefined);
     if (!this.stopped) this.next = n?.start;
     this.changed();

@@ -90,9 +90,9 @@ export function SearchScreen() {
 }
 
 function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) => void}) {
-  const plays = usePlayKey();
+  const plays = usePlayKey({alone: true});
   const music = useMusicPlayKey();
-  // Titles, videos, channels, albums and artists play; people have no Play.
+  // Titles, videos, channels, albums and artists play, alone; people have no Play.
   const playKey = (h: Hit) =>
     h.route.name === 'detail'
       ? plays.title(h.id)
