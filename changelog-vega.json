@@ -6,7 +6,10 @@
       "The remote's Play/Pause button plays a focused title, episode, season, show, video, collection, video playlist or playlist row: it resumes what has progress and plays anything else from the start. Select still opens it.",
       "Play/Pause on a focused song, album, artist or music playlist plays it, as its Play does on the other TV apps: a song alone, an album or playlist from the top, or every song of the artist.",
       "Play/Pause on a focused station tile that is on the air tunes in. In a station's player, Play/Pause shows the controls, with Pause dimmed because a station can't pause.",
-      "Each tab keeps what it showed for as long as the app is open, so switching tabs or going back no longer loads it again."
+      "Each tab keeps what it showed for as long as the app is open, so switching tabs or going back no longer loads it again.",
+      "Select on a row of a playlist or collection opens its page instead of playing it, as on the other TV apps; a song still plays, and selecting a song in Search now plays it.",
+      "Play/Pause on a video playlist's row plays the playlist from that row: from its title in progress, resumed, or else from its first title not yet watched.",
+      "A kid's Preferences now has Browsing, What's new and Troubleshooting beside Playback, without Hide kids' content or the clear and reset actions."
     ]
   },
   {
