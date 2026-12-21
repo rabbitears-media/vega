@@ -105,10 +105,6 @@ export function Preferences() {
             }
           />
         ))}
-        <View style={styles.session}>
-          <Row title="Switch profile" onPress={() => model.switchProfile()} />
-          <Row title="Sign out" danger onPress={() => model.signOut()} />
-        </View>
       </SettingsPage>
     );
 
@@ -339,7 +335,6 @@ function LanguagePicker(p: {
 const styles = sheet({
   profile: {flexDirection: 'row', alignItems: 'center', gap: 32, paddingLeft: 28, marginBottom: 12},
   profileName: {color: colors.text, fontSize: type.body, fontWeight: '600'},
-  session: {marginTop: 40},
   householdName: {color: colors.text, fontSize: type.body, fontWeight: '600', marginLeft: 28},
   note: {color: colors.secondary, fontSize: type.body, marginTop: 16, marginLeft: 28},
   homeRow: {flexDirection: 'row', alignItems: 'center'},

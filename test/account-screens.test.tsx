@@ -109,15 +109,15 @@ test('Preferences lists an adult’s sections with what each is set to, and open
   expect(pushed()).toEqual([{name: 'whats-new'}]);
 });
 
-test('Preferences offers a kid Playback alone, and switching profile and signing out', async () => {
-  const {model, calls} = await appModel(profiles[1]);
+// Switching profile and signing out are the profile menu's, as on the other TV clients.
+test('Preferences offers a kid Playback alone, and neither switching profile nor signing out', async () => {
+  const {model} = await appModel(profiles[1]);
   mount(model, <account.Preferences />);
   expect(await screen.findByText('Playback')).toBeTruthy();
   for (const t of ['Browsing', 'This Fire TV', 'Household', 'Troubleshooting'])
     expect(screen.queryByText(t)).toBeNull();
-  fireEvent.press(screen.getByText('Switch profile'));
-  fireEvent.press(screen.getByText('Sign out'));
-  expect(calls).toEqual(['switch', 'signOut']);
+  expect(screen.queryByText('Switch profile')).toBeNull();
+  expect(screen.queryByText('Sign out')).toBeNull();
 });
 
 test('a Playback setting saves at once, in the replica and in the queue, and the page shows it', async () => {

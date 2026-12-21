@@ -17,6 +17,7 @@ import {MusicPlayerContext, useMusicSelect} from './screens/music/context';
 import {NowPlayingChip} from './screens/music/parts';
 import {color} from '@rabbit-ears/core/data';
 import {Icon} from './icon';
+import {Item, ItemText, Panel, ink} from './screens/library/Menu';
 import {TabViewsContext} from './tab-view';
 import {colors, sheet} from './theme';
 import {useReady} from './ready';
@@ -172,7 +173,6 @@ function Bar(p: {
   onReclaimed: () => void;
 }) {
   const model = useModel();
-  const nav = useNav();
   const profile = model.profile;
   return (
     <FocusRow style={styles.bar}>
@@ -210,25 +210,75 @@ function Bar(p: {
           </Focusable>
         ))}
       </View>
-      <View style={[styles.spacer, styles.end]}>
-        <Focusable
-          label="Preferences"
-          hint="Opens Preferences"
-          onPress={() => nav.push({name: 'preferences'})}
-          style={[styles.avatar, {backgroundColor: profile?.color ?? color(profile?.id ?? '')}]}
-          focusedStyle={styles.avatarFocused}>
-          {() => (
-            <Text style={styles.initial}>{(profile?.name ?? '').slice(0, 1).toUpperCase()}</Text>
-          )}
-        </Focusable>
-      </View>
+      <View style={[styles.spacer, styles.end]}>{profile ? <ProfileMenu /> : null}</View>
     </FocusRow>
+  );
+}
+
+/** The avatar and the menu it opens under it, as on Android TV and Apple TV; Back closes it. */
+function ProfileMenu() {
+  const model = useModel();
+  const nav = useNav();
+  const profile = model.profile!;
+  const [open, setOpen] = useState(false);
+  // Focus goes back to the avatar as the menu closes, as from the library's menus.
+  const [closed, setClosed] = useState(false);
+  const close = (then?: () => void) => {
+    setOpen(false);
+    setClosed(true);
+    then?.();
+  };
+  const entries = [
+    {title: 'Switch profile', run: () => model.switchProfile()},
+    {title: 'Preferences', run: () => nav.push({name: 'preferences'})},
+    {title: 'Sign out', danger: true, run: () => model.signOut()},
+  ];
+  return (
+    <View>
+      <Focusable
+        label={`Profile: ${profile.name}`}
+        hint="Opens the profile menu"
+        preferred={closed}
+        onPress={() => {
+          setClosed(false);
+          setOpen(!open);
+        }}
+        style={[styles.avatar, {backgroundColor: profile.color ?? color(profile.id)}]}
+        focusedStyle={styles.avatarFocused}>
+        {() => <Text style={styles.initial}>{profile.name.slice(0, 1).toUpperCase()}</Text>}
+      </Focusable>
+      {open ? (
+        <Panel end testID="profile-menu" onClose={() => close()}>
+          {entries.map((e, i) => (
+            <Item
+              key={e.title}
+              preferred={i === 0}
+              label={e.title}
+              hint={e.title}
+              onPress={() => close(e.run)}>
+              {(focused) => (
+                <ItemText color={ink(focused, e.danger ? colors.error : colors.text)}>
+                  {e.title}
+                </ItemText>
+              )}
+            </Item>
+          ))}
+        </Panel>
+      ) : null}
+    </View>
   );
 }
 
 const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
-  bar: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 80, paddingTop: 70},
+  // Over the screen below, which the profile menu hangs onto.
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 80,
+    paddingTop: 70,
+    zIndex: 10,
+  },
   mini: {alignItems: 'flex-start', paddingHorizontal: 80, paddingTop: 70},
   pill: {flexDirection: 'row', backgroundColor: colors.bar, borderRadius: 68, padding: 6, gap: 4},
   tab: {
