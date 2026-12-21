@@ -2,6 +2,7 @@
 // ceiling, is shown the one shared with them.
 import {
   PlaylistWrites,
+  entryRoute,
   playFrom,
   rankBetween,
   readEntries,
@@ -88,6 +89,19 @@ test('the play order expands containers into the rows Play plays', async () => {
   const rows = await readPlayOrder(replica, uid(1), uid(31));
   expect(rows.map((r) => r.title)).toEqual(['Antenna', 'Bunny', 'Saga · S1 E1', 'Saga · S1 E2']);
   expect(rows.map((r) => r.entryId)).toEqual([uid(41), uid(42), uid(43), uid(43)]);
+});
+
+// Select opens an entry's page; a song has none, so Select plays it.
+test('an entry opens its own page by kind, and a song has none', () => {
+  for (const kind of ['movie', 'show', 'episode'] as const)
+    expect(entryRoute({kind, itemId: 'i'})).toEqual({name: 'detail', params: {id: 'i'}});
+  for (const kind of ['season', 'album', 'artist', 'video', 'channel'] as const)
+    expect(entryRoute({kind, itemId: 'i'})).toEqual({name: kind, params: {id: 'i'}});
+  expect(entryRoute({kind: 'collection', collectionId: 'c'})).toEqual({
+    name: 'collection',
+    params: {id: 'c'},
+  });
+  expect(entryRoute({kind: 'song', itemId: 'i'})).toBeUndefined();
 });
 
 test('Play resumes from the profile’s place and starts at the top without one', async () => {

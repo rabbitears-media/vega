@@ -86,3 +86,31 @@ export async function playlistPlay(r: Reach, id: string): Promise<PlayRequest | 
     positionMs: place?.resumes ? undefined : 0,
   };
 }
+
+/**
+ * A video playlist from one entry's rows: the first whose title is in progress, resumed; else the
+ * first not yet watched, else its first, from the start.
+ */
+export async function playlistRowPlay(
+  r: Reach,
+  playlistId: string,
+  entryId: string,
+): Promise<PlayRequest | undefined> {
+  const order = await readPlayOrder(r.replica, r.profileId, playlistId);
+  const rows = order.flatMap((o, index) => (o.entryId === entryId ? [{...o, index}] : []));
+  if (!rows.length) return undefined;
+  const states = await readWatchStates(
+    r.replica,
+    r.profileId,
+    rows.map((o) => o.itemId),
+  );
+  const resuming = rows.find((o) => inProgress(states.get(o.itemId)));
+  const row = resuming ?? rows.find((o) => !states.get(o.itemId)?.watched) ?? rows[0];
+  return {
+    id: row.itemId,
+    playlistId,
+    index: row.index,
+    editionId: row.editionId,
+    positionMs: resuming ? undefined : 0,
+  };
+}

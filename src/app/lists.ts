@@ -201,6 +201,24 @@ export interface EntryRow extends TitleFields {
   progress?: number;
 }
 
+/** The page Select opens for an entry; a song has none, and plays instead. */
+export function entryRoute(
+  entry: Pick<EntryRow, 'kind' | 'itemId' | 'collectionId'>,
+): {name: string; params: {id: string}} | undefined {
+  switch (entry.kind) {
+    case 'song':
+      return undefined;
+    case 'collection':
+      return {name: 'collection', params: {id: entry.collectionId!}};
+    case 'movie':
+    case 'show':
+    case 'episode':
+      return {name: 'detail', params: {id: entry.itemId!}};
+    default:
+      return {name: entry.kind, params: {id: entry.itemId!}};
+  }
+}
+
 const MARKED: EntryKind[] = ['movie', 'show', 'season', 'episode'];
 
 /**

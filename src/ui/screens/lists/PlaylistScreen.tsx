@@ -9,6 +9,7 @@ import {FlatList, Text, View} from 'react-native';
 import {
   PlaylistWrites,
   allWatched,
+  entryRoute,
   playFrom,
   readEntries,
   readFavorite,
@@ -24,6 +25,7 @@ import {Icon} from '../../icon';
 import {StarButton, WatchedButton} from '../../controls';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
 import {useMarks} from '../detail/use-detail';
@@ -40,6 +42,7 @@ export function PlaylistScreen({params}: {params: Params}) {
   const marks = useMarks();
   const player = useMusicPlayer();
   const catalog = useCatalog();
+  const plays = usePlayKey();
   const {value, reload} = useLive(
     model,
     async (replica, profileId) => {
@@ -116,12 +119,11 @@ export function PlaylistScreen({params}: {params: Params}) {
   };
   const playAll = (shuffle = false) =>
     music ? run('play', () => playSongs(0, shuffle)) : shuffle ? playShuffled() : start(play.index);
-  const playEntry = (entry: EntryRow, key = false) => {
+  const playEntry = (entry: EntryRow) => {
     const index = order.findIndex((r) => r.entryId === entry.id);
     if (index < 0) return;
     if (music) run('play', () => playSongs(index));
-    // Play/Pause resumes a row with progress and plays any other from the start.
-    else start(index, key && !entry.progress ? 0 : undefined);
+    else start(index);
   };
 
   const watched = allWatched(entries);
@@ -239,8 +241,13 @@ export function PlaylistScreen({params}: {params: Params}) {
           <Row
             entry={item}
             current={item.id === current}
-            onPlayKey={() => playEntry(item, true)}
-            onPress={() => playEntry(item)}
+            opens={!!entryRoute(item)}
+            onPlayKey={music ? () => playEntry(item) : plays.playlistRow(id, item.id)}
+            onPress={() => {
+              const route = entryRoute(item);
+              if (route) nav.push(route);
+              else playEntry(item);
+            }}
           />
         )}
       />
@@ -248,7 +255,14 @@ export function PlaylistScreen({params}: {params: Params}) {
   );
 }
 
-function Row(p: {entry: EntryRow; current: boolean; onPlayKey: () => void; onPress: () => void}) {
+function Row(p: {
+  entry: EntryRow;
+  current: boolean;
+  /** Select opens the entry's page, where a song plays. */
+  opens: boolean;
+  onPlayKey: () => void;
+  onPress: () => void;
+}) {
   const model = useModel();
   const {entry} = p;
   const wide = entry.kind === 'video' || entry.kind === 'channel';
@@ -261,7 +275,7 @@ function Row(p: {entry: EntryRow; current: boolean; onPlayKey: () => void; onPre
   return (
     <Focusable
       label={entry.title}
-      hint="Plays from here"
+      hint={p.opens ? 'Opens it' : 'Plays from here'}
       onPlayKey={p.onPlayKey}
       onPress={p.onPress}
       style={[styles.row, p.current && styles.rowCurrent]}

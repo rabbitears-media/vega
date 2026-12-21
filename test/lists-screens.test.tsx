@@ -107,7 +107,7 @@ const playKey = async (label: string) => {
   fireEvent(screen.getByLabelText(label), 'blur');
 };
 
-test('a playlist resumes from its place, plays from a row, and starts over', async () => {
+test('a playlist resumes from its place, opens a row, and starts over', async () => {
   await poke(replica, (db) =>
     db.run(
       `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(
@@ -124,14 +124,8 @@ test('a playlist resumes from its place, plays from a row, and starts over', asy
   expect(pushed()).toEqual([
     {name: 'player', params: {id: uid(21), playlist: uid(31), index: '0', edition: uid(521)}},
   ]);
-  // The third play-order row is Saga's first episode, which entry 43 stands for.
   fireEvent.press(screen.getByLabelText('Saga'));
-  expect(pushed()[1].params).toEqual({
-    id: uid(27),
-    playlist: uid(31),
-    index: '2',
-    edition: uid(527),
-  });
+  expect(pushed()[1]).toEqual({name: 'detail', params: {id: uid(25)}});
   await act(async () => fireEvent.press(screen.getByLabelText('Start over')));
   await waitFor(() => expect(pushed()).toHaveLength(3));
   expect(pushed()[2].params).toEqual({
@@ -145,6 +139,37 @@ test('a playlist resumes from its place, plays from a row, and starts over', asy
   expect(seq).toBe(0);
   const queued = await replica.read((db) => db.all('SELECT operation_id FROM queue.action'));
   expect(queued.map((r) => r.operation_id)).toEqual(['putPlaylistProgress']);
+}, 60000);
+
+// Antenna is 45 minutes in, Bunny unwatched, and Saga (entry 43) has Pilot watched and Second not.
+test('Play/Pause on a video playlist row plays the playlist from it, resuming its title in progress', async () => {
+  show(<Playlist params={{id: uid(31)}} />);
+  expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
+  for (const [n, label] of [
+    [1, 'Antenna'],
+    [2, 'Bunny'],
+    [3, 'Saga'],
+  ] as const) {
+    await playKey(label);
+    await waitFor(() => expect(pushed()).toHaveLength(n));
+  }
+  await poke(replica, (db) =>
+    db.run(`UPDATE watch_state SET position_ms = 60000, watched = 0 WHERE item_id = ${sqlId(27)}`),
+  );
+  await playKey('Saga');
+  await waitFor(() => expect(pushed()).toHaveLength(4));
+  const at = (id: number, index: number, startMs?: string) => ({
+    name: 'player',
+    params: {
+      id: uid(id),
+      playlist: uid(31),
+      index: String(index),
+      edition: uid(id + 500),
+      ...(startMs && {startMs}),
+    },
+  });
+  expect(pushed()).toEqual([at(21, 0), at(22, 1, '0'), at(28, 3, '0'), at(27, 2)]);
+  expect(failures).toEqual([]);
 }, 60000);
 
 test('a playlist marks its titles watched and stars at once, queued for the server', async () => {

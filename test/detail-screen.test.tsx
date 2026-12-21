@@ -7,7 +7,7 @@ import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {colors} from '../src/ui/theme';
-import {Detail} from '../src/ui/screens/detail';
+import {Collection, Detail} from '../src/ui/screens/detail';
 import {world} from './detail-world';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
@@ -42,7 +42,7 @@ function Pushed() {
 const down = () => ({status: 503, body: {code: 'unavailable', message: ''}});
 
 /** Detail of item id, whose server is out of reach unless `answers` says it is not. */
-async function open(id: number, server = new FakeServer(), answers = false) {
+async function open(id: number, server = new FakeServer(), answers = false, Page = Detail) {
   const replica = await fixture.v1(world);
   replica.profile = uid(1);
   if (!answers) {
@@ -65,7 +65,7 @@ async function open(id: number, server = new FakeServer(), answers = false) {
   render(
     <ModelContext.Provider value={model}>
       <NavProvider>
-        <Detail params={{id: uid(id)}} />
+        <Page params={{id: uid(id)}} />
         <Pushed />
       </NavProvider>
     </ModelContext.Provider>,
@@ -265,4 +265,18 @@ test('Play/Pause on an episode row resumes it where it has progress, else plays 
     {name: 'player', params: {id: uid(23)}},
     {name: 'player', params: {id: uid(22), startMs: '0'}},
   ]);
+}, 30000);
+
+// Select opens a movie of a collection; Play/Pause plays the collection from it.
+test('a collection’s movie row opens the movie on Select and plays the collection from it on Play/Pause', async () => {
+  await open(60, new FakeServer(), true, Collection);
+  await until(() => screen.getByLabelText('Bunny'));
+  fireEvent.press(screen.getByLabelText('Bunny'));
+  expect(pushed()).toEqual([{name: 'detail', params: {id: uid(12)}}]);
+  await playKey('Bunny');
+  await until(() => expect(pushed()).toHaveLength(2));
+  expect(pushed()[1]).toEqual({
+    name: 'player',
+    params: {id: uid(12), collection: uid(60), index: '1', startMs: '0'},
+  });
 }, 30000);

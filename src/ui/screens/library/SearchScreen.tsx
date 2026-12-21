@@ -110,13 +110,7 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
       {p.section === 'songs' ? (
         <View style={styles.songs}>
           {p.hits.map((h) => (
-            <Song
-              key={h.id}
-              hit={h}
-              preferred={h.id === p.focus}
-              open={() => p.open(h)}
-              play={music.song(h.id)}
-            />
+            <Song key={h.id} hit={h} preferred={h.id === p.focus} play={music.song(h.id)} />
           ))}
         </View>
       ) : (
@@ -150,19 +144,19 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
   );
 }
 
-/** A song's row: its cover, title and line, lit when focused. */
-function Song(p: {hit: Hit; preferred: boolean; open: () => void; play: () => void}) {
+/** A song's row: its cover, title and line, lit when focused. It has no page, so Select plays it. */
+function Song(p: {hit: Hit; preferred: boolean; play: () => void}) {
   const source = useStaticModel().image(p.hit.art);
   const {hit} = p;
   return (
     <Focusable
       preferred={p.preferred}
       label={`${hit.title}, ${hit.line}`}
-      hint="Opens its album"
+      hint="Plays it"
       style={styles.song}
       focusedStyle={styles.songFocused}
       onPlayKey={p.play}
-      onPress={p.open}>
+      onPress={p.play}>
       {(focused) => (
         <>
           <View style={styles.cover}>

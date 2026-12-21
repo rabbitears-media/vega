@@ -238,7 +238,7 @@ export function Collection({params}: {params: Params}) {
             const w = states.get(item.id);
             play(i, inProgress(w) ? w!.positionMs : 0);
           }}
-          onPress={() => play(i, 0)}
+          onPress={() => nav.push({name: 'detail', params: {id: item.id}})}
         />
       )}
     />

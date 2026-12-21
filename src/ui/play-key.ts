@@ -2,6 +2,7 @@
 import {
   collectionPlay,
   playlistPlay,
+  playlistRowPlay,
   resumeOrStart,
   titlePlay,
   videoPlay,
@@ -37,6 +38,9 @@ export function usePlayKey() {
     resumable: (id: string, resumes: boolean) => run(() => resumeOrStart(id, resumes)),
     collection: (id: string) => run(() => collectionPlay(reach(), id)),
     playlist: (id: string) => run(() => playlistPlay(reach(), id)),
+    /** An entry of a video playlist, with the playlist playing on from it. */
+    playlistRow: (playlistId: string, entryId: string) =>
+      run(() => playlistRowPlay(reach(), playlistId, entryId)),
   };
 }
 

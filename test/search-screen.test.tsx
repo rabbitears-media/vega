@@ -1,14 +1,16 @@
 // Search drawn for Ada (101), whose replica is the server's seeded fixture;
 // the server finds PG Movie (2), Teen (14), a person and a song.
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
+import type {MusicPlayer} from '../src/app/music-player';
 import {forgetSearchMemory} from '../src/app/search';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {Search} from '../src/ui/screens/library';
+import {MusicPlayerContext} from '../src/ui/screens/music/context';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {takeMarkers} from './support/ready';
@@ -55,7 +57,7 @@ function Pushed() {
   return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
 }
 
-const draw = (replica: Replica) => {
+const draw = (replica: Replica, player?: MusicPlayer) => {
   const model = {
     api: server.api(),
     base: BASE,
@@ -70,10 +72,12 @@ const draw = (replica: Replica) => {
   } as unknown as AppModel;
   return render(
     <ModelContext.Provider value={model}>
-      <NavProvider>
-        <Search />
-        <Pushed />
-      </NavProvider>
+      <MusicPlayerContext.Provider value={player}>
+        <NavProvider>
+          <Search />
+          <Pushed />
+        </NavProvider>
+      </MusicPlayerContext.Provider>
     </ModelContext.Provider>,
   );
 };
@@ -91,12 +95,29 @@ test('typing shows a row for each kind of match, and a press opens one', async (
   expect(screen.queryByText('Albums')).toBeNull();
   fireEvent.press(screen.getByLabelText('Teen'));
   fireEvent.press(screen.getByLabelText('Pat Person'));
-  fireEvent.press(screen.getByLabelText('Tune, The Band · Record'));
   expect(pushed()).toEqual([
     {name: 'detail', params: {id: uid(0x0e)}},
     {name: 'person', params: {id: uid(300)}},
-    {name: 'album', params: {id: uid(302)}},
   ]);
+});
+
+// A song has no page of its own, so Select plays it, as on Apple TV.
+test('a song plays on Select', async () => {
+  const songs = [{...FOUND.songs[0], id: uid(0x20)}];
+  server.queue('GET /search', {body: {...FOUND, songs}});
+  const played: unknown[] = [];
+  const player = {
+    play: async (s: {id: string}[]) => {
+      played.push(s.map((x) => x.id));
+    },
+    subscribe: () => () => {},
+  } as unknown as MusicPlayer;
+  draw(await fixture.v1(undefined, true), player);
+  fireEvent.changeText(screen.getByTestId('search-field'), 'te');
+  fireEvent.press(await screen.findByLabelText('Tune, The Band · Record', {}, wait));
+  await waitFor(() => expect(played).toEqual([[uid(0x20)]]), wait);
+  expect(pushed()).toEqual([]);
+  expect(takeMarkers()).toContain('search te');
 });
 
 // Backspace reaches the screen as a shorter text: it must ask again and redraw, as typing does.
