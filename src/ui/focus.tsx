@@ -53,6 +53,11 @@ export interface FocusableProps {
   onBlur?: () => void;
   /** Takes focus when its screen shows. */
   preferred?: boolean;
+  /**
+   * The remote's Play/Pause presses it while it holds focus, as Select does. Only for what
+   * starts playback: the player hears the key too, and its seek bar is a Focusable.
+   */
+  playKey?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   focusedStyle?: StyleProp<ViewStyle>;
@@ -108,8 +113,17 @@ export function Focusable(p: FocusableProps) {
       }}
       style={[p.style, focused && (p.focusedStyle ?? styles.lift)]}>
       {p.children(focused)}
+      {p.playKey && focused && !p.disabled && p.onPress ? <PlayKey onPress={p.onPress} /> : null}
     </Pressable>
   );
+}
+
+/** Every mounted key handler hears every key, so only a focused control mounts this one. */
+function PlayKey({onPress}: {onPress: () => void}) {
+  useTVEventHandler((e) => {
+    if (e.eventType === 'playpause' && e.eventKeyAction === 0) onPress();
+  });
+  return null;
 }
 
 /**
@@ -122,6 +136,8 @@ export function Button(p: {
   onFocus?: () => void;
   onBlur?: () => void;
   preferred?: boolean;
+  /** Play/Pause presses it while focused; on by default for the play icon. */
+  playKey?: boolean;
   disabled?: boolean;
   hint?: string;
   testID?: string;
@@ -143,6 +159,7 @@ export function Button(p: {
       onFocus={p.onFocus}
       onBlur={p.onBlur}
       preferred={p.preferred}
+      playKey={p.playKey ?? p.icon === 'play'}
       disabled={p.disabled}
       label={p.label ?? p.title}
       hint={p.hint ?? p.title}

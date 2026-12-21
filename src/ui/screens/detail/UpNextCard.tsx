@@ -46,7 +46,7 @@ export function UpNextCard(p: UpNextCardProps) {
       ) : null}
       {left !== undefined ? <Text style={styles.line}>{`Plays in ${left}s`}</Text> : null}
       <FocusRow style={styles.row}>
-        <Button preferred title="Play now" onPress={p.play} />
+        <Button preferred playKey title="Play now" onPress={p.play} />
         <Button title="Cancel" onPress={p.cancel} />
         <Button
           title={p.autoplay ? 'Autoplay: On' : 'Autoplay: Off'}

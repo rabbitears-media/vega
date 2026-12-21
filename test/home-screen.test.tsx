@@ -1,6 +1,6 @@
 // Home drawn for Avery (1): the server names Antenna (11) and Comet (13), and
 // the replica holds Antenna alone.
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
@@ -12,6 +12,9 @@ import {Fixture, account, sqlId, uid} from './support/fixture';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -192,4 +195,11 @@ test('Home leads with the title in progress, resumes it, and lists the others un
     {name: 'detail', params: {id: uid(12)}},
     {name: 'occasion', params: {id: uid(70)}},
   ]);
+  // Play/Pause opens a title in progress, as Select does, and leaves an occasion's tile alone.
+  for (const title of ['Title 12', 'Title 13']) {
+    fireEvent(screen.getByLabelText(title), 'focus');
+    act(() => remote({eventType: 'playpause', eventKeyAction: 0}));
+    fireEvent(screen.getByLabelText(title), 'blur');
+  }
+  expect(pushed().slice(4)).toEqual([{name: 'detail', params: {id: uid(12)}}]);
 }, 30000);

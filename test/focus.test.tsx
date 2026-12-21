@@ -6,7 +6,7 @@ import {Text} from 'react-native';
 // @ts-expect-error The mock's own helper, absent from the platform's types.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {remote} from '@amazon-devices/react-native-kepler';
-import {BarFocus, Field, FocusRow, Focusable, Refocus} from '../src/ui/focus';
+import {BarFocus, Button, Field, FocusRow, Focusable, Refocus} from '../src/ui/focus';
 import {askedFocus, trappingRow} from './support/focus';
 
 test('a preferred Focusable asks for focus only until it first has it', () => {
@@ -115,4 +115,61 @@ test('Backspace on a focused Field passes the shorter text on', () => {
 test('a Field leaves the keyboard closed until Select', () => {
   render(<Field testID="field" />);
   expect(screen.getByTestId('field').props.showSoftInputOnFocus).toBe(false);
+});
+
+// The remote's Play/Pause starts what the focused Play control plays, as Select does; every
+// mounted key handler hears each key, so only the focused, enabled one may act on it.
+const playPause = () =>
+  act(() => {
+    remote({eventType: 'playpause', eventKeyAction: 0});
+    remote({eventType: 'playpause', eventKeyAction: 1});
+  });
+
+test('Play/Pause presses the focused play Button and no other', () => {
+  const pressed: string[] = [];
+  const press = (title: string) => () => pressed.push(title);
+  render(
+    <>
+      <Button title="Play" icon="play" testID="play" onPress={press('Play')} />
+      <Button title="Resume" icon="play" testID="resume" onPress={press('Resume')} />
+      <Button title="Shuffle" icon="shuffle" testID="shuffle" onPress={press('Shuffle')} />
+      <Focusable testID="seek" onPress={press('Seek')}>
+        {() => <Text>Seek</Text>}
+      </Focusable>
+    </>,
+  );
+  playPause();
+  expect(pressed).toEqual([]);
+  for (const id of ['play', 'shuffle', 'seek']) {
+    fireEvent(screen.getByTestId(id), 'focus');
+    playPause();
+    fireEvent(screen.getByTestId(id), 'blur');
+  }
+  playPause();
+  expect(pressed).toEqual(['Play']);
+});
+
+// A control that disables itself once pressed, as Watch now while it tunes, keeps focus.
+test('Play/Pause leaves a focused play Button alone while it is disabled', () => {
+  const pressed = jest.fn();
+  const view = (disabled: boolean) => (
+    <Button title="Watch now" icon="play" testID="b" disabled={disabled} onPress={pressed} />
+  );
+  render(view(false));
+  fireEvent(screen.getByTestId('b'), 'focus');
+  screen.rerender(view(true));
+  playPause();
+  expect(pressed).not.toHaveBeenCalled();
+});
+
+test('a Focusable opts into Play/Pause with playKey', () => {
+  const pressed = jest.fn();
+  render(
+    <Focusable playKey testID="tile" onPress={pressed}>
+      {() => <Text>Antenna</Text>}
+    </Focusable>,
+  );
+  fireEvent(screen.getByTestId('tile'), 'focus');
+  act(() => remote({eventType: 'playpause', eventKeyAction: 0}));
+  expect(pressed).toHaveBeenCalledTimes(1);
 });

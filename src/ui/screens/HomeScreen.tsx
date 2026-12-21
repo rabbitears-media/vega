@@ -230,6 +230,7 @@ function Strip(p: {
               entry={item}
               shape={p.shape}
               progress={p.progress}
+              playKey={p.progress || p.row.kind === 'next_up'}
               preferred={p.first && index === 0}
             />
           )
@@ -251,12 +252,14 @@ function EntryTile({
   entry,
   shape = 'poster',
   progress,
+  playKey,
   preferred,
 }: {
   entry: Schemas['HomeEntry'];
   shape?: Shape;
   /** Under Also in progress, a tile says what is left rather than what it is. */
   progress?: boolean;
+  playKey?: boolean;
   preferred: boolean;
 }) {
   const nav = useNav();
@@ -271,6 +274,7 @@ function EntryTile({
       shape={shape}
       status={entryStatus(entry)}
       progress={card?.fraction}
+      playKey={playKey}
       preferred={preferred}
       onPress={() =>
         card
