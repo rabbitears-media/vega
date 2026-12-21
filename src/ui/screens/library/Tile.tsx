@@ -18,8 +18,8 @@ export interface TileProps {
   status?: WatchStatus;
   progress?: number;
   preferred?: boolean;
-  /** Play/Pause opens it while focused, as on a title in progress or up next. */
-  playKey?: boolean;
+  /** What Play/Pause does while it holds focus, as play a title in progress or up next. */
+  onPlayKey?: () => void;
   /** The tile's width in 1920 units, for a grid that fills its row; else the shape's own. */
   width?: number;
   onPress: () => void;
@@ -48,7 +48,7 @@ export function Tile(p: TileProps) {
   return (
     <Focusable
       preferred={p.preferred}
-      playKey={p.playKey}
+      onPlayKey={p.onPlayKey}
       label={p.title}
       hint="Opens it"
       focusedStyle={styles.lift}

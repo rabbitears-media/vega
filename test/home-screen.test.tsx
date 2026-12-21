@@ -195,11 +195,11 @@ test('Home leads with the title in progress, resumes it, and lists the others un
     {name: 'detail', params: {id: uid(12)}},
     {name: 'occasion', params: {id: uid(70)}},
   ]);
-  // Play/Pause opens a title in progress, as Select does, and leaves an occasion's tile alone.
+  // Play/Pause plays a title in progress where Select opens it, and leaves an occasion's tile alone.
   for (const title of ['Title 12', 'Title 13']) {
     fireEvent(screen.getByLabelText(title), 'focus');
     act(() => remote({eventType: 'playpause', eventKeyAction: 0}));
     fireEvent(screen.getByLabelText(title), 'blur');
   }
-  expect(pushed().slice(4)).toEqual([{name: 'detail', params: {id: uid(12)}}]);
+  expect(pushed().slice(4)).toEqual([{name: 'player', params: {id: uid(12)}}]);
 }, 30000);

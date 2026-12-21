@@ -162,14 +162,34 @@ test('Play/Pause leaves a focused play Button alone while it is disabled', () =>
   expect(pressed).not.toHaveBeenCalled();
 });
 
-test('a Focusable opts into Play/Pause with playKey', () => {
+// A tile opens its title on Select and may play it on Play/Pause.
+test('a Focusable opts into Play/Pause with its own action', () => {
   const pressed = jest.fn();
+  const played = jest.fn();
   render(
-    <Focusable playKey testID="tile" onPress={pressed}>
+    <Focusable onPlayKey={played} testID="tile" onPress={pressed}>
       {() => <Text>Antenna</Text>}
     </Focusable>,
   );
   fireEvent(screen.getByTestId('tile'), 'focus');
   act(() => remote({eventType: 'playpause', eventKeyAction: 0}));
+  expect(played).toHaveBeenCalledTimes(1);
+  expect(pressed).not.toHaveBeenCalled();
+});
+
+// A held key may arrive as repeated key-downs; one press is one action.
+test('a held Play/Pause presses once until it is released', () => {
+  const pressed = jest.fn();
+  render(<Button title="Play" icon="play" testID="b" onPress={pressed} />);
+  fireEvent(screen.getByTestId('b'), 'focus');
+  act(() => {
+    remote({eventType: 'playpause', eventKeyAction: 0});
+    remote({eventType: 'playpause', eventKeyAction: 0});
+    remote({eventType: 'playpause', eventKeyAction: 0});
+  });
   expect(pressed).toHaveBeenCalledTimes(1);
+  playPause();
+  expect(pressed).toHaveBeenCalledTimes(1);
+  playPause();
+  expect(pressed).toHaveBeenCalledTimes(2);
 });

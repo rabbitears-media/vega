@@ -259,6 +259,7 @@ function EntryTile({
   shape?: Shape;
   /** Under Also in progress, a tile says what is left rather than what it is. */
   progress?: boolean;
+  /** Play/Pause plays it, where Select opens it. */
   playKey?: boolean;
   preferred: boolean;
 }) {
@@ -274,7 +275,7 @@ function EntryTile({
       shape={shape}
       status={entryStatus(entry)}
       progress={card?.fraction}
-      playKey={playKey}
+      onPlayKey={playKey && card ? () => nav.push(playRoute(card.play)) : undefined}
       preferred={preferred}
       onPress={() =>
         card
