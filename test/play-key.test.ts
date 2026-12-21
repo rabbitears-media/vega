@@ -1,6 +1,12 @@
 // What Play/Pause on a tile or row plays, over Avery's (1) catalog in detail-world: Resume where
 // the title has progress, else Play from the start, as the tile menus of the other clients do.
-import {collectionPlay, collectionRowPlay, titlePlay, videoPlay} from '../src/app/play-key';
+import {
+  channelTarget,
+  collectionPlay,
+  collectionRowPlay,
+  titlePlay,
+  videoPlay,
+} from '../src/app/play-key';
 import {FakeServer} from './support/fake-server';
 import {Fixture, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
@@ -90,4 +96,16 @@ test('a video resumes where it was left unfinished, else plays from the start', 
     id: uid(5),
     positionMs: 0,
   });
+});
+
+// A channel's videos come newest first: the newest in progress wins over the newest.
+test('a channel resumes its newest video in progress, else plays its newest', () => {
+  const v = (id: string, positionMs: number, watched = false) => ({id, positionMs, watched});
+  const newest = v('new', 0);
+  const done = v('done', 9000, true);
+  const later = v('mid', 9000);
+  const older = v('old', 5000);
+  expect(channelTarget([newest, done, later, older])).toEqual({video: later, resume: true});
+  expect(channelTarget([newest, done])).toEqual({video: newest, resume: false});
+  expect(channelTarget([])).toBeUndefined();
 });

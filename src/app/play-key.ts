@@ -77,13 +77,27 @@ export async function collectionRowPlay(
   return {id: movieId, collectionId, index, positionMs: resuming ? undefined : 0};
 }
 
-/** A channel's Play, as on its page: its newest video. */
+type ChannelVideo = {id: string; positionMs: number; watched: boolean};
+
+/**
+ * What a channel's Play plays from its videos, newest first, its sequence: the newest video in
+ * progress, resumed; else the newest, from the start.
+ */
+export function channelTarget<V extends ChannelVideo>(
+  videos: V[],
+): {video: V; resume: boolean} | undefined {
+  const resuming = videos.find((v) => v.positionMs > 0 && !v.watched);
+  if (resuming) return {video: resuming, resume: true};
+  return videos[0] && {video: videos[0], resume: false};
+}
+
+/** A channel's Play, as on its page. */
 export async function channelPlay(
   youtube: YouTubeModel,
   id: string,
 ): Promise<PlayRequest | undefined> {
-  const newest = (await youtube.channel(id))?.videos[0];
-  return newest && {id: newest.id};
+  const target = channelTarget((await youtube.channel(id))?.videos ?? []);
+  return target && resumeOrStart(target.video.id, target.resume);
 }
 
 /** A video playlist's title at its place, resumed; else its first, from the start. Music plays in the music player. */

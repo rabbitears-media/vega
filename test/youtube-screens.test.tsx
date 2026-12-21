@@ -84,13 +84,21 @@ test('the Unwatched filter leaves out watched videos', async () => {
   expect(screen.getByLabelText('Chisels')).toBeTruthy();
 }, 30000);
 
-test('a channel plays its newest video and lists its own', async () => {
+test('a channel resumes its video in progress and lists its own', async () => {
   await draw(<ChannelScreen params={{id: uid(11)}} />);
   expect(await screen.findByText('Workbench', {}, wait)).toBeTruthy();
   expect(screen.getByLabelText('Vises')).toBeTruthy();
   expect(screen.queryByLabelText('Hush')).toBeNull();
+  expect(screen.queryByLabelText('Play')).toBeNull();
+  fireEvent.press(screen.getByLabelText('Resume'));
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(22)}}]);
+}, 30000);
+
+test('a channel with no video in progress plays its newest from the start', async () => {
+  await draw(<ChannelScreen params={{id: uid(12)}} />);
+  expect(await screen.findByText('Quiet', {}, wait)).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Play'));
-  expect(pushed()).toEqual([{name: 'player', params: {id: uid(23)}}]);
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(24), startMs: '0'}}]);
 }, 30000);
 
 test('a video resumes where it stopped, links its channel and its neighbors', async () => {
@@ -148,13 +156,18 @@ test('Play/Pause on a video tile plays the video where Select opens it', async (
   expect(pushed()[0]).toMatchObject({name: 'player', params: {id: uid(24)}});
 }, 30000);
 
-// As the channel's Play: its newest video, loaded as the page loads it.
-test('Play/Pause on a channel tile plays its newest video where Select opens it', async () => {
+// As the channel's Play: its video in progress resumed, else its newest from the start.
+test('Play/Pause on a channel tile plays as its Play does where Select opens it', async () => {
   await draw(<YouTubeScreen />);
   await screen.findByLabelText('Hush', {}, wait);
   fireEvent.press(screen.getByLabelText('Channels'));
   await screen.findByLabelText('Workbench', {}, wait);
   await playKey('Workbench');
   await waitFor(() => expect(pushed()).toHaveLength(1));
-  expect(pushed()).toEqual([{name: 'player', params: {id: uid(23)}}]);
+  await playKey('Quiet');
+  await waitFor(() => expect(pushed()).toHaveLength(2));
+  expect(pushed()).toEqual([
+    {name: 'player', params: {id: uid(22)}},
+    {name: 'player', params: {id: uid(24), startMs: '0'}},
+  ]);
 }, 30000);

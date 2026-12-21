@@ -3,6 +3,8 @@ import React from 'react';
 import {FlatList, Image, Text, View} from 'react-native';
 import {join, plural, since} from '@rabbit-ears/core/format';
 import {watchStatus} from '@rabbit-ears/core/watched';
+import {channelTarget, resumeOrStart} from '../../../app/play-key';
+import {playRoute} from '../../../app/watch';
 import type {Audience} from '../../../app/youtube';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
@@ -54,7 +56,7 @@ export function ChannelScreen({params}: {params: Params}) {
       </View>
     );
   const {channel, videos, favorite} = data;
-  const newest = videos[0];
+  const target = channelTarget(videos);
   const allWatched = channel.unwatchedCount === 0;
   const adult = app.profile?.kind === 'adult';
   const act = (p: Promise<unknown>) =>
@@ -89,19 +91,19 @@ export function ChannelScreen({params}: {params: Params}) {
         </View>
       </View>
       <FocusRow style={h.actions}>
-        {newest ? (
+        {target ? (
           <Button
-            title="Play"
+            title={target.resume ? 'Resume' : 'Play'}
             icon="play"
             primary
             preferred
-            hint="Plays the newest video"
-            onPress={() => nav.push({name: 'player', params: {id: newest.id}})}
+            hint={target.resume ? 'Resumes the video in progress' : 'Plays the newest video'}
+            onPress={() => nav.push(playRoute(resumeOrStart(target.video.id, target.resume)))}
           />
         ) : null}
-        {newest ? (
+        {target ? (
           <Text numberOfLines={1} style={h.span}>
-            {newest.title}
+            {target.video.title}
           </Text>
         ) : null}
         <WatchedButton
