@@ -10,6 +10,7 @@ import {Focusable} from '../../focus';
 import {WatchDot} from '../library/Tile';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import {colors, gutter, type, sheet} from '../../theme';
 
 export const COLUMNS = 4;
@@ -78,12 +79,14 @@ const videoLine = (v: Video, withChannel: boolean) => videoSub(v, withChannel);
 
 export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: boolean}) {
   const nav = useNav();
+  const plays = usePlayKey();
   const {video} = p;
   return (
     <Focusable
       preferred={p.preferred}
       label={video.title}
       hint="Opens the video"
+      onPlayKey={plays.video(video)}
       focusedStyle={styles.lift}
       style={styles.tile}
       onPress={() => nav.push({name: 'video', params: {id: video.id}})}>

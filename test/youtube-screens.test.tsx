@@ -1,7 +1,7 @@
 // The YouTube screens drawn from the replica of test/support/youtube-fixture.ts
 // for Avery (1): the tab's videos and channels, a channel and a video, and
 // playing a video pushing the player.
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
 import {ScrollView, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
@@ -15,6 +15,9 @@ import {Fixture, uid} from './support/fixture';
 import {build} from './support/youtube-fixture';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -52,6 +55,14 @@ async function draw(ui: React.ReactElement) {
 }
 
 const wait = {timeout: 10000};
+
+/** Play/Pause with the control labeled `label` focused, as the remote sends it. */
+const playKey = async (label: string) => {
+  fireEvent(screen.getByLabelText(label), 'focus');
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 1}));
+  fireEvent(screen.getByLabelText(label), 'blur');
+};
 
 test('the tab lists videos newest first, opens one, and switches to channels', async () => {
   await draw(<YouTubeScreen />);
@@ -127,4 +138,12 @@ test('marking a video watched shows at once in its button', async () => {
 test('a video of a channel the profile may not open is not available', async () => {
   await draw(<VideoScreen params={{id: uid(99)}} />);
   expect(await screen.findByText('Not available', {}, wait)).toBeTruthy();
+}, 30000);
+
+test('Play/Pause on a video tile plays the video where Select opens it', async () => {
+  await draw(<YouTubeScreen />);
+  expect(await screen.findByLabelText('Hush', {}, wait)).toBeTruthy();
+  await playKey('Hush');
+  await waitFor(() => expect(pushed()).toHaveLength(1));
+  expect(pushed()[0]).toMatchObject({name: 'player', params: {id: uid(24)}});
 }, 30000);

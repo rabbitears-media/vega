@@ -15,6 +15,9 @@ import {trappingRow} from './support/focus';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 
 // The platform's decoders and display, which the verdict's capability snapshot reads.
 jest.mock('../src/player/w3c', () => ({
@@ -85,6 +88,14 @@ const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
 
 // Neither names a position, as on Apple TV: the player first asks about the
 // title playing on another device, and the server resumes from watch state.
+/** Play/Pause with the control labeled `label` focused, as the remote sends it. */
+const playKey = async (label: string) => {
+  fireEvent(screen.getByLabelText(label), 'focus');
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 1}));
+  fireEvent(screen.getByLabelText(label), 'blur');
+};
+
 test('an episode with a position offers Resume, which plays from watch state', async () => {
   await open(23);
   fireEvent.press(await screen.findByText('Resume', {}, {timeout: 10000}));
@@ -227,4 +238,31 @@ test('a movie’s rows give its audio, the video with the server’s verdict, an
   for (const label of ['Mark as watched', 'Favorite', 'More'])
     expect(screen.getByLabelText(label)).toBeTruthy();
   expect(screen.queryByText('Mark as watched')).toBeNull();
+}, 30000);
+
+// As their menus' Play or Resume on the other clients; Select keeps opening them.
+test('Play/Pause on a season tile or an episode row resumes where there is progress, else plays from the start', async () => {
+  await open(20);
+  await until(() => screen.getByLabelText('Season 1'));
+  await playKey('Season 1');
+  await until(() => expect(pushed()).toHaveLength(1));
+  await playKey('Season 2');
+  await until(() => expect(pushed()).toHaveLength(2));
+  expect(pushed()).toEqual([
+    {name: 'player', params: {id: uid(23)}},
+    {name: 'player', params: {id: uid(25), startMs: '0'}},
+  ]);
+}, 30000);
+
+test('Play/Pause on an episode row resumes it where it has progress, else plays it from the start', async () => {
+  await open(21);
+  await until(() => screen.getByLabelText('2. Burn'));
+  await playKey('2. Burn');
+  await until(() => expect(pushed()).toHaveLength(1));
+  await playKey('1. Launch');
+  await until(() => expect(pushed()).toHaveLength(2));
+  expect(pushed()).toEqual([
+    {name: 'player', params: {id: uid(23)}},
+    {name: 'player', params: {id: uid(22), startMs: '0'}},
+  ]);
 }, 30000);

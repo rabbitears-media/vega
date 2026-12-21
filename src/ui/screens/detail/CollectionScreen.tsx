@@ -1,15 +1,16 @@
 // A movie collection: its art, name and overview, then its movies in release
 // order; Play plays on through it from the profile's place.
 import {NEXT_UP} from '@rabbit-ears/core/copy';
-import {playFraction} from '@rabbit-ears/core/data';
+import {inProgress, playFraction} from '@rabbit-ears/core/data';
 import {itemLine, join} from '@rabbit-ears/core/format';
-import {clearProgress, continues, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
+import {clearProgress, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
 import {shuffled} from '@rabbit-ears/core/shuffle';
 import {countsOf, watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
 import React, {useCallback, useEffect, useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {collectionPlace, readCollection, type CollectionPage, type Item} from '../../../app/detail';
 import {moreMenu, title as entryTitle, type Entry} from '../../../app/menu';
+import {collectionStart} from '../../../app/play-key';
 import {
   patchStates,
   playRoute,
@@ -96,8 +97,7 @@ export function Collection({params}: {params: Params}) {
   const {collection, movies} = page;
   const ctx = {api: model.api, profile: {id: profileId!}};
   const container = {kind: 'collection' as const, id};
-  const resumes = continues(place);
-  const index = resumes && place ? Math.min(place.index, Math.max(0, movies.length - 1)) : 0;
+  const {resumes, index} = collectionStart(place, movies.length);
   const status = watchStatus(countsOf(movies, states));
   const play = (at: number, from?: number) => {
     const movie = movies[at];
@@ -234,6 +234,10 @@ export function Collection({params}: {params: Params}) {
           status={watchStatus(states.get(item.id))}
           progress={playFraction(item, states)}
           line={join(itemLine(item), resumes && i === index && NEXT_UP)}
+          onPlayKey={() => {
+            const w = states.get(item.id);
+            play(i, inProgress(w) ? w!.positionMs : 0);
+          }}
           onPress={() => play(i, 0)}
         />
       )}
@@ -248,6 +252,7 @@ function MovieRow(p: {
   status: WatchStatus;
   progress?: number;
   line: string;
+  onPlayKey: () => void;
   onPress: () => void;
 }) {
   const title = p.movie.metadata?.title ?? p.movie.parsedTitle;
@@ -258,6 +263,7 @@ function MovieRow(p: {
       hint="Opens it"
       focusedStyle={L.episodeOn}
       style={[L.mediaRow, p.current && L.episodeCurrent]}
+      onPlayKey={p.onPlayKey}
       onPress={p.onPress}>
       {(focused) => (
         <>

@@ -24,6 +24,7 @@ import {onWatch} from '../../app/watch-changes';
 import {Button, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
+import {usePlayKey} from '../play-key';
 import {useReady} from '../ready';
 import {colors, sheet, type} from '../theme';
 import {Tile, type Shape} from './library/Tile';
@@ -259,11 +260,12 @@ function EntryTile({
   shape?: Shape;
   /** Under Also in progress, a tile says what is left rather than what it is. */
   progress?: boolean;
-  /** Play/Pause plays it, where Select opens it. */
+  /** Play/Pause plays the title in progress or up next, as Resume does; elsewhere as its menu would. */
   playKey?: boolean;
   preferred: boolean;
 }) {
   const nav = useNav();
+  const plays = usePlayKey();
   const card = progressing(entry, false);
   const {item, video} = entry;
   const art = item ? artKey(item, shape === 'wide') : video?.posterUrl;
@@ -275,7 +277,15 @@ function EntryTile({
       shape={shape}
       status={entryStatus(entry)}
       progress={card?.fraction}
-      onPlayKey={playKey && card ? () => nav.push(playRoute(card.play)) : undefined}
+      onPlayKey={
+        playKey && card
+          ? () => nav.push(playRoute(card.play))
+          : item
+          ? plays.title(item.id)
+          : video
+          ? plays.video(video)
+          : entry.playlist && plays.playlist(entry.playlist.id)
+      }
       preferred={preferred}
       onPress={() =>
         card

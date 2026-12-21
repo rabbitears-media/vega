@@ -1,0 +1,88 @@
+// What the remote's Play/Pause plays from a focused tile or row: Resume where the title has
+// progress, else Play from the start, as the tile menus of the other clients offer. Select
+// keeps opening the tile; these only start playback.
+import type {Api} from '@rabbit-ears/core';
+import {inProgress, playTarget} from '@rabbit-ears/core/data';
+import {continues} from '@rabbit-ears/core/progress';
+import type {Replica} from '../sync/replica';
+import {DetailModel, collectionPlace, itemsByIds, readCollection} from './detail';
+import {playFrom, readPlace, readPlayOrder, readPlaylist} from './lists';
+import {readWatchStates, type PlayRequest} from './watch';
+
+export interface Reach {
+  api: Api;
+  replica: Replica;
+  profileId: string;
+}
+
+/** A movie or episode itself; a show or season the episode its Play picks. */
+export async function titlePlay(r: Reach, id: string): Promise<PlayRequest | undefined> {
+  const [item] = await r.replica.read((db) => itemsByIds(db, r.profileId, [id]));
+  if (!item) return undefined;
+  if (item.kind === 'show' || item.kind === 'season') {
+    const d = new DetailModel({...r, itemId: id});
+    await d.reload();
+    const target = playTarget(d.episodes, d.states);
+    if (!target) return undefined;
+    return resumeOrStart(target.episode.id, target.resume);
+  }
+  return resumeOrStart(
+    id,
+    inProgress((await readWatchStates(r.replica, r.profileId, [id])).get(id)),
+  );
+}
+
+/** Resume, which the player takes from the watch state, or Play from the start. */
+export const resumeOrStart = (id: string, resumes: boolean): PlayRequest =>
+  resumes ? {id} : {id, positionMs: 0};
+
+/** A YouTube video, which resumes where it was left unfinished. */
+export const videoPlay = (v: {id: string; positionMs: number; watched: boolean}) =>
+  resumeOrStart(v.id, v.positionMs > 0 && !v.watched);
+
+/** Where a collection's Play starts: its place while one continues, else its first movie. */
+export function collectionStart(place: Parameters<typeof continues>[0], count: number) {
+  const resumes = continues(place);
+  return {resumes, index: resumes && place ? Math.min(place.index, Math.max(0, count - 1)) : 0};
+}
+
+/** A collection's movie at its place, resumed; else its first, from the start. */
+export async function collectionPlay(r: Reach, id: string): Promise<PlayRequest | undefined> {
+  const page = await readCollection(r.replica, r.profileId, id);
+  if (!page?.movies.length) return undefined;
+  const {resumes, index} = collectionStart(
+    await collectionPlace(r.api, r.profileId, id),
+    page.movies.length,
+  );
+  const movie = page.movies[index];
+  const positionMs = resumes
+    ? (await readWatchStates(r.replica, r.profileId, [movie.id])).get(movie.id)?.positionMs ?? 0
+    : 0;
+  return {id: movie.id, collectionId: id, index, positionMs};
+}
+
+/** A video playlist's title at its place, resumed; else its first, from the start. Music plays in the music player. */
+export async function playlistPlay(r: Reach, id: string): Promise<PlayRequest | undefined> {
+  const playlist = await readPlaylist(r.replica, r.profileId, id);
+  if (!playlist || playlist.kind === 'music') return undefined;
+  const order = await readPlayOrder(r.replica, r.profileId, id);
+  if (!order.length) return undefined;
+  const place = await readPlace(
+    r.replica,
+    r.profileId,
+    id,
+    order.map((o) => o.itemId),
+  );
+  const {index} = playFrom(
+    place,
+    order.map((o) => o.title),
+  );
+  const row = order[index];
+  return {
+    id: row.itemId,
+    playlistId: id,
+    index,
+    editionId: row.editionId,
+    positionMs: place?.resumes ? undefined : 0,
+  };
+}

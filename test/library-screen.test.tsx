@@ -1,6 +1,6 @@
 // The Movies tab drawn for Ada (101), an adult of household 7, whose replica
 // is the server's seeded fixture: nine movies, G Movie (1) the only one in a genre.
-import {fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
 import {forgetLibraryMemory} from '../src/app/library';
@@ -14,6 +14,9 @@ import {Fixture, uid} from './support/fixture';
 import {trappingRow} from './support/focus';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 
 jest.setTimeout(60000);
 
@@ -65,6 +68,14 @@ const names = () =>
 const menu = () => within(screen.getByTestId('library-menu'));
 
 const seeded = () => fixture.v1(undefined, true);
+
+/** Play/Pause with the control labeled `label` focused, as the remote sends it. */
+const playKey = async (label: string) => {
+  fireEvent(screen.getByLabelText(label), 'focus');
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 1}));
+  fireEvent(screen.getByLabelText(label), 'blur');
+};
 
 test('the tab lists the titles under their count, and a press opens one', async () => {
   draw(await seeded());
@@ -182,4 +193,16 @@ test('the views and the Filter and Sort chips are rows whose ends hold focus', a
   expect(chips).toBeDefined();
   expect(chips).not.toBe(views);
   expect(trappingRow(screen.getByTestId('library-sort'))).toBe(chips);
+});
+
+// As the title's menu's Play on the other clients; Select keeps opening it.
+test('Play/Pause on a grid tile plays the title from the start when it has no progress', async () => {
+  draw(await seeded());
+  expect(await screen.findByText('9 movies', {}, {timeout: 20000})).toBeTruthy();
+  await playKey('PG Movie');
+  await waitFor(() =>
+    expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([
+      {name: 'player', params: {id: uid(2), startMs: '0'}},
+    ]),
+  );
 });

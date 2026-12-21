@@ -99,6 +99,14 @@ beforeEach(async () => {
 });
 afterEach(() => fixture.remove());
 
+/** Play/Pause with the control labeled `label` focused, as the remote sends it. */
+const playKey = async (label: string) => {
+  fireEvent(screen.getByLabelText(label), 'focus');
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 1}));
+  fireEvent(screen.getByLabelText(label), 'blur');
+};
+
 test('a playlist resumes from its place, plays from a row, and starts over', async () => {
   await poke(replica, (db) =>
     db.run(
@@ -250,4 +258,15 @@ test('an occasion lists its titles and opens one', async () => {
   fireEvent.press(screen.getByRole('button', {name: 'Comet'}));
   expect(pushed()).toEqual([{name: 'detail', params: {id: uid(23)}}]);
   expect(screen.getByRole('button', {name: 'Antenna'})).toBeTruthy();
+}, 30000);
+
+test('Play/Pause on a video playlist tile plays it from its first title', async () => {
+  show(<PlaylistTiles kind="movies" />);
+  expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
+  await playKey('weekend');
+  await waitFor(() => expect(pushed()).toHaveLength(1));
+  expect(pushed()[0]).toMatchObject({
+    name: 'player',
+    params: {playlist: uid(31), index: '0', startMs: '0'},
+  });
 }, 30000);

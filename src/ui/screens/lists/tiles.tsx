@@ -19,6 +19,7 @@ import {Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Tile} from '../library/Tile';
 import {Art, px, StationIdentity} from './art';
@@ -52,12 +53,15 @@ function Badges(p: {shared?: boolean; smart?: boolean; overBar?: boolean}) {
 function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
   const model = useModel();
   const nav = useNav();
+  const plays = usePlayKey();
   const {playlist} = p;
   return (
     <Focusable
       preferred={p.preferred}
       label={playlist.name}
       hint="Opens the playlist"
+      // A music playlist plays in the music player, from its page.
+      onPlayKey={playlist.kind === 'music' ? undefined : plays.playlist(playlist.id)}
       style={[styles.tile, {width: px(TILE)}]}
       focusedStyle={styles.lift}
       onPress={() => nav.push({name: 'playlist', params: {id: playlist.id}})}>
@@ -106,6 +110,7 @@ export function PlaylistTiles(p: {kind: PlaylistKind}) {
 export function CollectionTiles() {
   const model = useModel();
   const nav = useNav();
+  const plays = usePlayKey();
   const {value} = useLive(model, listCollections, ['library'], 'collections', {
     watch: () => 'aggregate',
   });
@@ -124,6 +129,7 @@ export function CollectionTiles() {
               watched: c.movieCount - c.unwatchedCount,
               started: c.inProgress,
             })}
+            onPlayKey={plays.collection(c.id)}
             onPress={() => nav.push({name: 'collection', params: {id: c.id}})}
           />
         </View>

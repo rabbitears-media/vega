@@ -5,6 +5,7 @@ import {FlatList, Text, View} from 'react-native';
 import {readOccasion, readOccasionTitles} from '../../../app/lists';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Tile} from '../library/Tile';
@@ -17,6 +18,7 @@ const COLUMNS = 6;
 export function OccasionScreen({params}: {params: Params}) {
   const model = useModel();
   const nav = useNav();
+  const plays = usePlayKey();
   const id = params.id;
   const [pages, setPages] = useState(1);
   const {value} = useLive(
@@ -69,6 +71,7 @@ export function OccasionScreen({params}: {params: Params}) {
               status={item.status}
               progress={item.progress}
               preferred={index === 0}
+              onPlayKey={plays.title(item.id)}
               onPress={() => nav.push({name: 'detail', params: {id: item.id}})}
             />
           </View>

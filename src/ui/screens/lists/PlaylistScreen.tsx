@@ -122,11 +122,12 @@ export function PlaylistScreen({params}: {params: Params}) {
   };
   const playAll = (shuffle = false) =>
     music ? run('play', () => playSongs(0, shuffle)) : shuffle ? playShuffled() : start(play.index);
-  const playEntry = (entry: EntryRow) => {
+  const playEntry = (entry: EntryRow, key = false) => {
     const index = order.findIndex((r) => r.entryId === entry.id);
     if (index < 0) return;
     if (music) run('play', () => playSongs(index));
-    else start(index);
+    // Play/Pause resumes a row with progress and plays any other from the start.
+    else start(index, key && !entry.progress ? 0 : undefined);
   };
 
   const watched = allWatched(entries);
@@ -241,14 +242,19 @@ export function PlaylistScreen({params}: {params: Params}) {
         ListHeaderComponent={header}
         ListEmptyComponent={<Text style={styles.sub}>Nothing in this playlist yet.</Text>}
         renderItem={({item}) => (
-          <Row entry={item} current={item.id === current} onPress={() => playEntry(item)} />
+          <Row
+            entry={item}
+            current={item.id === current}
+            onPlayKey={() => playEntry(item, true)}
+            onPress={() => playEntry(item)}
+          />
         )}
       />
     </View>
   );
 }
 
-function Row(p: {entry: EntryRow; current: boolean; onPress: () => void}) {
+function Row(p: {entry: EntryRow; current: boolean; onPlayKey: () => void; onPress: () => void}) {
   const model = useModel();
   const {entry} = p;
   const wide = entry.kind === 'video' || entry.kind === 'channel';
@@ -262,6 +268,7 @@ function Row(p: {entry: EntryRow; current: boolean; onPress: () => void}) {
     <Focusable
       label={entry.title}
       hint="Plays from here"
+      onPlayKey={p.onPlayKey}
       onPress={p.onPress}
       style={[styles.row, p.current && styles.rowCurrent]}
       focusedStyle={styles.rowFocused}>

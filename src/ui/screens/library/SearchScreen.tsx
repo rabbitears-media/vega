@@ -8,6 +8,7 @@ import {Field, Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
 import {useModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import {colors, gutter, sheet} from '../../theme';
 import {Tile} from './Tile';
 import {useReady} from '../../ready';
@@ -89,6 +90,14 @@ export function SearchScreen() {
 }
 
 function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) => void}) {
+  const plays = usePlayKey();
+  // Titles and videos play; albums, artists, channels and people have nothing to resume.
+  const playKey = (h: Hit) =>
+    h.route.name === 'detail'
+      ? plays.title(h.id)
+      : h.route.name === 'video'
+      ? plays.resumable(h.id, !!h.progress && h.status !== 'watched')
+      : undefined;
   const title = SECTIONS.find((s) => s.key === p.section)!.title;
   return (
     <FocusRow>
@@ -114,6 +123,7 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
               status={item.status}
               progress={item.progress}
               preferred={item.id === p.focus}
+              onPlayKey={playKey(item)}
               onPress={() => p.open(item)}
             />
           )}

@@ -5,6 +5,7 @@ import {FlatList, Text, View} from 'react-native';
 import {readPerson, type Item, type Person as PersonRow} from '../../../app/detail';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
 import {sheet} from '../../theme';
 import {Headshot, Message, Tile, layout as L} from './parts';
@@ -14,6 +15,7 @@ const COLUMNS = 6;
 export function Person({params}: {params: Params}) {
   const model = useModel();
   const nav = useNav();
+  const plays = usePlayKey();
   const [found, setFound] = useState<{person: PersonRow; items: Item[]} | null>();
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
@@ -54,6 +56,7 @@ export function Person({params}: {params: Params}) {
             item={item}
             preferred={index === 0}
             line={itemLine(item)}
+            onPlayKey={plays.title(item.id)}
             onPress={() => nav.push({name: 'detail', params: {id: item.id}})}
           />
         </View>

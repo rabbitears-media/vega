@@ -51,6 +51,7 @@ import {StarButton, WatchedButton} from '../../controls';
 import {Button, Focusable, FocusRow, HeaderFocus, useHeaderScroll} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
 import {colors} from '../../theme';
 import {TogetherActions, useTogetherDetails} from '../account/together';
@@ -281,6 +282,7 @@ function Cast(p: {d: DetailModel; episode?: boolean}) {
 function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   const model = useModel();
   const go = useOpen();
+  const plays = usePlayKey();
   const together = useTogetherDetails(item.id);
   const scroll = useHeaderScroll();
   const marks = useMarks();
@@ -493,6 +495,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
                 <Tile
                   item={i}
                   line={join(runtime(i.metadata?.runtimeMinutes), year(i))}
+                  onPlayKey={plays.title(i.id)}
                   onPress={() => go.open(i)}
                 />
               )}
@@ -509,6 +512,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
             title={c.name}
             line={plural(c.movieCount, 'movie')}
             art={c.posterUrl}
+            onPlayKey={plays.collection(c.id)}
             onPress={() => go.collection(c.id)}
           />
         )}
@@ -521,6 +525,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
 /** Next, then Previous, side by side, each only when there is one, each opening in place of this page. */
 function Neighbors({d}: {d: DetailModel}) {
   const go = useOpen();
+  const plays = usePlayKey();
   const episode = d.item?.kind === 'episode';
   const sides = [
     d.related?.next && {heading: `Next ${episode ? 'episode' : 'film'}`, item: d.related.next},
@@ -549,6 +554,7 @@ function Neighbors({d}: {d: DetailModel}) {
                     ? episodeSub(i)
                     : join(runtime(i.metadata?.runtimeMinutes), year(i))
                 }
+                onPlayKey={plays.title(i.id)}
                 onPress={() => go.replace(i)}
               />
             )}
@@ -670,6 +676,7 @@ function useContainerMore(d: DetailModel, item: Item, subject: Subject) {
 /** A show: its seasons, a Resume for the right episode, and the cast. */
 function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
   const go = useOpen();
+  const plays = usePlayKey();
   const more = useContainerMore(d, item, 'show');
   if (more.screen) return more.screen;
   const seasons = d.children.filter((s) => s.kind === 'season');
@@ -711,6 +718,7 @@ function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
                   caption={seasonTitle(s)}
                   line={seasonSub(s, eps.length, typical, eps[0])}
                   status={watchStatus(countsOf(eps, d.states))}
+                  onPlayKey={plays.title(s.id)}
                   onPress={() => go.open(s)}
                 />
               );
@@ -726,6 +734,7 @@ function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
 /** A season: the poster and actions on the left, its episodes down the right. */
 function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
   const go = useOpen();
+  const plays = usePlayKey();
   const more = useContainerMore(d, item, 'season');
   if (more.screen) return more.screen;
   const target = playTarget(d.episodes, d.states)?.episode.id;
@@ -769,6 +778,7 @@ function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
             d={d}
             item={e}
             preferred={e.id === target}
+            onPlayKey={plays.title(e.id)}
             onPress={() => go.open(e)}
           />
         ))}
@@ -777,7 +787,13 @@ function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
   );
 }
 
-function EpisodeRow(p: {d: DetailModel; item: Item; preferred: boolean; onPress: () => void}) {
+function EpisodeRow(p: {
+  d: DetailModel;
+  item: Item;
+  preferred: boolean;
+  onPlayKey: () => void;
+  onPress: () => void;
+}) {
   const {item, d} = p;
   const state = d.states.get(item.id);
   const minutes = item.metadata?.runtimeMinutes;
@@ -788,6 +804,7 @@ function EpisodeRow(p: {d: DetailModel; item: Item; preferred: boolean; onPress:
       hint="Opens it"
       focusedStyle={L.episodeOn}
       style={[L.episodeRow, p.preferred && L.episodeCurrent]}
+      onPlayKey={p.onPlayKey}
       onPress={p.onPress}>
       {(focused) => (
         <>

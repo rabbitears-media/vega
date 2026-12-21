@@ -51,6 +51,7 @@ export function Tile(p: {
   progress?: number;
   wide?: boolean;
   preferred?: boolean;
+  onPlayKey?: () => void;
   onPress: () => void;
 }) {
   return (
@@ -62,6 +63,7 @@ export function Tile(p: {
       status={p.status}
       progress={p.progress}
       preferred={p.preferred}
+      onPlayKey={p.onPlayKey}
       onPress={p.onPress}
     />
   );

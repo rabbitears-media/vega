@@ -14,6 +14,7 @@ import {
 import type {AppModel} from '../../../app/model';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import {useTabView} from '../../tab-view';
 import {useWatchChanges} from '../lists/use-live';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -138,6 +139,7 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
   const kind: ItemKind = params.kind === 'tv' ? 'show' : 'movie';
   const library = useLibrary(model, kind);
   const nav = useNav();
+  const plays = usePlayKey();
   const [menu, setMenu] = useState<Menu>();
   const [back, setBack] = useState<Menu>();
   const [view, setView] = useTabView<'titles' | ListView>('view', 'titles');
@@ -293,6 +295,7 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
               status={item.status}
               progress={item.progress}
               preferred={item.id === focus}
+              onPlayKey={plays.title(item.id)}
               onPress={() => open(item)}
             />
           )}
