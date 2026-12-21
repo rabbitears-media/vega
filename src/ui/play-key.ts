@@ -1,6 +1,7 @@
 // The Play/Pause actions of tiles and rows, which start playback where Select opens the tile.
 import {
   collectionPlay,
+  collectionRowPlay,
   playlistPlay,
   playlistRowPlay,
   resumeOrStart,
@@ -37,6 +38,9 @@ export function usePlayKey() {
     /** A video known only by whether it resumes, as a search hit. */
     resumable: (id: string, resumes: boolean) => run(() => resumeOrStart(id, resumes)),
     collection: (id: string) => run(() => collectionPlay(reach(), id)),
+    /** A movie of a collection, with the collection playing on from it. */
+    collectionRow: (collectionId: string, movieId: string) =>
+      run(() => collectionRowPlay(reach(), collectionId, movieId)),
     playlist: (id: string) => run(() => playlistPlay(reach(), id)),
     /** An entry of a video playlist, with the playlist playing on from it. */
     playlistRow: (playlistId: string, entryId: string) =>

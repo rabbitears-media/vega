@@ -1,7 +1,7 @@
 // A movie collection: its art, name and overview, then its movies in release
 // order; Play plays on through it from the profile's place.
 import {NEXT_UP} from '@rabbit-ears/core/copy';
-import {inProgress, playFraction} from '@rabbit-ears/core/data';
+import {playFraction} from '@rabbit-ears/core/data';
 import {itemLine, join} from '@rabbit-ears/core/format';
 import {clearProgress, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
 import {shuffled} from '@rabbit-ears/core/shuffle';
@@ -23,6 +23,7 @@ import {StarButton, WatchedButton} from '../../controls';
 import {Button, Focusable, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
+import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
 import {AddToPlaylist} from './AddToPlaylist';
 import {WatchDot} from '../library/Tile';
@@ -36,6 +37,7 @@ export function Collection({params}: {params: Params}) {
   const model = useModel();
   const nav = useNav();
   const marks = useMarks();
+  const plays = usePlayKey();
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
   const [page, setPage] = useState<CollectionPage | null>();
@@ -234,10 +236,7 @@ export function Collection({params}: {params: Params}) {
           status={watchStatus(states.get(item.id))}
           progress={playFraction(item, states)}
           line={join(itemLine(item), resumes && i === index && NEXT_UP)}
-          onPlayKey={() => {
-            const w = states.get(item.id);
-            play(i, inProgress(w) ? w!.positionMs : 0);
-          }}
+          onPlayKey={plays.collectionRow(id, item.id)}
           onPress={() => nav.push({name: 'detail', params: {id: item.id}})}
         />
       )}

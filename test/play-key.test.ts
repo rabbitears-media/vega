@@ -1,8 +1,8 @@
 // What Play/Pause on a tile or row plays, over Avery's (1) catalog in detail-world: Resume where
 // the title has progress, else Play from the start, as the tile menus of the other clients do.
-import {collectionPlay, titlePlay, videoPlay} from '../src/app/play-key';
+import {collectionPlay, collectionRowPlay, titlePlay, videoPlay} from '../src/app/play-key';
 import {FakeServer} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
 
 let fixture: Fixture;
@@ -53,6 +53,31 @@ test('a collection resumes its place, else plays its first movie from the start'
     positionMs: 0,
   });
   expect(await collectionPlay(r, uid(999))).toBeUndefined();
+});
+
+// As a playlist's rows: the collection plays on from the movie, which resumes where it has progress.
+test('a collection’s movie plays the collection from it, resuming it where it has progress', async () => {
+  const replica = await fixture.v1(async (db) => {
+    await world(db);
+    await db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+        `last_played_at, changed_at) VALUES (${sqlId(1)}, ${sqlId(13)}, 90000, 0, 0, 1, 1)`,
+    );
+  });
+  replica.profile = uid(1);
+  const r = {api: server.api(), replica, profileId: uid(1)};
+  expect(await collectionRowPlay(r, uid(60), uid(12))).toEqual({
+    id: uid(12),
+    collectionId: uid(60),
+    index: 1,
+    positionMs: 0,
+  });
+  expect(await collectionRowPlay(r, uid(60), uid(13))).toEqual({
+    id: uid(13),
+    collectionId: uid(60),
+    index: 2,
+  });
+  expect(await collectionRowPlay(r, uid(60), uid(999))).toBeUndefined();
 });
 
 test('a video resumes where it was left unfinished, else plays from the start', () => {

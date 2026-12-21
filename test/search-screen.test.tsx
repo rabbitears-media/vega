@@ -1,6 +1,6 @@
 // Search drawn for Ada (101), whose replica is the server's seeded fixture;
 // the server finds PG Movie (2), Teen (14), a person and a song.
-import {fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
@@ -16,6 +16,9 @@ import {Fixture, uid} from './support/fixture';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 
 jest.setTimeout(60000);
 
@@ -117,6 +120,48 @@ test('a song plays on Select', async () => {
   fireEvent.press(await screen.findByLabelText('Tune, The Band · Record', {}, wait));
   await waitFor(() => expect(played).toEqual([[uid(0x20)]]), wait);
   expect(pushed()).toEqual([]);
+  expect(takeMarkers()).toContain('search te');
+});
+
+/** Play/Pause with the control labeled `label` focused, as the remote sends it. */
+const playKey = async (label: string) => {
+  fireEvent(screen.getByLabelText(label), 'focus');
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 1}));
+  fireEvent(screen.getByLabelText(label), 'blur');
+};
+
+// What plays from a result plays alone, never on through the other results.
+test('Play/Pause on a movie, an episode or a video plays it alone', async () => {
+  const video = {
+    id: uid(0x40),
+    title: 'Clip',
+    channelTitle: 'Chan',
+    durationMs: 60000,
+    positionMs: 1000,
+    watched: false,
+  };
+  const episode = {...item(0x10, 'episode', 'Pilot'), showTitle: 'Teen'};
+  server.queue('GET /search', {
+    body: {
+      ...FOUND,
+      episodes: [episode],
+      videos: [video],
+    },
+  });
+  draw(await fixture.v1(undefined, true));
+  fireEvent.changeText(screen.getByTestId('search-field'), 'te');
+  await screen.findByText('Videos', {}, wait);
+  for (const label of ['PG Movie', 'Pilot', 'Clip']) {
+    const before = pushed().length;
+    await playKey(label);
+    await waitFor(() => expect(pushed()).toHaveLength(before + 1), wait);
+  }
+  expect(pushed()).toEqual([
+    {name: 'player', params: {id: uid(2), startMs: '0'}},
+    {name: 'player', params: {id: uid(0x10), startMs: '0'}},
+    {name: 'player', params: {id: uid(0x40)}},
+  ]);
   expect(takeMarkers()).toContain('search te');
 });
 

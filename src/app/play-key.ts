@@ -61,6 +61,21 @@ export async function collectionPlay(r: Reach, id: string): Promise<PlayRequest 
   return {id: movie.id, collectionId: id, index, positionMs};
 }
 
+/** A collection from one of its movies, as a playlist's row: the movie resumed where it has progress. */
+export async function collectionRowPlay(
+  r: Reach,
+  collectionId: string,
+  movieId: string,
+): Promise<PlayRequest | undefined> {
+  const page = await readCollection(r.replica, r.profileId, collectionId);
+  const index = page?.movies.findIndex((m) => m.id === movieId) ?? -1;
+  if (index < 0) return undefined;
+  const resuming = inProgress(
+    (await readWatchStates(r.replica, r.profileId, [movieId])).get(movieId),
+  );
+  return {id: movieId, collectionId, index, positionMs: resuming ? undefined : 0};
+}
+
 /** A video playlist's title at its place, resumed; else its first, from the start. Music plays in the music player. */
 export async function playlistPlay(r: Reach, id: string): Promise<PlayRequest | undefined> {
   const playlist = await readPlaylist(r.replica, r.profileId, id);

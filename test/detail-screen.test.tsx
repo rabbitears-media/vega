@@ -10,7 +10,7 @@ import {colors} from '../src/ui/theme';
 import {Collection, Detail} from '../src/ui/screens/detail';
 import {world} from './detail-world';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, sqlId, uid} from './support/fixture';
 import {trappingRow} from './support/focus';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
@@ -42,8 +42,14 @@ function Pushed() {
 const down = () => ({status: 503, body: {code: 'unavailable', message: ''}});
 
 /** Detail of item id, whose server is out of reach unless `answers` says it is not. */
-async function open(id: number, server = new FakeServer(), answers = false, Page = Detail) {
-  const replica = await fixture.v1(world);
+async function open(
+  id: number,
+  server = new FakeServer(),
+  answers = false,
+  Page = Detail,
+  rows = world,
+) {
+  const replica = await fixture.v1(rows);
   replica.profile = uid(1);
   if (!answers) {
     server.on(`GET /items/${uid(id)}`, down);
@@ -267,16 +273,25 @@ test('Play/Pause on an episode row resumes it where it has progress, else plays 
   ]);
 }, 30000);
 
-// Select opens a movie of a collection; Play/Pause plays the collection from it.
+// Select opens a movie of a collection; Play/Pause plays the collection from it, resuming a movie
+// with progress from its watch state, as a playlist's rows do.
 test('a collection’s movie row opens the movie on Select and plays the collection from it on Play/Pause', async () => {
-  await open(60, new FakeServer(), true, Collection);
+  await open(60, new FakeServer(), true, Collection, async (db) => {
+    await world(db);
+    await db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+        `last_played_at, changed_at) VALUES (${sqlId(1)}, ${sqlId(13)}, 90000, 0, 0, 1, 1)`,
+    );
+  });
   await until(() => screen.getByLabelText('Bunny'));
   fireEvent.press(screen.getByLabelText('Bunny'));
   expect(pushed()).toEqual([{name: 'detail', params: {id: uid(12)}}]);
   await playKey('Bunny');
   await until(() => expect(pushed()).toHaveLength(2));
-  expect(pushed()[1]).toEqual({
-    name: 'player',
-    params: {id: uid(12), collection: uid(60), index: '1', startMs: '0'},
-  });
+  await playKey('Comet');
+  await until(() => expect(pushed()).toHaveLength(3));
+  expect(pushed().slice(1)).toEqual([
+    {name: 'player', params: {id: uid(12), collection: uid(60), index: '1', startMs: '0'}},
+    {name: 'player', params: {id: uid(13), collection: uid(60), index: '2'}},
+  ]);
 }, 30000);
