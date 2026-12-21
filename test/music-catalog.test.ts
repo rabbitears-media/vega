@@ -89,6 +89,18 @@ test('a song a guest performs shows under both artists, with the guest as its ar
   expect((await c.songsByArtist(ids.alpha)).map((s) => s.title)).toEqual(['Solo']);
 });
 
+// An artist's Play: albums oldest to newest, a guest spot on another's album by that album's year.
+test('an artist’s songs go album by album, oldest first, in disc and track order', async () => {
+  const c = await catalog();
+  expect((await c.songsByArtist(ids.beta)).map((s) => s.title)).toEqual([
+    'Rude',
+    'One',
+    'Two',
+    'Disc Two Opener',
+    'Solo',
+  ]);
+});
+
 test('songs page with a next offset and the total of the whole', async () => {
   const c = await catalog();
   const first = await c.songs({limit: 2});

@@ -221,10 +221,10 @@ export class MusicCatalog {
     });
   }
 
-  /** Every song an artist plays, album by album, for Play and Shuffle on Artist. */
+  /** Every song an artist plays, album by album from the oldest, for Play and Shuffle on Artist. */
   songsByArtist(artistId: string): Promise<Song[]> {
     return this.read(
-      async (db, me) => (await songs(db, me, {artistId, sort: 'album', limit: ALL})).items,
+      async (db, me) => (await songs(db, me, {artistId, sort: 'released', limit: ALL})).items,
     );
   }
 
@@ -463,6 +463,8 @@ async function songs(db: Db, me: string, f: Filter) {
       `COALESCE(pa.sort_title, pa.parsed_title, ar.sort_title, ar.parsed_title) COLLATE NOCASE, ` +
       `${sortKey('al')}, al.id, ${track}`,
     album: `${sortKey('al')}, al.id, ${track}`,
+    // An album without a year goes after those with one.
+    released: `al.parsed_year IS NULL, al.parsed_year, ${sortKey('al')}, al.id, ${track}`,
     added: 's.added_at DESC, s.id DESC',
     popular:
       '(SELECT COALESCE(SUM(w.play_count), 0) FROM watch_state w WHERE w.item_id = s.id) DESC, ' +

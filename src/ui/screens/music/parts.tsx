@@ -142,7 +142,7 @@ function Bars() {
 const duration = (ms?: number) => (ms ? clock(ms / 1000) : '');
 
 /**
- * A song: the row plays on from it and Play/Pause plays it alone, its star follows, and More opens Go to artist
+ * A song: Select and Play/Pause play on from it, its star follows, and More opens Go to artist
  * and Go to album, less the pages `here` the row is on. `art` shows the
  * album's cover, for a list that mixes albums.
  */
@@ -157,7 +157,6 @@ export function TrackRow(p: {
   onPlay: () => void;
 }) {
   const nav = useNav();
-  const plays = useMusicPlayKey();
   const {song} = p;
   const playingId = useMusicSelect((s) => (s.active ? s.song?.id : undefined));
   const playing = playingId === song.id;
@@ -172,7 +171,7 @@ export function TrackRow(p: {
         hint="Plays it"
         style={styles.line}
         focusedStyle={styles.lineFocused}
-        onPlayKey={plays.song(song)}
+        onPlayKey={p.onPlay}
         onPress={p.onPlay}>
         {(focused) => (
           <>

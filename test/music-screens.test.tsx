@@ -204,9 +204,15 @@ test('an artist shows Popular and its albums newest first and plays every song',
   expect(screen.getByLabelText('Two, Beta Band')).toBeTruthy();
   press('Play');
   await waitFor(() => expect(audio.loaded).toHaveLength(1));
-  // Album by album, each in its disc and track order.
+  // Album by album, oldest first, each in its disc and track order.
   expect(player.state.from).toBe('Beta Band');
-  expect(player.state.upNext.length).toBe(4);
+  expect(sentIds()).toEqual([ids.rude]);
+  expect(player.state.upNext.map((x) => x.title)).toEqual([
+    'One',
+    'Two',
+    'Disc Two Opener',
+    'Solo',
+  ]);
 });
 
 test('a page for something not heard says so', async () => {
@@ -281,16 +287,24 @@ test('Play/Pause on an artist tile plays every song of the artist', async () => 
   await playKey('Beta Band');
   await waitFor(() => expect(audio.loaded).toHaveLength(1));
   expect(player.state.from).toBe('Beta Band');
-  expect(player.state.upNext.length).toBe(4);
+  expect(sentIds()).toEqual([ids.rude]);
+  expect(player.state.upNext.map((x) => x.title)).toEqual([
+    'One',
+    'Two',
+    'Disc Two Opener',
+    'Solo',
+  ]);
 });
 
-test('Play/Pause on a song row plays that song alone, where Select plays on from it', async () => {
+// A song has no page, so Play/Pause does what Select does: that song, then on through its album.
+test('Play/Pause on a song row plays on through its album from it, as Select does', async () => {
   await show({name: 'album', params: {id: ids.zed}});
   await screen.findByText('Disc 1');
   await playKey('Two, Beta Band');
   await waitFor(() => expect(audio.loaded).toHaveLength(1));
   expect(sentIds()).toEqual([ids.two]);
-  expect(player.state.upNext).toHaveLength(0);
+  expect(player.state.from).toBe('Zed');
+  expect(player.state.upNext.map((x) => x.title)).toEqual(['Disc Two Opener']);
 });
 
 test('Play/Pause on a music playlist tile plays the playlist from its top', async () => {
