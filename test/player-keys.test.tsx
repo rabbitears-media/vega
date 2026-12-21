@@ -2,6 +2,7 @@
 // player's own and those of the controls in it.
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import {StyleSheet} from 'react-native';
 // @ts-expect-error The mock's own helper, absent from the platform's types.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {remote} from '@amazon-devices/react-native-kepler';
@@ -27,14 +28,14 @@ jest.mock('../src/player/w3c', () => ({
 }));
 jest.mock('../src/ui/screens/player/surface', () => ({VideoSurface: () => null}));
 
-function Push() {
+function Push({params}: {params: Record<string, string>}) {
   const nav = useNav();
   const pushed = React.useRef(false);
   React.useEffect(() => {
     if (!pushed.current) nav.push({name: 'player'});
     pushed.current = true;
   }, [nav]);
-  return nav.stack.length ? <PlayerScreen params={{id: uid(11), startMs: '0'}} /> : null;
+  return nav.stack.length ? <PlayerScreen params={params} /> : null;
 }
 
 const playPause = () =>
@@ -43,7 +44,10 @@ const playPause = () =>
     remote({eventType: 'playpause', eventKeyAction: 1});
   });
 
-async function play(upNext?: {itemId: string; kind: string; title: string}) {
+async function play(
+  upNext?: {itemId: string; kind: string; title: string},
+  params: Record<string, string> = {id: uid(11), startMs: '0'},
+) {
   outputs.length = 0;
   const server = new FakeServer();
   server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
@@ -54,6 +58,19 @@ async function play(upNext?: {itemId: string; kind: string; title: string}) {
   );
   server.on(`GET /profiles/${uid(1)}/up-next/${uid(12)}`, () => ({status: 204}));
   server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: []}}));
+  const onAir = {
+    status: 'on_air',
+    positionMs: 0,
+    upNext: [],
+    now: {itemId: uid(11), kind: 'movie'},
+  };
+  server.on(`GET /stations/${uid(80)}`, () => ({
+    body: {name: 'Late Movies', kind: 'movies', onAir},
+  }));
+  server.on(`POST /stations/${uid(80)}/playback`, () => ({
+    status: 201,
+    body: {stream: stream(201, {live: true}), onAir},
+  }));
   const model = {
     api: server.api(),
     base: BASE,
@@ -67,11 +84,13 @@ async function play(upNext?: {itemId: string; kind: string; title: string}) {
   const view = render(
     <ModelContext.Provider value={model}>
       <NavProvider>
-        <Push />
+        <Push params={params} />
       </NavProvider>
     </ModelContext.Provider>,
   );
-  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  expect(
+    await screen.findByText(params.station ? 'Late Movies' : 'Antenna', {}, {timeout: 10000}),
+  ).toBeTruthy();
   await act(settle);
   return {server, view};
 }
@@ -98,6 +117,26 @@ test('Play/Pause on Next up’s Play now plays the next title once', async () =>
   await act(settle);
   expect(screen.queryByText('Next up: Movie 12')).toBeNull();
   expect(server.sent.filter((x) => x.method === 'POST')).toHaveLength(2);
+  view.unmount();
+  await act(settle);
+}, 30000);
+
+/** Whether the controls over the picture show, rather than faded out. */
+function overlay() {
+  let n = screen.getByTestId('seek-bar').parent;
+  while (n && n.props.pointerEvents !== 'box-none') n = n.parent;
+  return StyleSheet.flatten(n!.props.style).opacity !== 0;
+}
+
+// A station cannot pause, as on the other TV clients: the key only brings the controls up.
+test('Play/Pause on a station shows the controls and does not pause', async () => {
+  const {view} = await play(undefined, {station: uid(80)});
+  await act(() => new Promise((r) => setTimeout(r, 5200)));
+  expect(overlay()).toBe(false);
+  playPause();
+  expect(overlay()).toBe(true);
+  expect(outputs[0].isPaused).toBe(false);
+  expect(screen.getByText('LIVE')).toBeTruthy();
   view.unmount();
   await act(settle);
 }, 30000);

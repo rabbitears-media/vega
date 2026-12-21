@@ -1,6 +1,6 @@
 // The tiles a library tab lists playlists and stations by, and Home's On now
-// row shows stations by: a press opens the playlist, or tunes in at the
-// station.
+// row shows stations by: a press opens the playlist, or the station's tuning
+// screen; Play/Pause on a station on the air tunes in.
 import {
   caption,
   onNowFraction,
@@ -22,6 +22,7 @@ import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Tile} from '../library/Tile';
 import {Art, px, StationIdentity} from './art';
+import {useTune} from './tune';
 import {useLive} from './use-live';
 import {useReady} from '../../ready';
 
@@ -150,9 +151,11 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
   const url = stationArt(station);
   const name = onNow ? onNowName(station) : station.name;
   const lines = caption(station);
+  const {tune} = useTune(station);
   return (
     <Focusable
       preferred={p.preferred}
+      onPlayKey={station.onAir.status === 'on_air' ? tune : undefined}
       label={onNow ? `${station.kind === 'music' ? 'Listen to' : 'Watch'} ${name}` : name}
       hint="Tunes in"
       style={[styles.tile, {width}]}

@@ -14,23 +14,19 @@ import {
 } from '@rabbit-ears/core/stations';
 import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
-import {StationTuner, handOff, readStations} from '../../../app/lists-stations';
-import {playRoute} from '../../../app/watch';
+import {readStations} from '../../../app/lists-stations';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
-import {useNav} from '../../nav';
 import type {Params} from '../../routes';
-import {useMusicPlayer} from '../music/context';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Art, StationIdentity} from './art';
+import {useTune} from './tune';
 import {useLive} from './use-live';
 
 const TICK_MS = 5000;
 
 export function StationScreen({params}: {params: Params}) {
   const model = useModel();
-  const nav = useNav();
-  const player = useMusicPlayer();
   const id = params.id;
   const {value, reload} = useLive(
     model,
@@ -40,7 +36,7 @@ export function StationScreen({params}: {params: Params}) {
     id,
   );
   const [now, setNow] = useState(Date.now());
-  const [tuning, setTuning] = useState(false);
+  const {tune, tuning} = useTune(value ?? undefined, reload);
   const wake = value ? untilMs(value.onAir.now?.endsAt ?? value.onAir.next?.startsAt) : undefined;
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), TICK_MS);
@@ -57,32 +53,6 @@ export function StationScreen({params}: {params: Params}) {
   const station = value;
   const music = station.kind === 'music';
   const live = station.onAir.status === 'on_air';
-  const tune = async () => {
-    setTuning(true);
-    try {
-      const tuner = new StationTuner({
-        api: model.api,
-        replica: model.session!.replica,
-        profileId: model.profile!.id,
-        station,
-        zone: model.serverZone,
-      });
-      const tuned = await tuner.tune();
-      if (tuned.state !== 'on_air') return reload();
-      if (music) {
-        if (!player) return;
-        await player.tune(station.id, station.name, tuned);
-        nav.push({name: 'now-playing'});
-        return;
-      }
-      handOff(station.id, tuned);
-      nav.push(playRoute({stationId: station.id}));
-    } catch (e) {
-      model.fail('lists.tune', e, 'Couldn’t tune in.');
-    } finally {
-      setTuning(false);
-    }
-  };
   const program = station.onAir.now;
   const fraction = progress(program, now);
   const art = station.imageUrl ?? stationKey(station);

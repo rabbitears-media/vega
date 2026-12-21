@@ -18,6 +18,9 @@ import {Fixture, sqlId, uid, poke} from './support/fixture';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -214,6 +217,20 @@ test('station tiles list the kind’s stations with what is on and open the tuni
   expect(screen.getByText('On now: Antenna')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Movie night'));
   expect(pushed()).toEqual([{name: 'station', params: {id: uid(51)}}]);
+}, 30000);
+
+// As the tuning screen's Watch now does; Select keeps opening the tuning screen.
+test('Play/Pause on a station tile on the air tunes in, and on one off schedule does nothing', async () => {
+  show(<StationTiles kind="movies" />);
+  expect(await screen.findByLabelText('Movie night', {}, {timeout: 10000})).toBeTruthy();
+  for (const name of ['Weeknights', 'Movie night']) {
+    fireEvent(screen.getByLabelText(name), 'focus');
+    await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
+    fireEvent(screen.getByLabelText(name), 'blur');
+  }
+  await waitFor(() => expect(pushed()).toHaveLength(1));
+  expect(pushed()[0]).toEqual({name: 'player', params: {station: uid(51)}});
+  expect(takeHandoff(uid(51))).toMatchObject({state: 'on_air'});
 }, 30000);
 
 test('playlist tiles list the kind’s playlists, or say there are none', async () => {
