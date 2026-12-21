@@ -107,12 +107,14 @@ export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: 
 
 export function ChannelTile(p: {channel: Channel; preferred?: boolean}) {
   const nav = useNav();
+  const plays = usePlayKey();
   const {channel} = p;
   return (
     <Focusable
       preferred={p.preferred}
       label={channel.title}
       hint="Opens the channel"
+      onPlayKey={plays.channel(channel.id)}
       focusedStyle={styles.lift}
       style={[styles.tile, styles.channelTile]}
       onPress={() => nav.push({name: 'channel', params: {id: channel.id}})}>

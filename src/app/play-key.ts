@@ -8,6 +8,7 @@ import type {Replica} from '../sync/replica';
 import {DetailModel, collectionPlace, itemsByIds, readCollection} from './detail';
 import {playFrom, readPlace, readPlayOrder, readPlaylist} from './lists';
 import {readWatchStates, type PlayRequest} from './watch';
+import type {YouTubeModel} from './youtube';
 
 export interface Reach {
   api: Api;
@@ -74,6 +75,15 @@ export async function collectionRowPlay(
     (await readWatchStates(r.replica, r.profileId, [movieId])).get(movieId),
   );
   return {id: movieId, collectionId, index, positionMs: resuming ? undefined : 0};
+}
+
+/** A channel's Play, as on its page: its newest video. */
+export async function channelPlay(
+  youtube: YouTubeModel,
+  id: string,
+): Promise<PlayRequest | undefined> {
+  const newest = (await youtube.channel(id))?.videos[0];
+  return newest && {id: newest.id};
 }
 
 /** A video playlist's title at its place, resumed; else its first, from the start. Music plays in the music player. */

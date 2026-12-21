@@ -92,12 +92,14 @@ export function SearchScreen() {
 function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) => void}) {
   const plays = usePlayKey();
   const music = useMusicPlayKey();
-  // Titles, videos, albums and artists play; channels and people have no Play.
+  // Titles, videos, channels, albums and artists play; people have no Play.
   const playKey = (h: Hit) =>
     h.route.name === 'detail'
       ? plays.title(h.id)
       : h.route.name === 'video'
       ? plays.resumable(h.id, !!h.progress && h.status !== 'watched')
+      : h.route.name === 'channel'
+      ? plays.channel(h.id)
       : p.section === 'albums'
       ? music.album(h.id)
       : p.section === 'artists'

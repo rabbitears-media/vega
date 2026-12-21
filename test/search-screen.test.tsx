@@ -165,6 +165,24 @@ test('Play/Pause on a movie, an episode or a video plays it alone', async () => 
   expect(takeMarkers()).toContain('search te');
 });
 
+// As the channel's Play, on its page and on the YouTube tab's tile: its newest video.
+test('Play/Pause on a channel plays its newest video', async () => {
+  const channel = {
+    id: uid(0x34),
+    title: 'Grown Channel',
+    videoCount: 1,
+    unwatchedCount: 1,
+  };
+  server.queue('GET /search', {body: {...FOUND, channels: [channel]}});
+  draw(await fixture.v1(undefined, true));
+  fireEvent.changeText(screen.getByTestId('search-field'), 'te');
+  await screen.findByText('Channels', {}, wait);
+  await playKey('Grown Channel');
+  await waitFor(() => expect(pushed()).toHaveLength(1), wait);
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(0x35)}}]);
+  expect(takeMarkers()).toContain('search te');
+});
+
 // Backspace reaches the screen as a shorter text: it must ask again and redraw, as typing does.
 test('text cut short by Backspace asks again and draws its answer', async () => {
   const none = {...FOUND, movies: [], shows: [], people: [], songs: []};

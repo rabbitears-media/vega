@@ -147,3 +147,14 @@ test('Play/Pause on a video tile plays the video where Select opens it', async (
   await waitFor(() => expect(pushed()).toHaveLength(1));
   expect(pushed()[0]).toMatchObject({name: 'player', params: {id: uid(24)}});
 }, 30000);
+
+// As the channel's Play: its newest video, loaded as the page loads it.
+test('Play/Pause on a channel tile plays its newest video where Select opens it', async () => {
+  await draw(<YouTubeScreen />);
+  await screen.findByLabelText('Hush', {}, wait);
+  fireEvent.press(screen.getByLabelText('Channels'));
+  await screen.findByLabelText('Workbench', {}, wait);
+  await playKey('Workbench');
+  await waitFor(() => expect(pushed()).toHaveLength(1));
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(23)}}]);
+}, 30000);

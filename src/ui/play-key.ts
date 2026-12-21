@@ -1,5 +1,6 @@
 // The Play/Pause actions of tiles and rows, which start playback where Select opens the tile.
 import {
+  channelPlay,
   collectionPlay,
   collectionRowPlay,
   playlistPlay,
@@ -12,6 +13,7 @@ import {
 import {readPlayOrder, readPlaylist} from '../app/lists';
 import type {Song} from '../app/music';
 import {playRoute, type PlayRequest} from '../app/watch';
+import {YouTubeModel} from '../app/youtube';
 import {useModel} from './model-context';
 import {useNav} from './nav';
 import {useMusicPlayer} from './screens/music/context';
@@ -41,6 +43,8 @@ export function usePlayKey() {
     /** A movie of a collection, with the collection playing on from it. */
     collectionRow: (collectionId: string, movieId: string) =>
       run(() => collectionRowPlay(reach(), collectionId, movieId)),
+    channel: (id: string) =>
+      run(() => channelPlay(new YouTubeModel({...reach(), queue: model.session!.queue}), id)),
     playlist: (id: string) => run(() => playlistPlay(reach(), id)),
     /** An entry of a video playlist, with the playlist playing on from it. */
     playlistRow: (playlistId: string, entryId: string) =>
