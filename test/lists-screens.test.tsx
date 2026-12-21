@@ -243,16 +243,24 @@ test('a station off schedule offers no way to tune in', async () => {
   expect(screen.getByText('Nothing scheduled')).toBeTruthy();
 }, 30000);
 
-test('station tiles list the kind’s stations with what is on and open the tuning screen', async () => {
+// A station has no page to open: Select tunes in as Play/Pause does; off the air, the tuning
+// screen says when it is back.
+test('station tiles list the kind’s stations with what is on; Select tunes in', async () => {
   show(<StationTiles kind="movies" />);
   expect(await screen.findByLabelText('Movie night', {}, {timeout: 10000})).toBeTruthy();
   expect(takeMarkers()).toContain('stations movies');
   expect(screen.getByText('On now: Antenna')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Weeknights'));
   fireEvent.press(screen.getByLabelText('Movie night'));
-  expect(pushed()).toEqual([{name: 'station', params: {id: uid(51)}}]);
+  await waitFor(() => expect(pushed()).toHaveLength(2));
+  expect(pushed()).toEqual([
+    {name: 'station', params: {id: uid(52)}},
+    {name: 'player', params: {station: uid(51)}},
+  ]);
+  expect(takeHandoff(uid(51))).toMatchObject({state: 'on_air'});
 }, 30000);
 
-// As the tuning screen's Watch now does; Select keeps opening the tuning screen.
+// As the tuning screen's Watch now does.
 test('Play/Pause on a station tile on the air tunes in, and on one off schedule does nothing', async () => {
   show(<StationTiles kind="movies" />);
   expect(await screen.findByLabelText('Movie night', {}, {timeout: 10000})).toBeTruthy();

@@ -144,7 +144,8 @@ function stationArt(station: Station): string | undefined {
 }
 
 /**
- * A station's tile; a press opens it for tuning in. On Home's On now row it
+ * A station's tile, which has no page: Select and Play/Pause tune in while it is on the air, and
+ * Select off the air opens its tuning screen, which says when it is back. On Home's On now row it
  * is named with its kind and shows how far the program on is.
  */
 export function StationTile(p: {station: Station; onNow?: boolean; preferred?: boolean}) {
@@ -158,15 +159,16 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
   const name = onNow ? onNowName(station) : station.name;
   const lines = caption(station);
   const {tune} = useTune(station);
+  const live = station.onAir.status === 'on_air';
   return (
     <Focusable
       preferred={p.preferred}
-      onPlayKey={station.onAir.status === 'on_air' ? tune : undefined}
+      onPlayKey={live ? tune : undefined}
       label={onNow ? `${station.kind === 'music' ? 'Listen to' : 'Watch'} ${name}` : name}
       hint="Tunes in"
       style={[styles.tile, {width}]}
       focusedStyle={styles.lift}
-      onPress={() => nav.push({name: 'station', params: {id: station.id}})}>
+      onPress={live ? tune : () => nav.push({name: 'station', params: {id: station.id}})}>
       {() => (
         <>
           <Art model={model} url={url} style={{width, height}}>
