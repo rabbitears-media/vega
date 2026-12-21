@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-21",
+    "changes": [
+      "Your avatar opens a profile menu with Switch profile, Preferences and Sign out, as on the other TV apps; Preferences no longer lists Switch profile and Sign out.",
+      "The remote's Play/Pause button plays a focused title, episode, season, show, video, collection, video playlist or playlist row: it resumes what has progress and plays anything else from the start. Select still opens it.",
+      "Play/Pause on a focused station tile that is on the air tunes in.",
+      "Each tab keeps what it showed for as long as the app is open, so switching tabs or going back no longer loads it again."
+    ]
+  },
+  {
     "date": "2026-12-20",
     "changes": [
       "The remote's Play/Pause button presses a focused Play, Resume, Watch now or Play together button and Next up's Play now, and plays a focused title under Also in progress or Next up on Home."
