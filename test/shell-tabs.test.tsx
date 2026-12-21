@@ -4,7 +4,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
-import {NavProvider} from '../src/ui/nav';
+import {NavProvider, useNav} from '../src/ui/nav';
 import {Stack} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
@@ -15,6 +15,8 @@ import {pressBack, trapBack} from './support/back';
 // The shell's playback is not what these draw.
 jest.mock('../src/player/w3c', () => ({W3cOutput: class {}, vegaEnv: () => ({})}));
 jest.mock('../src/ui/screens/player/surface', () => ({VideoSurface: () => null}));
+// The player's own drawing is player-screen's; these see only what opening it does to the tabs.
+jest.mock('../src/ui/screens/player', () => ({Player: () => null}));
 
 jest.setTimeout(60000);
 
@@ -27,6 +29,12 @@ const wait = {timeout: 20000};
 const shown = (tab: string) =>
   act(async () => fireEvent(screen.getByTestId(`tab-${tab}`), 'focus'));
 const press = (tab: string) => act(async () => fireEvent.press(screen.getByTestId(`tab-${tab}`)));
+
+let nav: ReturnType<typeof useNav>;
+function Grab() {
+  nav = useNav();
+  return null;
+}
 
 async function draw() {
   const replica = await fixture.v1(undefined, true);
@@ -48,6 +56,7 @@ async function draw() {
     <ModelContext.Provider value={model}>
       <NavProvider>
         <Stack />
+        <Grab />
       </NavProvider>
     </ModelContext.Provider>,
   );
@@ -96,4 +105,18 @@ test('a tab shown again, or uncovered by Back, is drawn at once without reading 
   expect(screen.getByText('9 movies')).toBeTruthy();
   await act(() => new Promise((r) => setTimeout(r, 700)));
   expect(read).not.toHaveBeenCalled();
+});
+
+test('the player opened over a tab leaves the tabs built', async () => {
+  await draw();
+  await shown('movies');
+  const movies = await screen.findByText('9 movies', {}, wait);
+  await shown('tv');
+  const tv = await screen.findByText('5 shows', {}, wait);
+  await act(async () => nav.push({name: 'player', params: {id: uid(2)}}));
+  expect(screen.queryByText('5 shows')).toBeNull();
+  await act(async () => nav.stack.length && pressBack());
+  expect(screen.getByText('5 shows')).toBe(tv);
+  await shown('movies');
+  expect(screen.getByText('9 movies')).toBe(movies);
 });
