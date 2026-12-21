@@ -4,14 +4,16 @@
     "changes": [
       "Your avatar opens a profile menu with Switch profile, Preferences and Sign out, as on the other TV apps; Preferences no longer lists Switch profile and Sign out.",
       "The remote's Play/Pause button plays a focused title, episode, season, show, video, collection, video playlist or playlist row: it resumes what has progress and plays anything else from the start. Select still opens it.",
-      "Play/Pause on a focused song, album, artist or music playlist plays it, as its Play does on the other TV apps: a song alone, an album or playlist from the top, or every song of the artist.",
-      "Play/Pause on a focused station tile that is on the air tunes in. In a station's player, Play/Pause shows the controls, with Pause dimmed because a station can't pause.",
+      "Play/Pause on a focused song, album, artist or music playlist plays it, as its Play does on the other TV apps: a song and on through its album or list, as Select does, an album or playlist from the top, or every song of the artist.",
+      "Play/Pause or Select on a focused station tile that is on the air tunes in; Select on one off the air opens it. In a station's player, Play/Pause shows the controls, with Pause dimmed because a station can't pause.",
       "Each tab keeps what it showed for as long as the app is open, so switching tabs or going back no longer loads it again.",
       "Select on a row of a playlist or collection opens its page instead of playing it, as on the other TV apps; a song still plays, and selecting a song in Search now plays it.",
       "Play/Pause on a video playlist's row plays the playlist from that row: from its title in progress, resumed, or else from its first title not yet watched.",
       "A kid's Preferences now has Browsing, What's new and Troubleshooting beside Playback, without Hide kids' content or the clear and reset actions.",
       "Play/Pause on a collection's movie resumes it as a playlist's row does, from the server's watch state, so a movie playing on another device can be picked up from there.",
-      "Play/Pause on a focused channel, on the YouTube tab or in Search, plays its newest video, as the channel's Play does."
+      "A channel's Play, and Play/Pause on a focused channel, resumes its newest video in progress and reads Resume, else plays its newest video.",
+      "An artist's Play plays the albums oldest first.",
+      "What plays from Search plays alone: no Next, no Up next and no next episode after it."
     ]
   },
   {
