@@ -37,6 +37,12 @@ export const BarFocus = createContext(false);
  */
 export const Refocus = createContext(0);
 
+/**
+ * False while the screen under it is kept but not shown, as a tab behind another or under a
+ * pushed screen: its controls leave the remote's keys to the screen shown.
+ */
+export const Shown = createContext(true);
+
 /** Asked when anything under it takes focus: a page's header, so the page scrolls the whole header into view. */
 export const HeaderFocus = createContext<(() => void) | undefined>(undefined);
 
@@ -82,6 +88,7 @@ export function Focusable(p: FocusableProps) {
     else if (p.preferred) ref.current?.requestTVFocus?.();
   }, [p.preferred]);
   const header = useContext(HeaderFocus);
+  const shown = useContext(Shown);
   const refocus = useContext(Refocus);
   const asked = useRef(refocus);
   useEffect(() => {
@@ -113,7 +120,7 @@ export function Focusable(p: FocusableProps) {
       }}
       style={[p.style, focused && (p.focusedStyle ?? styles.lift)]}>
       {p.children(focused)}
-      {p.onPlayKey && focused && !p.disabled ? <PlayKey onPress={p.onPlayKey} /> : null}
+      {p.onPlayKey && focused && shown && !p.disabled ? <PlayKey onPress={p.onPlayKey} /> : null}
     </Pressable>
   );
 }
@@ -220,12 +227,13 @@ export function FocusRow(p: ViewProps) {
 /** A text field that shows when it holds focus, as the remote moves onto it. */
 export function Field(p: TextInputProps) {
   const [focused, setFocused] = useState(false);
+  const shown = useContext(Shown);
   // Backspace from a remote or keyboard cuts the native text but raises no change event on Vega;
   // only the TV event handler hears it, so the field passes the shorter text on itself, on key up,
   // once the native cut has landed (on key down the native cut overtakes it and cuts twice).
   // shortcut: cuts the last character, wrong once the caret can leave the end; track it then.
   useTVEventHandler((e) => {
-    if (!focused || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
+    if (!focused || !shown || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
     const text = p.value ?? '';
     if (text) p.onChangeText?.(text.slice(0, -1));
   });

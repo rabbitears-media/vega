@@ -1,6 +1,6 @@
 // Browsing: the top bar of tabs over the tab's screen, and screens pushed
 // over both. The D-pad's up from a tab's first row reaches the bar.
-import React, {useEffect, useRef, useState, type ReactNode} from 'react';
+import React, {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {Text, View} from 'react-native';
 import {stationSeam} from '../app/lists-stations';
 import {MusicPlayer} from '../app/music-player';
@@ -8,7 +8,7 @@ import {audioOutput} from '../player/audio';
 import {snapshot} from '../player/capabilities';
 import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
-import {BarFocus, Focusable, FocusRow, Refocus} from './focus';
+import {BarFocus, Focusable, FocusRow, Refocus, Shown} from './focus';
 import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
@@ -92,61 +92,97 @@ export function Stack() {
   const [onBar, setOnBar] = useState(false);
   // The banner leaving with focus hands it to the shown tab, then to the tab's screen.
   const [reclaim, setReclaim] = useState(false);
-  const [refocus, setRefocus] = useState(0);
+  // Bumped per tab to send focus back into it: the banner leaving, or Back uncovering it.
+  const [refocus, setRefocus] = useState<Record<string, number>>({});
   // Each tab's chosen view, kept for it to come back to; selecting the tab shown forgets it.
   const kept = useRef(new Map<string, string>());
-  const [roots, setRoots] = useState(0);
+  // A tab's screen is built on its first showing and kept for the session, hidden while another
+  // shows or a screen is pushed over it; selecting the shown tab builds it again.
+  const [built, setBuilt] = useState<string[]>([]);
+  const [roots, setRoots] = useState<Record<string, number>>({});
   const kinds = useLibraryKinds();
   const tabs = TABS.filter((t) => !t.library || kinds?.has(t.library));
   const top = nav.stack[nav.stack.length - 1];
   const shown = tabs.find((t) => t.key === tab) ?? tabs[0];
+  const bump = (key: string) => setRefocus((r) => ({...r, [key]: (r[key] ?? 0) + 1}));
   useReady(!top && `tab ${shown.key}`);
+  useEffect(() => {
+    setBuilt((b) => (b.includes(shown.key) ? b : [...b, shown.key]));
+  }, [shown.key]);
   // A screen pushed from the bar leaves it; Back shows the tab with focus restored.
+  const covered = useRef(false);
   useEffect(() => {
     if (top) setOnBar(false);
-  }, [top]);
-  if (top) {
-    const Screen = ROUTES[top.name];
-    return (
-      <View style={styles.page}>
-        {top.name === 'player' ? null : <TogetherBanner />}
-        {top.name === 'player' || top.name === 'now-playing' ? null : <MiniPlayer />}
-        {Screen ? <Screen params={top.params ?? {}} /> : null}
-      </View>
-    );
-  }
-  const Current = shown.screen;
-  const views = {tab: shown.key, kept: kept.current};
+    else if (covered.current) bump(shown.key);
+    covered.current = !!top;
+  }, [top, shown.key]);
+  const Screen = top && ROUTES[top.name];
   return (
     <View style={styles.page}>
-      {/* Above the screen, as on Apple TV, not over its top bar. */}
-      <TogetherBanner onLeave={() => setReclaim(true)} />
-      <Bar
-        tabs={tabs}
-        tab={tab}
-        onTab={setTab}
-        onReselect={(key) => {
-          for (const k of [...kept.current.keys()])
-            if (k.startsWith(`${key}:`)) kept.current.delete(k);
-          setRoots((n) => n + 1);
-        }}
-        onBar={setOnBar}
-        reclaim={reclaim}
-        onReclaimed={() => {
-          setReclaim(false);
-          setRefocus((n) => n + 1);
-        }}
-      />
-      <Refocus.Provider value={refocus}>
+      {top?.name === 'player' ? null : (
+        // Above the screen, as on Apple TV, not over its top bar.
+        <TogetherBanner
+          key={top ? 'pushed' : 'tabs'}
+          onLeave={top ? undefined : () => setReclaim(true)}
+        />
+      )}
+      {top && top.name !== 'player' && top.name !== 'now-playing' ? <MiniPlayer /> : null}
+      <View style={[styles.page, top && styles.gone]}>
+        <Bar
+          tabs={tabs}
+          tab={tab}
+          onTab={setTab}
+          onReselect={(key) => {
+            for (const k of [...kept.current.keys()])
+              if (k.startsWith(`${key}:`)) kept.current.delete(k);
+            setRoots((r) => ({...r, [key]: (r[key] ?? 0) + 1}));
+          }}
+          onBar={setOnBar}
+          reclaim={reclaim}
+          onReclaimed={() => {
+            setReclaim(false);
+            bump(shown.key);
+          }}
+        />
         <BarFocus.Provider value={onBar}>
-          <TabViewsContext.Provider value={views}>
-            <Current
-              key={`${shown.key}:${roots}`}
-              params={{kind: TABS.find((t) => t.key === tab)?.library ?? ''}}
-            />
-          </TabViewsContext.Provider>
+          {tabs
+            .filter((t) => t === shown || built.includes(t.key))
+            .map((t) => (
+              <TabPage
+                key={`${t.key}:${roots[t.key] ?? 0}`}
+                tab={t}
+                kept={kept.current}
+                shown={!top && t === shown}
+                hidden={t !== shown}
+                refocus={refocus[t.key] ?? 0}
+              />
+            ))}
         </BarFocus.Provider>
-      </Refocus.Provider>
+      </View>
+      {Screen ? <Screen params={top.params ?? {}} /> : null}
+    </View>
+  );
+}
+
+/** A tab's screen, kept while hidden; only the shown one takes the remote's keys. */
+function TabPage(p: {
+  tab: (typeof TABS)[number];
+  kept: Map<string, string>;
+  shown: boolean;
+  hidden: boolean;
+  refocus: number;
+}) {
+  const Current = p.tab.screen;
+  const views = useMemo(() => ({tab: p.tab.key, kept: p.kept}), [p.tab.key, p.kept]);
+  return (
+    <View style={[styles.page, p.hidden && styles.gone]}>
+      <Shown.Provider value={p.shown}>
+        <Refocus.Provider value={p.refocus}>
+          <TabViewsContext.Provider value={views}>
+            <Current params={{kind: p.tab.library ?? ''}} />
+          </TabViewsContext.Provider>
+        </Refocus.Provider>
+      </Shown.Provider>
     </View>
   );
 }
@@ -221,13 +257,8 @@ function ProfileMenu() {
   const nav = useNav();
   const profile = model.profile!;
   const [open, setOpen] = useState(false);
-  // Focus goes back to the avatar as the menu closes, as from the library's menus.
+  // Back closing the menu sends focus back to the avatar, as from the library's menus.
   const [closed, setClosed] = useState(false);
-  const close = (then?: () => void) => {
-    setOpen(false);
-    setClosed(true);
-    then?.();
-  };
   const entries = [
     {title: 'Switch profile', run: () => model.switchProfile()},
     {title: 'Preferences', run: () => nav.push({name: 'preferences'})},
@@ -248,14 +279,23 @@ function ProfileMenu() {
         {() => <Text style={styles.initial}>{profile.name.slice(0, 1).toUpperCase()}</Text>}
       </Focusable>
       {open ? (
-        <Panel end testID="profile-menu" onClose={() => close()}>
+        <Panel
+          end
+          testID="profile-menu"
+          onClose={() => {
+            setOpen(false);
+            setClosed(true);
+          }}>
           {entries.map((e, i) => (
             <Item
               key={e.title}
               preferred={i === 0}
               label={e.title}
               hint={e.title}
-              onPress={() => close(e.run)}>
+              onPress={() => {
+                setOpen(false);
+                e.run();
+              }}>
               {(focused) => (
                 <ItemText color={ink(focused, e.danger ? colors.error : colors.text)}>
                   {e.title}
@@ -271,6 +311,7 @@ function ProfileMenu() {
 
 const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
+  gone: {display: 'none'},
   // Over the screen below, which the profile menu hangs onto.
   bar: {
     flexDirection: 'row',

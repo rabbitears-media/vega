@@ -2,7 +2,7 @@
 // profile, Preferences and Sign out, in that order, under the avatar; Back closes it.
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
-import {BackHandler, Text} from 'react-native';
+import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
@@ -11,6 +11,7 @@ import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+import {pressBack, trapBack} from './support/back';
 
 jest.mock('../src/player/w3c', () => ({W3cOutput: class {}, vegaEnv: () => ({})}));
 jest.mock('../src/ui/screens/player/surface', () => ({VideoSurface: () => null}));
@@ -21,19 +22,7 @@ let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
 afterEach(() => fixture.remove());
 
-/** Back as the platform sends it: to the latest listener first, until one takes it. */
-type Listener = () => boolean | null | undefined;
-const listeners: Listener[] = [];
-beforeEach(() =>
-  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, h: Listener) => {
-    listeners.push(h);
-    return {remove: () => listeners.splice(listeners.indexOf(h), 1)};
-  }),
-);
-const pressBack = () =>
-  act(() => {
-    for (const h of [...listeners].reverse()) if (h()) return;
-  });
+trapBack();
 
 function Pushed() {
   const nav = useNav();
@@ -86,7 +75,7 @@ test('the avatar opens the profile menu in order, and Back closes it', async () 
   expect(menu()).toEqual([]);
   fireEvent.press(avatar());
   expect(menu()).toEqual(['Switch profile', 'Preferences', 'Sign out']);
-  pressBack();
+  act(() => pressBack());
   expect(menu()).toEqual([]);
   expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([]);
 });
@@ -97,7 +86,7 @@ test('the profile menu opens Preferences, switches profile and signs out', async
   fireEvent.press(screen.getByLabelText('Preferences'));
   expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual(['preferences']);
   expect(menu()).toEqual([]);
-  pressBack();
+  act(() => pressBack());
   fireEvent.press(avatar());
   fireEvent.press(screen.getByLabelText('Switch profile'));
   fireEvent.press(avatar());

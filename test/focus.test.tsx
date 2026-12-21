@@ -6,7 +6,7 @@ import {Text} from 'react-native';
 // @ts-expect-error The mock's own helper, absent from the platform's types.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {remote} from '@amazon-devices/react-native-kepler';
-import {BarFocus, Button, Field, FocusRow, Focusable, Refocus} from '../src/ui/focus';
+import {BarFocus, Button, Field, FocusRow, Focusable, Refocus, Shown} from '../src/ui/focus';
 import {askedFocus, trappingRow} from './support/focus';
 
 test('a preferred Focusable asks for focus only until it first has it', () => {
@@ -192,4 +192,23 @@ test('a held Play/Pause presses once until it is released', () => {
   expect(pressed).toHaveBeenCalledTimes(1);
   playPause();
   expect(pressed).toHaveBeenCalledTimes(2);
+});
+
+// A kept tab behind another, or under a pushed screen, may still hold its focused state; the
+// screen shown has the keys.
+test('a focused play Button in a screen kept but not shown leaves Play/Pause alone', () => {
+  const pressed = jest.fn();
+  const view = (shown: boolean) => (
+    <Shown.Provider value={shown}>
+      <Button title="Play" icon="play" testID="b" onPress={pressed} />
+    </Shown.Provider>
+  );
+  render(view(true));
+  fireEvent(screen.getByTestId('b'), 'focus');
+  screen.rerender(view(false));
+  playPause();
+  expect(pressed).not.toHaveBeenCalled();
+  screen.rerender(view(true));
+  playPause();
+  expect(pressed).toHaveBeenCalledTimes(1);
 });

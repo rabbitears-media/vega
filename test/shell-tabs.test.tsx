@@ -10,6 +10,7 @@ import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+import {pressBack, trapBack} from './support/back';
 
 // The shell's playback is not what these draw.
 jest.mock('../src/player/w3c', () => ({W3cOutput: class {}, vegaEnv: () => ({})}));
@@ -20,6 +21,7 @@ jest.setTimeout(60000);
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
 afterEach(() => fixture.remove());
+trapBack();
 
 const wait = {timeout: 20000};
 const shown = (tab: string) =>
@@ -40,6 +42,7 @@ async function draw() {
     url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
     fail: () => {},
+    storage: {get: () => undefined, set: () => {}},
   } as unknown as AppModel;
   render(
     <ModelContext.Provider value={model}>
@@ -49,6 +52,7 @@ async function draw() {
     </ModelContext.Provider>,
   );
   await screen.findByTestId('tab-movies', {}, wait);
+  return replica;
 }
 
 test('a tab comes back to the view it last showed, and a second press on it returns to its first', async () => {
@@ -68,4 +72,28 @@ test('a tab comes back to the view it last showed, and a second press on it retu
   // Selecting the tab already shown returns it to its first view.
   await press('movies');
   expect(await screen.findByText('9 movies', {}, wait)).toBeTruthy();
+});
+
+// As on the other clients, a section is built on its first showing and kept for the session: a
+// switch back, or Back from a screen pushed over it, shows it as it was, without reading it again.
+test('a tab shown again, or uncovered by Back, is drawn at once without reading the replica again', async () => {
+  const replica = await draw();
+  await shown('movies');
+  await screen.findByText('9 movies', {}, wait);
+  await shown('tv');
+  await screen.findByText('5 shows', {}, wait);
+  const read = jest.spyOn(replica, 'read');
+  await shown('movies');
+  expect(screen.getByText('9 movies')).toBeTruthy();
+  expect(screen.queryByText('5 shows')).toBeNull();
+  expect(read).not.toHaveBeenCalled();
+  // A screen pushed over the tab covers it; Back uncovers it as it was.
+  fireEvent.press(screen.getByLabelText('Profile: Ada'));
+  await act(async () => fireEvent.press(screen.getByLabelText('Preferences')));
+  expect(screen.queryByText('9 movies')).toBeNull();
+  read.mockClear();
+  await act(async () => pressBack());
+  expect(screen.getByText('9 movies')).toBeTruthy();
+  await act(() => new Promise((r) => setTimeout(r, 700)));
+  expect(read).not.toHaveBeenCalled();
 });

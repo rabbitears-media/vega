@@ -1,8 +1,8 @@
 // The controls on a library screen's top lines, after Android TV's: view tabs, check tags, Filter
 // and Sort buttons, and the menus they open over the grid, which Back closes.
-import React, {useEffect, type ReactNode} from 'react';
+import React, {useContext, useEffect, type ReactNode} from 'react';
 import {BackHandler, ScrollView, Text, View} from 'react-native';
-import {Focusable} from '../../focus';
+import {Focusable, Shown} from '../../focus';
 import {Icon} from '../../icon';
 import {colors, type, sheet} from '../../theme';
 
@@ -103,13 +103,16 @@ export function Panel(p: {
   testID?: string;
   children: ReactNode;
 }) {
+  // Kept under another tab or a pushed screen, it leaves Back to the screen shown.
+  const shown = useContext(Shown);
   useEffect(() => {
+    if (!shown) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       p.onClose();
       return true;
     });
     return () => sub.remove();
-  }, [p]);
+  }, [p, shown]);
   return (
     <View testID={p.testID} style={[styles.panel, p.end ? styles.panelEnd : styles.panelStart]}>
       <ScrollView>{p.children}</ScrollView>
