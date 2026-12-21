@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-20",
+    "changes": [
+      "The remote's Play/Pause button presses a focused Play, Resume, Watch now or Play together button and Next up's Play now, and opens a focused title under Also in progress or Next up on Home."
+    ]
+  },
+  {
     "date": "2026-12-19",
     "changes": [
       "Selecting a text field, such as the server address, sign-in, search or a new playlist's name, opens the Fire TV keyboard."
