@@ -10,7 +10,8 @@
       "Select on a row of a playlist or collection opens its page instead of playing it, as on the other TV apps; a song still plays, and selecting a song in Search now plays it.",
       "Play/Pause on a video playlist's row plays the playlist from that row: from its title in progress, resumed, or else from its first title not yet watched.",
       "A kid's Preferences now has Browsing, What's new and Troubleshooting beside Playback, without Hide kids' content or the clear and reset actions.",
-      "Play/Pause on a collection's movie resumes it as a playlist's row does, from the server's watch state, so a movie playing on another device can be picked up from there."
+      "Play/Pause on a collection's movie resumes it as a playlist's row does, from the server's watch state, so a movie playing on another device can be picked up from there.",
+      "Play/Pause on a focused channel, on the YouTube tab or in Search, plays its newest video, as the channel's Play does."
     ]
   },
   {
