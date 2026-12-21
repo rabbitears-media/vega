@@ -104,6 +104,7 @@ test('one Play/Pause with the seek bar focused pauses once', async () => {
   expect(outputs[0].isPaused).toBe(true);
   playPause();
   expect(outputs[0].isPaused).toBe(false);
+  expect(screen.queryByLabelText('Pause')).toBeNull();
   view.unmount();
   await act(settle);
 }, 30000);
@@ -137,6 +138,11 @@ test('Play/Pause on a station shows the controls and does not pause', async () =
   expect(overlay()).toBe(true);
   expect(outputs[0].isPaused).toBe(false);
   expect(screen.getByText('LIVE')).toBeTruthy();
+  // Pause shows first among the controls, dimmed and never focused, as on the other TV clients.
+  const pause = screen.getByLabelText('Pause');
+  expect(pause.props['aria-disabled']).toBe(true);
+  expect(StyleSheet.flatten(pause.props.style).opacity).toBeLessThan(0.5);
+  expect(screen.queryAllByRole('button').some((b) => b === pause)).toBe(false);
   view.unmount();
   await act(settle);
 }, 30000);

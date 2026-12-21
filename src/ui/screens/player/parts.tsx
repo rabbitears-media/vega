@@ -257,6 +257,15 @@ export function ControlButton(p: {
   );
 }
 
+/** A station can't pause: its pause shows, dimmed and out of the focus row. */
+export function StationPause() {
+  return (
+    <View accessible aria-label="Pause" aria-disabled style={[styles.control, styles.inert]}>
+      <Icon name="pause" size={44} color={colors.text} />
+    </View>
+  );
+}
+
 /** The quality pill: its tags as chips, then the delivery and the bitrate dimmed. */
 export function QualityButton(p: {
   stream: Stream;
@@ -561,6 +570,7 @@ export const styles = sheet({
   },
   controlFocused: {backgroundColor: colors.focus, transform: [{scale: 1.05}]},
   controlText: {color: colors.text, fontSize: 30, fontWeight: '700'},
+  inert: {opacity: 0.4},
   chip: {borderRadius: 6, paddingHorizontal: 10},
   chipText: {color: colors.text, fontSize: 24, fontWeight: '700', lineHeight: 32},
   rate: {fontSize: 30, fontWeight: '400'},

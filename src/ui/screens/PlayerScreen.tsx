@@ -25,6 +25,7 @@ import {
   QualityButton,
   Scrim,
   SeekBar,
+  StationPause,
   Tag,
   qualityHeading,
   qualityRows,
@@ -303,6 +304,7 @@ export function PlayerScreen({params}: {params: Params}) {
                 </View>
                 {strip ? null : (
                   <FocusRow style={styles.buttons}>
+                    {c.live ? <StationPause /> : null}
                     {c.live ? null : (
                       <QualityButton
                         stream={stream}
