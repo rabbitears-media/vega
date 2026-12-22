@@ -17,7 +17,7 @@ CORE_URL      = https://github.com/rabbitears-media/server/releases/download/v$(
 SHOTS        ?= build/screenshots
 
 .DEFAULT_GOAL := help
-.PHONY: help deps core generate build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
+.PHONY: help deps core generate icons build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -32,6 +32,9 @@ core: ## Depend on the core package of server release VERSION (make core VERSION
 
 generate: ## Regenerate test/resources/replica/ and src/sync/shipped.ts from the server's seeded snapshot
 	scripts/replica-schema.sh
+
+icons: ## Regenerate src/ui/lucide.ts from the Lucide icons src/ui/lucide-icons.json lists
+	scripts/lucide-icons.sh
 
 drift: ## Fail if src/sync/shipped.ts is stale against the snapshot in test/resources/replica/
 	@mkdir -p build && gunzip -c test/resources/replica/snapshot.sqlite.gz >build/snapshot.sqlite
@@ -78,7 +81,8 @@ style: ## Prettier in checking mode
 format: ## Prettier in place
 	$(NPM) run -s format
 
-lint: drift ## Shipped schema drift, type checking, then ESLint
+lint: drift ## Shipped schema drift, the Lucide icon list, type checking, then ESLint
+	scripts/lucide-check.sh
 	$(NPM) run -s typecheck
 	$(NPM) run -s lint
 

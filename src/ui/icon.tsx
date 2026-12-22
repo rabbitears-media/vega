@@ -1,11 +1,22 @@
-// The app's icons, the web client's: one 24-unit stroke path each.
-// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
-import {Path, Rect, Svg} from '@amazon-devices/react-native-svg';
+// The app's icons, the web client's: one 24-unit stroke path each, and the
+// Lucide icons src/ui/lucide-icons.json lists, named `lucide:<name>`.
+import {
+  Circle,
+  Ellipse,
+  Line,
+  Path,
+  Polygon,
+  Polyline,
+  Rect,
+  Svg,
+  // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+} from '@amazon-devices/react-native-svg';
 import React from 'react';
 import {Dimensions} from 'react-native';
+import {LUCIDE, type LucideName, type LucideTag} from './lucide';
 import {colors} from './theme';
 
-const PATHS: Record<string, string> = {
+const PATHS = {
   play: 'M7 4v16l13-8z',
   pause: 'M6 4h3v16H6zM15 4h3v16h-3z',
   back: 'M15 5l-7 7 7 7',
@@ -55,13 +66,23 @@ const PATHS: Record<string, string> = {
 };
 
 /** Marks drawn as an outline over a solid shape: a set star, an unwatched dot, a partly watched half. */
-const SOLIDS: Record<string, {line: string; solid: string}> = {
+const SOLIDS = {
   starOn: {line: PATHS.star, solid: PATHS.star},
   dot: {line: PATHS.ring, solid: PATHS.ring},
   ringHalf: {line: PATHS.ring, solid: PATHS.half},
 };
 
-export type IconName = keyof typeof PATHS | keyof typeof SOLIDS;
+export type IconName = keyof typeof PATHS | keyof typeof SOLIDS | `lucide:${LucideName}`;
+
+const SHAPES: Record<LucideTag, React.ElementType> = {
+  path: Path,
+  circle: Circle,
+  rect: Rect,
+  line: Line,
+  polyline: Polyline,
+  polygon: Polygon,
+  ellipse: Ellipse,
+};
 
 /** Drawn filled rather than outlined. */
 const FILLED = new Set(['play', 'pause', 'stop']);
@@ -70,13 +91,33 @@ const FILLED = new Set(['play', 'pause', 'stop']);
 export function Icon(p: {name: IconName; size?: number; color?: string; filled?: boolean}) {
   const px = ((p.size ?? 40) * Dimensions.get('window').width) / 1920;
   const color = p.color ?? colors.text;
-  const solid = SOLIDS[p.name];
+  if (p.name.startsWith('lucide:')) {
+    return (
+      <Svg viewBox="0 0 24 24" width={px} height={px} aria-hidden>
+        {LUCIDE[p.name.slice('lucide:'.length) as LucideName].map(([tag, attrs], i) => {
+          const Shape = SHAPES[tag];
+          return (
+            <Shape
+              key={i}
+              {...attrs}
+              fill={attrs.fill === 'currentColor' ? color : 'none'}
+              stroke={color}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          );
+        })}
+      </Svg>
+    );
+  }
+  const solid = p.name in SOLIDS ? SOLIDS[p.name as keyof typeof SOLIDS] : undefined;
   const filled = p.filled ?? FILLED.has(p.name);
   return (
     <Svg viewBox="0 0 24 24" width={px} height={px} aria-hidden>
       {solid ? <Path d={solid.solid} fill={color} /> : null}
       <Path
-        d={solid?.line ?? PATHS[p.name]}
+        d={solid?.line ?? PATHS[p.name as keyof typeof PATHS]}
         fill={filled && !solid ? color : 'none'}
         stroke={color}
         strokeWidth={2}
