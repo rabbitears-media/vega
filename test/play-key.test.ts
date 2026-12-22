@@ -41,6 +41,27 @@ test('a show or season plays the episode its Play picks, resuming it where it ha
   expect(await titlePlay(r, uid(24))).toEqual({id: uid(25), positionMs: 0});
 });
 
+test('a show plays the episode after the one watched last, even one already watched', async () => {
+  const replica = await fixture.v1(async (db) => {
+    await world(db);
+    await db.run('DELETE FROM watch_state');
+    for (const [id, day] of [
+      [23, 2],
+      [25, 3],
+      [22, 4],
+    ])
+      await db.run(
+        'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+          `last_played_at, changed_at) VALUES (${sqlId(1)}, ${sqlId(id)}, 0, 1, 1, ?, ?)`,
+        [Date.parse(`2026-01-0${day}T00:00:00Z`), Date.parse(`2026-01-0${day}T00:00:00Z`)],
+      );
+  });
+  replica.profile = uid(1);
+  const r = {api: server.api(), replica, profileId: uid(1)};
+  expect(await titlePlay(r, uid(20))).toEqual({id: uid(23), positionMs: 0});
+  expect(await titlePlay(r, uid(21))).toEqual({id: uid(23), positionMs: 0});
+});
+
 test('a collection resumes its place, else plays its first movie from the start', async () => {
   const r = await reach();
   expect(await collectionPlay(r, uid(60))).toEqual({

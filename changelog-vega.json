@@ -13,7 +13,8 @@
       "Play/Pause on a collection's movie resumes it as a playlist's row does, from the server's watch state, so a movie playing on another device can be picked up from there.",
       "A channel's Play, and Play/Pause on a focused channel, resumes its newest video in progress and reads Resume, else plays its newest video.",
       "An artist's Play plays the albums oldest first.",
-      "What plays from Search plays alone: no Next, no Up next and no next episode after it."
+      "What plays from Search plays alone: no Next, no Up next and no next episode after it.",
+      "Play on a show or season starts the episode after the one you watched last, even if you've seen that one before, and picks a special only when there's nothing else."
     ]
   },
   {
