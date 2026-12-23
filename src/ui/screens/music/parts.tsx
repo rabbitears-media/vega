@@ -220,7 +220,7 @@ export function TrackRow(p: {
       />
       {goes.length ? (
         <BareButton
-          icon="more"
+          icon="lucide:ellipsis"
           label="More"
           hint="Shows where else to go"
           onPress={() => setMore(!more)}

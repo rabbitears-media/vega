@@ -43,7 +43,7 @@ export function HouseholdChoiceScreen(p: {
             focusedStyle={styles.rowFocused}>
             {(focused) => (
               <>
-                <Icon name="home" size={44} color={focused ? colors.ground : colors.text} />
+                <Icon name="lucide:house" size={44} color={focused ? colors.ground : colors.text} />
                 <View style={styles.text}>
                   <Text
                     style={[

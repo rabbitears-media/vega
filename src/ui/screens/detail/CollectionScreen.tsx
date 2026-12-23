@@ -218,7 +218,13 @@ export function Collection({params}: {params: Params}) {
             />
             <StarButton on={favorite} onPress={() => marks.favorite(id, !favorite)} />
             {sections.length ? (
-              <Button iconOnly round icon="moreV" title="More" onPress={() => setOverlay('more')} />
+              <Button
+                iconOnly
+                round
+                icon="lucide:ellipsis"
+                title="More"
+                onPress={() => setOverlay('more')}
+              />
             ) : null}
           </FocusRow>
           {collection.overview ? (

@@ -153,7 +153,13 @@ test('Play/Pause presses the focused play Button and no other', () => {
 test('Play/Pause leaves a focused play Button alone while it is disabled', () => {
   const pressed = jest.fn();
   const view = (disabled: boolean) => (
-    <Button title="Watch now" icon="lucide:play-filled" testID="b" disabled={disabled} onPress={pressed} />
+    <Button
+      title="Watch now"
+      icon="lucide:play-filled"
+      testID="b"
+      disabled={disabled}
+      onPress={pressed}
+    />
   );
   render(view(false));
   fireEvent(screen.getByTestId('b'), 'focus');

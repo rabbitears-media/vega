@@ -284,7 +284,11 @@ function Row(p: {
         <>
           <View style={styles.number}>
             {p.current ? (
-              <Icon name="lucide:play-filled" size={28} color={focused ? colors.ground : colors.accent} />
+              <Icon
+                name="lucide:play-filled"
+                size={28}
+                color={focused ? colors.ground : colors.accent}
+              />
             ) : (
               <Text style={[styles.numberText, focused && styles.onLight]}>
                 {String(entry.position + 1)}

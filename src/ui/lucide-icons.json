@@ -1,22 +1,36 @@
 {
   "version": "1.95.0",
   "icons": [
+    "arrow-up-down",
+    "captions",
+    "check",
+    "chevron-down",
+    "chevron-left",
     "chevron-right",
+    "chevron-up",
     "circle-play",
     "circle-user-round",
+    "delete",
+    "ellipsis",
     "house",
     "layout-grid",
+    "list-filter",
+    "monitor",
     "pause:filled",
     "play:filled",
     "repeat",
     "repeat-1",
     "scroll-text",
+    "search",
     "shuffle",
     "skip-back:filled",
     "skip-forward:filled",
     "sparkles",
     "square:filled",
+    "sun",
     "tv",
-    "wrench"
+    "volume-2",
+    "wrench",
+    "x"
   ]
 }

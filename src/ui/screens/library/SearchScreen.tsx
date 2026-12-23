@@ -59,7 +59,7 @@ export function SearchScreen() {
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <View style={styles.search}>
         <View style={styles.glass} pointerEvents="none">
-          <Icon name="search" size={48} color={colors.secondary} />
+          <Icon name="lucide:search" size={48} color={colors.secondary} />
         </View>
         <Field
           testID="search-field"

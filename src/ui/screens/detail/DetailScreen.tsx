@@ -454,7 +454,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
                   <Button
                     iconOnly
                     round
-                    icon="moreV"
+                    icon="lucide:ellipsis"
                     title="More"
                     onPress={() => open({kind: 'more'})}
                   />
@@ -609,7 +609,9 @@ function ContainerControls(p: {
       ) : null}
       <WatchedButton status={status} onPress={() => marks.watched([item.id], toggled(status))} />
       <StarButton on={d.favorite} onPress={() => marks.favorite(item.id, !d.favorite)} />
-      {p.moreShown ? <Button iconOnly round icon="moreV" title="More" onPress={p.onMore} /> : null}
+      {p.moreShown ? (
+        <Button iconOnly round icon="lucide:ellipsis" title="More" onPress={p.onMore} />
+      ) : null}
     </>
   );
   if (p.stacked)

@@ -255,9 +255,14 @@ export function WaitingCard({devices}: {devices: HoldRow[]}) {
       title="Waiting for everyone"
       body="Playback starts when everyone is ready.">
       {devices.map((d, i) => (
-        <Text key={i} style={[styles.device, d.status === 'not_responding' && styles.faded]}>
-          {`${d.status === 'ready' ? '✓' : '…'}  ${waitName(d)} (${HOLD_DETAILS[d.status]})`}
-        </Text>
+        <View key={i} style={[styles.device, d.status === 'not_responding' && styles.faded]}>
+          <Icon
+            name={d.status === 'ready' ? 'lucide:check' : 'lucide:ellipsis'}
+            size={type.body}
+            color={colors.text}
+          />
+          <Text style={styles.deviceText}>{`${waitName(d)} (${HOLD_DETAILS[d.status]})`}</Text>
+        </View>
       ))}
     </DialogCard>
   );
@@ -310,6 +315,7 @@ const styles = sheet({
   },
   faces: {flexDirection: 'row', gap: 4, marginRight: 24},
   bannerText: {color: colors.text, fontSize: type.body, flex: 1},
-  device: {color: colors.text, fontSize: type.body, marginVertical: 8},
+  device: {flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 8},
+  deviceText: {color: colors.text, fontSize: type.body},
   faded: {opacity: 0.45},
 });

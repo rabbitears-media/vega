@@ -315,7 +315,7 @@ export function PlayerScreen({params}: {params: Params}) {
                     )}
                     <ControlButton
                       title="Subtitles"
-                      icon="cc"
+                      icon="lucide:captions"
                       onPress={() => setPopup('subtitles')}
                       onFocus={() => (onBar.current = false)}
                     />

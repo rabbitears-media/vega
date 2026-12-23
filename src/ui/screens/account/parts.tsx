@@ -113,7 +113,7 @@ export function Row(p: {
               <Text style={[styles.rowValue, {color: detailColor(lit)}]}>{p.value}</Text>
             ) : null}
             {p.selected ? (
-              <Icon name="check" size={40} color={lit ? colors.ground : colors.accent} />
+              <Icon name="lucide:check" size={40} color={lit ? colors.ground : colors.accent} />
             ) : null}
           </>
         )}

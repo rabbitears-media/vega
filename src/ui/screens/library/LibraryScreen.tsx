@@ -219,7 +219,7 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
               onPress={() => toggle('filter')}>
               {(focused) => (
                 <>
-                  <Icon name="filter" size={36} color={ink(focused)} />
+                  <Icon name="lucide:list-filter" size={36} color={ink(focused)} />
                   <ControlText color={ink(focused)}>Filter</ControlText>
                   {active ? <Badge count={active} /> : null}
                 </>
@@ -251,12 +251,12 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
             onPress={() => toggle('sort')}>
             {(focused) => (
               <>
-                <Icon name="order" size={36} color={ink(focused)} />
+                <Icon name="lucide:arrow-up-down" size={36} color={ink(focused)} />
                 <ControlText color={faint(focused)}>Sort:</ControlText>
                 <ControlText color={ink(focused)}>
                   {SORTS.find((x) => x.key === library.sort)!.title}
                 </ControlText>
-                <Icon name="down" size={36} color={ink(focused)} />
+                <Icon name="lucide:chevron-down" size={36} color={ink(focused)} />
               </>
             )}
           </Control>
@@ -330,7 +330,7 @@ function PickMenu({pick, close, back}: {pick: Pick; close: MenuProps['close']; b
         <Item label={pick.name} hint={`Back to Filter`} onPress={back}>
           {(focused) => (
             <>
-              <Icon name="back" size={48} color={ink(focused, colors.accent)} />
+              <Icon name="lucide:chevron-left" size={48} color={ink(focused, colors.accent)} />
               <ItemText color={ink(focused, colors.accent)}>{pick.name}</ItemText>
             </>
           )}
@@ -384,7 +384,7 @@ function FilterMenu({library, picks, active, close}: MenuProps & {picks: Pick[];
             <>
               <ItemText color={ink(focused)}>{p.name}</ItemText>
               <ControlText color={faint(focused)}>{p.value ?? 'Any'}</ControlText>
-              <Icon name="ahead" size={48} color={ink(focused)} />
+              <Icon name="lucide:chevron-right" size={48} color={ink(focused)} />
             </>
           )}
         </Item>

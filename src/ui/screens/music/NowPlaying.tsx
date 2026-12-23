@@ -224,7 +224,7 @@ export function NowPlaying() {
                 )}
               </Focusable>
               <BareButton
-                icon="x"
+                icon="lucide:x"
                 label={`Remove ${entry.title} from Up next`}
                 hint="Removes it"
                 onPress={() => player.removeFromUpNext(entry)}

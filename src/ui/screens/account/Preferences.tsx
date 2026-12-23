@@ -240,7 +240,7 @@ function HomeRows(p: {
           <Button
             testID={`home-${row.kind}-up`}
             title={`Move ${rowLabel(row.kind)} up`}
-            icon="up"
+            icon="lucide:chevron-up"
             iconOnly
             disabled={i === 0}
             onPress={() => p.onSave(changeHomeRows(rows, i, 'up'))}
@@ -248,7 +248,7 @@ function HomeRows(p: {
           <Button
             testID={`home-${row.kind}-down`}
             title={`Move ${rowLabel(row.kind)} down`}
-            icon="down"
+            icon="lucide:chevron-down"
             iconOnly
             disabled={i === rows.length - 1}
             onPress={() => p.onSave(changeHomeRows(rows, i, 'down'))}

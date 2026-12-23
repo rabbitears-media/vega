@@ -315,7 +315,11 @@ export function Menu(p: {heading?: string; rows: Row[]}) {
                 <>
                   <View style={styles.check}>
                     {r.checked ? (
-                      <Icon name="check" size={30} color={focused ? colors.ground : colors.text} />
+                      <Icon
+                        name="lucide:check"
+                        size={30}
+                        color={focused ? colors.ground : colors.text}
+                      />
                     ) : null}
                   </View>
                   <View style={styles.rowText}>

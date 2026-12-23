@@ -6,6 +6,7 @@ import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {PLATFORM} from '../src/app/link';
 import type {Together} from '../src/app/together';
+import {Icon} from '../src/ui/icon';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {
@@ -211,7 +212,12 @@ test('the waiting card says how far along each device is, naming its device wher
       ]}
     />,
   );
-  expect(screen.getByText('✓  Avery (ready)')).toBeTruthy();
-  expect(screen.getByText('…  Helga · Kitchen (buffering)')).toBeTruthy();
-  expect(screen.getByText('…  Jason (not responding)')).toBeTruthy();
+  expect(screen.getByText('Avery (ready)')).toBeTruthy();
+  expect(screen.getByText('Helga · Kitchen (buffering)')).toBeTruthy();
+  expect(screen.getByText('Jason (not responding)')).toBeTruthy();
+  expect(screen.UNSAFE_getAllByType(Icon).map((i) => i.props.name)).toEqual([
+    'lucide:check',
+    'lucide:ellipsis',
+    'lucide:ellipsis',
+  ]);
 });

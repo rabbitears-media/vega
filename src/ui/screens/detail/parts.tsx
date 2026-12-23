@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import type {Item} from '../../../app/detail';
 import {Focusable, FocusRow} from '../../focus';
-import {Icon, type IconName} from '../../icon';
+import {Icon} from '../../icon';
+import type {LucideName} from '../../lucide';
 import {Tile as LibraryTile} from '../library/Tile';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -197,10 +198,16 @@ export function Choices(p: {
             onPress={r.onPress}>
             {(focused) => (
               <View style={styles.choiceLine}>
-                <Text style={[styles.choiceText, focused && styles.choiceTextOn]}>
-                  {r.selected ? '✓  ' : ''}
-                  {r.title}
-                </Text>
+                <View style={styles.choiceTitle}>
+                  {r.selected ? (
+                    <Icon
+                      name="lucide:check"
+                      size={type.heading - 6}
+                      color={focused ? colors.ground : colors.text}
+                    />
+                  ) : null}
+                  <Text style={[styles.choiceText, focused && styles.choiceTextOn]}>{r.title}</Text>
+                </View>
                 {r.detail ? <Text style={styles.line}>{r.detail}</Text> : null}
               </View>
             )}
@@ -222,13 +229,21 @@ export function KeyValue(p: {name: string; children: ReactNode}) {
   );
 }
 
+/** The icon names the core package's format line speaks, as the Lucide icons that draw them. */
+const FORMAT_ICON: Record<string, LucideName> = {
+  tv: 'monitor',
+  sun: 'sun',
+  vol: 'volume-2',
+  cc: 'captions',
+};
+
 /** What Play's file offers, each part a dim icon and its words. */
 export function FormatLine(p: {parts: {icon: string; text: string}[]}) {
   return (
     <View style={styles.format}>
       {p.parts.map((part) => (
         <View key={part.icon} style={styles.formatPart}>
-          <Icon name={part.icon as IconName} size={32} color={colors.dim} />
+          <Icon name={`lucide:${FORMAT_ICON[part.icon]}`} size={32} color={colors.dim} />
           <Text style={styles.formatText}>{part.text}</Text>
         </View>
       ))}
@@ -342,6 +357,7 @@ const styles = sheet({
   indent: {marginLeft: 40},
   rowOn: {backgroundColor: colors.focus},
   choiceLine: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  choiceTitle: {flexDirection: 'row', alignItems: 'center', gap: 12},
   choiceText: {color: colors.text, fontSize: type.heading - 6, fontWeight: '600'},
   choiceTextOn: {color: colors.ground},
   kv: {flexDirection: 'row', paddingVertical: 8},
