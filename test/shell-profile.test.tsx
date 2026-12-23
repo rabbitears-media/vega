@@ -1,5 +1,5 @@
 // The avatar on the shell's bar opens the profile menu, as on Android TV and Apple TV: Switch
-// profile, Preferences and Sign out, in that order, under the avatar; Back closes it.
+// profile, Settings and Sign out, in that order, under the avatar; Back closes it.
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
@@ -67,23 +67,23 @@ async function draw() {
 const avatar = () => screen.getByLabelText('Profile: Ada');
 const menu = () =>
   screen
-    .queryAllByLabelText(/^(Switch profile|Preferences|Sign out)$/)
+    .queryAllByLabelText(/^(Switch profile|Settings|Sign out)$/)
     .map((b) => b.props.accessibilityLabel ?? b.props['aria-label']);
 
 test('the avatar opens the profile menu in order, and Back closes it', async () => {
   await draw();
   expect(menu()).toEqual([]);
   fireEvent.press(avatar());
-  expect(menu()).toEqual(['Switch profile', 'Preferences', 'Sign out']);
+  expect(menu()).toEqual(['Switch profile', 'Settings', 'Sign out']);
   act(() => pressBack());
   expect(menu()).toEqual([]);
   expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([]);
 });
 
-test('the profile menu opens Preferences, switches profile and signs out', async () => {
+test('the profile menu opens Settings, switches profile and signs out', async () => {
   const calls = await draw();
   fireEvent.press(avatar());
-  fireEvent.press(screen.getByLabelText('Preferences'));
+  fireEvent.press(screen.getByLabelText('Settings'));
   expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual(['preferences']);
   expect(menu()).toEqual([]);
   act(() => pressBack());

@@ -261,7 +261,7 @@ function ProfileMenu() {
   const [closed, setClosed] = useState(false);
   const entries = [
     {title: 'Switch profile', run: () => model.switchProfile()},
-    {title: 'Preferences', run: () => nav.push({name: 'preferences'})},
+    {title: 'Settings', run: () => nav.push({name: 'preferences'})},
     {title: 'Sign out', danger: true, run: () => model.signOut()},
   ];
   return (

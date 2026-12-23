@@ -98,7 +98,7 @@ test('a tab shown again, or uncovered by Back, is drawn at once without reading 
   expect(read).not.toHaveBeenCalled();
   // A screen pushed over the tab covers it; Back uncovers it as it was.
   fireEvent.press(screen.getByLabelText('Profile: Ada'));
-  await act(async () => fireEvent.press(screen.getByLabelText('Preferences')));
+  await act(async () => fireEvent.press(screen.getByLabelText('Settings')));
   expect(screen.queryByText('9 movies')).toBeNull();
   read.mockClear();
   await act(async () => pressBack());

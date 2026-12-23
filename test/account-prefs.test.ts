@@ -5,14 +5,14 @@ import type {Schemas} from '@rabbit-ears/core';
 import {
   ProfileMemory,
   SECTIONS,
+  avatarControls,
   changeHomeRows,
   householdPage,
   languageChoices,
   nextSkip,
   readProfile,
   savePreferences,
-  sectionSummary,
-  sections,
+  groups,
   type PrefsHost,
 } from '../src/app/account';
 import type {Profile} from '../src/app/model';
@@ -174,29 +174,58 @@ test('skip amounts cycle through the server’s four and back, and languages kee
   expect(languageChoices(undefined)).toEqual([]);
 });
 
-test('a kid sees Browsing, Playback, What’s new and Troubleshooting, and Household only shows where there is one', () => {
-  expect(sections(true, true)).toEqual(['browsing', 'playback', 'whats-new', 'troubleshooting']);
-  expect(sections(false, false)).toEqual([
-    'browsing',
-    'playback',
-    'device',
-    'whats-new',
-    'troubleshooting',
+test('Settings groups its sections, each group alphabetical, and Household shows only where there is one', () => {
+  const credits = ['credits', 'troubleshooting', 'whats-new'];
+  expect(groups(false, true)).toEqual([
+    ['browsing', 'playback'],
+    ['account', 'household', 'device'],
+    credits,
   ]);
-  expect(sections(false, true)).toContain('household');
-  expect(SECTIONS.device.title).toBe('This Fire TV');
+  expect(groups(false, false)[1]).toEqual(['account', 'device']);
+  expect(groups(true, true)).toEqual([['browsing', 'playback'], ['account'], credits]);
+  const titles = groups(false, true).map((g) => g.map((s) => SECTIONS[s].title));
+  for (const g of titles) expect(g).toEqual([...g].sort());
 });
 
-test('a section’s summary names what it is set to', () => {
-  const memory = new ProfileMemory({get: () => '1', set: () => {}});
-  const s = {kind: 'adult', hideKidsContent: true, skipForward: 30, skipBack: 10} as never;
-  expect(sectionSummary('browsing', s, memory)).toBe('Kids’ content hidden');
-  expect(
-    sectionSummary('browsing', {...(s as object), kind: 'kid'} as never, memory),
-  ).toBeUndefined();
-  expect(sectionSummary('playback', s, memory)).toBe('30 s ahead, 10 s back');
-  expect(sectionSummary('device', s, memory)).toBe('Remember profile on');
-  expect(sectionSummary('household', s, memory, 'Avery’s')).toBe('Avery’s');
+test('the device section is This TV', () => {
+  expect(SECTIONS.device.title).toBe('This TV');
+});
+
+test('the Gravatar switch and the monogram picker follow the server, the adult’s switch and the kind', () => {
+  const show = (gravatar: boolean, kind: 'adult' | 'kid', useGravatar: boolean) =>
+    avatarControls(gravatar, kind, useGravatar);
+  expect(show(true, 'adult', true)).toEqual({gravatar: true, colors: false});
+  expect(show(true, 'adult', false)).toEqual({gravatar: true, colors: true});
+  expect(show(false, 'adult', true)).toEqual({gravatar: false, colors: true});
+  expect(show(false, 'adult', false)).toEqual({gravatar: false, colors: true});
+  expect(show(true, 'kid', true)).toEqual({gravatar: false, colors: true});
+  expect(show(false, 'kid', false)).toEqual({gravatar: false, colors: true});
+});
+
+test('an adult’s Gravatar switch and color are saved in the replica and queued as sent', async () => {
+  const replica = await fixture.v1(async (db) => account(db, 1, 'Avery'));
+  const h = host(replica);
+  expect((await readProfile(h, avery)).useGravatar).toBe(true);
+  await savePreferences(h, avery, {useGravatar: false, color: '#2E6B5B'});
+  expect(await readProfile(h, avery)).toMatchObject({useGravatar: false, color: '#2E6B5B'});
+  const [action] = await replica.read((db) => db.all('SELECT body FROM queue.action'));
+  expect(JSON.parse(String(action.body))).toEqual({useGravatar: false, color: '#2E6B5B'});
+});
+
+test('a kid’s own color is saved in the replica and queued', async () => {
+  const replica = await fixture.v1(async (db) => account(db, 3, 'Sam', 'kid'));
+  const sam = {id: uid(3), name: 'Sam', kind: 'kid'} as Profile;
+  const h = host(replica);
+  await savePreferences(h, sam, {color: '#6B2E5A'});
+  expect((await readProfile(h, sam)).color).toBe('#6B2E5A');
+  const [action] = await replica.read((db) =>
+    db.all('SELECT operation_id, path, body FROM queue.action'),
+  );
+  expect(action).toMatchObject({
+    operation_id: 'setProfilePreferences',
+    path: `/profiles/${uid(3)}/preferences`,
+  });
+  expect(JSON.parse(String(action.body))).toEqual({color: '#6B2E5A'});
 });
 
 const member = (n: number, name: string, extra: Partial<Profile> = {}) =>

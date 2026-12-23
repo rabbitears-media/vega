@@ -1,7 +1,7 @@
 // The account screens drawn for Avery (1), an adult of household 7 with Sam
 // (3), a kid; Fran (9) of another household is only visiting.
 import type {Schemas} from '@rabbit-ears/core';
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {ScrollView, StyleSheet, Text} from 'react-native';
 import type {AppModel, Profile} from '../src/app/model';
@@ -12,9 +12,10 @@ import {NavProvider, useNav} from '../src/ui/nav';
 import {changelog} from '../src/app/account';
 import * as account from '../src/ui/screens/account';
 import entries from '../changelog-vega.json';
+import {Icon} from '../src/ui/icon';
 import {colors} from '../src/ui/theme';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, account as insertAccount, uid} from './support/fixture';
+import {Fixture, account as insertAccount, poke, uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
 
@@ -97,30 +98,125 @@ const mount = (model: AppModel, ui: React.ReactNode) =>
 
 const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
 
-test('Preferences lists an adult’s sections with what each is set to, and opens What’s new', async () => {
+const groupsShown = () =>
+  screen.getAllByTestId(/^group-\d$/).map((g) =>
+    within(g)
+      .getAllByTestId(/^section-/)
+      .map((r) => r.props.testID.slice(8)),
+  );
+
+test('Settings lists an adult’s sections in three groups, without a summary, and opens What’s new', async () => {
   const {model} = await appModel();
   mount(model, <account.Preferences />);
-  expect(await screen.findByText('Browsing')).toBeTruthy();
-  for (const t of ['Playback', 'This Fire TV', 'Household', 'What’s new', 'Troubleshooting'])
+  expect(await screen.findByText('Settings')).toBeTruthy();
+  expect(groupsShown()).toEqual([
+    ['browsing', 'playback'],
+    ['account', 'household', 'device'],
+    ['credits', 'troubleshooting', 'whats-new'],
+  ]);
+  for (const t of ['Browsing', 'Account', 'Household', 'This TV', 'Credits', 'What’s new'])
     expect(screen.getByText(t)).toBeTruthy();
-  await waitFor(() => expect(screen.getByText('Kids’ content shown')).toBeTruthy());
-  expect(screen.getByText('10 s ahead, 10 s back')).toBeTruthy();
+  // A glyph colored by its group, then the row's chevron.
+  const glyph = (s: string) =>
+    within(screen.getByTestId(`section-${s}`))
+      .UNSAFE_getAllByType(Icon)
+      .map((i) => [i.props.name, i.props.color]);
+  const [blue, gold, grey] = ['#7fb0e8', '#f2b33d', '#c7c7cc'];
+  const chevron = ['chevron-right', expect.anything()];
+  expect(glyph('browsing')).toEqual([['layout-grid', blue], chevron]);
+  expect(glyph('playback')[0]).toEqual(['circle-play', blue]);
+  expect(glyph('account')[0]).toEqual(['circle-user-round', gold]);
+  expect(glyph('household')[0]).toEqual(['house', gold]);
+  expect(glyph('device')[0]).toEqual(['tv', gold]);
+  expect(glyph('credits')[0]).toEqual(['scroll-text', grey]);
+  expect(glyph('troubleshooting')[0]).toEqual(['wrench', grey]);
+  expect(glyph('whats-new')[0]).toEqual(['sparkles', grey]);
+  expect(screen.queryByText('Preferences')).toBeNull();
+  expect(screen.queryByText(/Kids’ content|s ahead/)).toBeNull();
   fireEvent.press(screen.getByTestId('section-whats-new'));
   expect(pushed()).toEqual([{name: 'whats-new'}]);
 });
 
 // Switching profile and signing out are the profile menu's, as on the other TV clients.
-test('Preferences offers a kid Browsing, Playback, What’s new and Troubleshooting, and nothing else', async () => {
+test('Settings gives a kid Account alone of its group', async () => {
   const {model} = await appModel(profiles[1]);
   mount(model, <account.Preferences />);
   expect(await screen.findByText('Playback')).toBeTruthy();
-  for (const t of ['Browsing', 'What’s new', 'Troubleshooting'])
-    expect(screen.getByText(t)).toBeTruthy();
-  for (const t of ['This Fire TV', 'Household', 'Switch profile', 'Sign out'])
+  expect(groupsShown()).toEqual([
+    ['browsing', 'playback'],
+    ['account'],
+    ['credits', 'troubleshooting', 'whats-new'],
+  ]);
+  for (const t of ['Household', 'This TV', 'Switch profile', 'Sign out'])
     expect(screen.queryByText(t)).toBeNull();
   fireEvent.press(screen.getByTestId('section-browsing'));
   expect(await screen.findByText('Home rows')).toBeTruthy();
   expect(screen.queryByText('Hide kids’ content')).toBeNull();
+});
+
+test('Credits opens its own screen', async () => {
+  const {model} = await appModel();
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-credits'));
+  expect(pushed()).toEqual([{name: 'credits'}]);
+});
+
+// Server setting x the adult's switch x kind: which of the two controls the Account page offers.
+test.each([
+  ['the server offers Gravatar and the adult’s switch is on', true, true, 'adult', true, false],
+  ['the server offers Gravatar and the adult’s switch is off', true, false, 'adult', true, true],
+  ['the server has no Gravatar and the adult’s switch is on', false, true, 'adult', false, true],
+  ['the server has no Gravatar and the adult’s switch is off', false, false, 'adult', false, true],
+  ['a kid, with the server offering Gravatar', true, true, 'kid', false, true],
+  ['a kid, with the server not offering it', false, true, 'kid', false, true],
+])('Account: %s', async (_, server_, useGravatar, kind, gravatar, picker) => {
+  const who = kind === 'kid' ? profiles[1] : avery;
+  const {model, replica} = await appModel(who);
+  await poke(replica, (db) =>
+    db.run("UPDATE account SET no_gravatar = ? WHERE name = 'Avery'", [Number(!useGravatar)]),
+  );
+  (model.me as {gravatar: boolean}).gravatar = server_;
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-account'));
+  expect(await screen.findByTestId('account-avatar')).toBeTruthy();
+  expect(screen.getByText(who.name)).toBeTruthy();
+  expect(!!screen.queryByTestId('use-gravatar')).toBe(gravatar);
+  expect(!!screen.queryByText('Monogram color')).toBe(picker);
+  expect(screen.queryByText(/Shows the picture linked/)).toBeNull();
+  // On TVs Account holds the avatar's controls alone.
+  for (const t of ['Password', 'PIN', 'Delete account']) expect(screen.queryByText(t)).toBeNull();
+});
+
+test('Account: the Gravatar switch saves at once and brings the color picker back', async () => {
+  const {model, replica} = await appModel(avery);
+  (model.me as {gravatar: boolean}).gravatar = true;
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-account'));
+  expect(await screen.findByLabelText('Use Gravatar, On')).toBeTruthy();
+  expect(screen.queryByText('Monogram color')).toBeNull();
+  fireEvent.press(screen.getByTestId('use-gravatar'));
+  expect(await screen.findByLabelText('Use Gravatar, Off')).toBeTruthy();
+  expect(screen.getByText('Monogram color')).toBeTruthy();
+  const [row] = await replica.read((db) =>
+    db.all('SELECT no_gravatar FROM account WHERE name = ?', ['Avery']),
+  );
+  expect(row).toEqual({no_gravatar: 1});
+  const [action] = await replica.read((db) => db.all('SELECT body FROM queue.action'));
+  expect(JSON.parse(String(action.body))).toEqual({useGravatar: false});
+});
+
+test('Account: a kid picks their own color', async () => {
+  const {model, replica} = await appModel(profiles[1]);
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-account'));
+  fireEvent.press(await screen.findByTestId('color-6B2E5A'));
+  await waitFor(async () =>
+    expect(
+      await replica.read((db) => db.all('SELECT color FROM account WHERE name = ?', ['Sam'])),
+    ).toEqual([{color: '#6B2E5A'}]),
+  );
+  const [action] = await replica.read((db) => db.all('SELECT body FROM queue.action'));
+  expect(JSON.parse(String(action.body))).toEqual({color: '#6B2E5A'});
 });
 
 test('Troubleshooting offers a kid none of its clear actions', async () => {
@@ -205,7 +301,7 @@ test('Home rows turn off and move, and Continue watching is not among them', asy
   expect(screen.getByTestId('home-next_up-up')).toBeTruthy();
 });
 
-test('This Fire TV remembers the profile and then offers to skip its PIN', async () => {
+test('This TV remembers the profile and then offers to skip its PIN', async () => {
   const {model, kept} = await appModel();
   mount(model, <account.Preferences />);
   fireEvent.press(await screen.findByTestId('section-device'));

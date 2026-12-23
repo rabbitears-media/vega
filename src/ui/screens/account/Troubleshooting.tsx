@@ -1,4 +1,4 @@
-// Preferences → Troubleshooting: this Fire TV's details, a way to send them
+// Settings → Troubleshooting: this Fire TV's details, a way to send them
 // to the server's admin, and, for an adult, what can be cleared, each
 // confirmed first. Each detail takes the remote's focus, so the list scrolls
 // to the next.

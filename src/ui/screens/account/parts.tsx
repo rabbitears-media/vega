@@ -5,7 +5,7 @@ import {color} from '@rabbit-ears/core/data';
 import React, {useEffect, type ReactNode} from 'react';
 import {BackHandler, Dimensions, ScrollView, Text, View, type ViewStyle} from 'react-native';
 import {Focusable} from '../../focus';
-import {Icon} from '../../icon';
+import {Icon, type IconName} from '../../icon';
 import {colors, gutter, type, sheet} from '../../theme';
 
 /** Calls back on the remote's Back while this screen shows, ahead of the screen under it. */
@@ -120,6 +120,49 @@ export function Row(p: {
       </Focusable>
       <View style={styles.divider} />
     </View>
+  );
+}
+
+/** A card of rows, each set off from the next by a rule. */
+export function Group(p: {testID?: string; children: ReactNode}) {
+  return (
+    <View testID={p.testID} style={styles.group}>
+      {p.children}
+    </View>
+  );
+}
+
+/** A row of a Group: a glyph in its group's color, the name, and a chevron. `last` has no rule under it. */
+export function SectionRow(p: {
+  title: string;
+  icon: IconName;
+  tint: string;
+  last?: boolean;
+  preferred?: boolean;
+  testID?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Focusable
+      testID={p.testID}
+      label={p.title}
+      hint={p.title}
+      preferred={p.preferred}
+      onPress={p.onPress}
+      style={styles.sectionRow}
+      focusedStyle={styles.rowFocused}>
+      {(lit) => (
+        <>
+          <View style={styles.glyph}>
+            <Icon name={p.icon} size={44} color={p.tint} />
+          </View>
+          <View style={[styles.sectionBody, !p.last && styles.sectionRule, lit && styles.noRule]}>
+            <Text style={[styles.rowTitle, lit && styles.onLight]}>{p.title}</Text>
+            <Icon name="chevron-right" size={36} color={lit ? colors.ground : colors.secondary} />
+          </View>
+        </>
+      )}
+    </Focusable>
   );
 }
 
@@ -288,6 +331,26 @@ export const styles = sheet({
   rowDetail: {color: colors.secondary, fontSize: type.body},
   callout: {color: '#ff9f0a', fontSize: type.body},
   divider: {height: 2, backgroundColor: 'rgba(255,255,255,0.08)'},
+  group: {backgroundColor: colors.raised, borderRadius: 22, marginBottom: 34},
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    minHeight: 96,
+    paddingLeft: 26,
+    borderRadius: 22,
+  },
+  glyph: {width: 44, alignItems: 'center', justifyContent: 'center', marginRight: 24},
+  sectionBody: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingRight: 30,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  sectionRule: {borderBottomColor: 'rgba(255,255,255,0.08)'},
+  noRule: {borderBottomColor: 'transparent'},
   separator: {
     height: 4,
     backgroundColor: 'rgba(255,255,255,0.24)',

@@ -1,14 +1,16 @@
-// Preferences: a row for each section with what it is set to, opening its
-// page; a section's page holds its settings. What's new and Troubleshooting
-// are screens of their own. The profile's settings save at once, in the
+// Settings: a row for each section, in groups, opening its page; a section's
+// page holds its settings. Credits, What's new and Troubleshooting are screens
+// of their own. The profile's settings save at once, in the
 // replica and to the server; the device's own stay on the device.
 import {CONTINUE_WATCHING} from '@rabbit-ears/core/copy';
 import {language} from '@rabbit-ears/core/format';
 import React, {useCallback, useEffect, useMemo, useReducer, useState} from 'react';
-import {Text, View} from 'react-native';
+import {Image, Text, View} from 'react-native';
 import {
   SECTIONS,
+  avatarControls,
   changeHomeRows,
+  groups,
   householdPage,
   languageChoices,
   nextSkip,
@@ -16,19 +18,43 @@ import {
   readProfile,
   rowLabel,
   savePreferences,
-  sectionSummary,
-  sections,
   trackLanguages,
   type Preferences as Patch,
   type ProfileSettings,
   type Section,
 } from '../../../app/account';
-import type {AppModel} from '../../../app/model';
+import type {AppModel, Profile} from '../../../app/model';
+import {PALETTE} from '@rabbit-ears/core/data';
 import {Button, Focusable} from '../../focus';
+import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, sheet, type} from '../../theme';
-import {Face, Heading, Row, SettingsPage, detailColor, styles as parts, useBack} from './parts';
+import {
+  Face,
+  Group,
+  Heading,
+  Row,
+  SectionRow,
+  SettingsPage,
+  detailColor,
+  styles as parts,
+  useBack,
+} from './parts';
+
+const ICONS: Record<Section, IconName> = {
+  browsing: 'layout-grid',
+  playback: 'circle-play',
+  account: 'circle-user-round',
+  household: 'house',
+  device: 'tv',
+  credits: 'scroll-text',
+  troubleshooting: 'wrench',
+  'whats-new': 'sparkles',
+};
+
+/** The glyph color of each group of sections, in order. */
+const GROUP_TINTS = ['#7fb0e8', '#f2b33d', '#c7c7cc'];
 
 /** The active profile's settings as the replica holds them, read again as it changes. */
 function useSettings(model: AppModel) {
@@ -62,6 +88,10 @@ export function Preferences() {
   const profile = model.profile;
   const kid = (settings?.kind ?? profile?.kind) === 'kid';
   const household = householdPage(model.me, profile);
+  const open = (s: Section) =>
+    s === 'whats-new' || s === 'troubleshooting' || s === 'credits'
+      ? nav.push({name: s})
+      : setSection(s);
 
   const back = useMemo(
     () =>
@@ -82,28 +112,28 @@ export function Preferences() {
   if (!section)
     return (
       <SettingsPage
-        title="Preferences"
+        title="Settings"
         header={
           <View style={styles.profile}>
             <Face id={profile.id} name={profile.name} color={profile.color} size={112} />
             <Text style={styles.profileName}>{profile.name}</Text>
           </View>
         }>
-        {sections(kid, !!household).map((s, i) => (
-          <Row
-            key={s}
-            testID={`section-${s}`}
-            title={SECTIONS[s].title}
-            summary={sectionSummary(s, settings, memory, household?.name)}
-            preferred={i === 0}
-            onPress={() =>
-              s === 'whats-new'
-                ? nav.push({name: 'whats-new'})
-                : s === 'troubleshooting'
-                ? nav.push({name: 'troubleshooting'})
-                : setSection(s)
-            }
-          />
+        {groups(kid, !!household).map((group, g) => (
+          <Group key={g} testID={`group-${g}`}>
+            {group.map((s, i) => (
+              <SectionRow
+                key={s}
+                testID={`section-${s}`}
+                title={SECTIONS[s].title}
+                icon={ICONS[s]}
+                tint={GROUP_TINTS[g]}
+                last={i === group.length - 1}
+                preferred={g === 0 && i === 0}
+                onPress={() => open(s)}
+              />
+            ))}
+          </Group>
         ))}
       </SettingsPage>
     );
@@ -178,6 +208,9 @@ export function Preferences() {
           />
         </>
       ) : null}
+      {section === 'account' && settings ? (
+        <AvatarCard model={model} profile={profile} settings={settings} onSave={save} />
+      ) : null}
       {section === 'device' ? (
         <>
           <Row
@@ -215,6 +248,67 @@ export function Preferences() {
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </SettingsPage>
+  );
+}
+
+/**
+ * The profile's avatar and name; the adult's Gravatar switch while the server offers
+ * Gravatar; and the monogram's colors whenever no Gravatar picture stands in for it.
+ */
+function AvatarCard(p: {
+  model: AppModel;
+  profile: Profile;
+  settings: ProfileSettings;
+  onSave: (patch: Patch) => void;
+}) {
+  const {profile, settings} = p;
+  const show = avatarControls(!!p.model.me?.gravatar, settings.kind, settings.useGravatar);
+  const picture = !show.colors ? p.model.image(profile.avatarUrl) : undefined;
+  const color = settings.color ?? profile.color;
+  return (
+    <View testID="account-avatar">
+      <View style={styles.profile}>
+        {picture ? (
+          <Image source={picture} aria-label={profile.name} style={styles.picture} />
+        ) : (
+          <Face id={profile.id} name={profile.name} color={color} size={112} />
+        )}
+        <Text style={styles.profileName}>{profile.name}</Text>
+      </View>
+      {show.gravatar ? (
+        <Row
+          testID="use-gravatar"
+          preferred
+          title="Use Gravatar"
+          on={settings.useGravatar}
+          onPress={() => p.onSave({useGravatar: !settings.useGravatar})}
+        />
+      ) : null}
+      {show.colors ? (
+        <View>
+          <Heading text="Monogram color" />
+          <View style={styles.swatches}>
+            {PALETTE.map(([hex, name], i) => (
+              <Focusable
+                key={hex}
+                testID={`color-${hex.slice(1)}`}
+                label={name}
+                hint="Monogram color"
+                preferred={!show.gravatar && i === 0}
+                onPress={() => p.onSave({color: hex})}
+                style={[styles.swatch, {backgroundColor: hex}]}
+                focusedStyle={styles.swatchFocused}>
+                {() =>
+                  hex.toLowerCase() === color?.toLowerCase() ? (
+                    <Icon name="check" size={40} color="#fff" />
+                  ) : null
+                }
+              </Focusable>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -334,6 +428,16 @@ function LanguagePicker(p: {
 
 const styles = sheet({
   profile: {flexDirection: 'row', alignItems: 'center', gap: 32, paddingLeft: 28, marginBottom: 12},
+  picture: {width: 112, height: 112, borderRadius: 56},
+  swatches: {flexDirection: 'row', flexWrap: 'wrap', gap: 26, marginLeft: 28, marginTop: 8},
+  swatch: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchFocused: {borderWidth: 6, borderColor: colors.focus, transform: [{scale: 1.15}]},
   profileName: {color: colors.text, fontSize: type.body, fontWeight: '600'},
   householdName: {color: colors.text, fontSize: type.body, fontWeight: '600', marginLeft: 28},
   note: {color: colors.secondary, fontSize: type.body, marginTop: 16, marginLeft: 28},

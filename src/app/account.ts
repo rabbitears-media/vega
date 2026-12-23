@@ -22,6 +22,8 @@ export const SKIPS: SkipSeconds[] = [10, 20, 30, 60];
 /** What Preferences shows of the active profile. */
 export interface ProfileSettings {
   kind: Profile['kind'];
+  color?: string;
+  useGravatar: boolean;
   hideKidsContent: boolean;
   autoplay: boolean;
   skipForward: SkipSeconds;
@@ -46,6 +48,8 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
   const kept = (host.me?.profiles.find((p) => p.id === profile.id) ?? profile) as Profile;
   const fromMe = (): ProfileSettings => ({
     kind: kept.kind,
+    color: kept.color,
+    useGravatar: kept.useGravatar !== false,
     hideKidsContent: kept.hideKidsContent === true,
     autoplay: kept.autoplay !== false,
     skipForward: kept.skipForwardSeconds ?? 10,
@@ -58,7 +62,7 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
   try {
     const rows = await replica.read((db) =>
       db.all(
-        'SELECT kind, hide_kids_content, no_autoplay, skip_forward_seconds, skip_back_seconds, ' +
+        'SELECT kind, color, no_gravatar, hide_kids_content, no_autoplay, skip_forward_seconds, skip_back_seconds, ' +
           `audio_language, subtitle_language FROM account WHERE id = ${ID}`,
         [profile.id],
       ),
@@ -67,6 +71,8 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
     const r = rows[0];
     return {
       kind: r.kind as Profile['kind'],
+      color: r.color ? String(r.color) : undefined,
+      useGravatar: Number(r.no_gravatar) !== 1,
       hideKidsContent: Number(r.hide_kids_content) === 1,
       autoplay: Number(r.no_autoplay) !== 1,
       skipForward: Number(r.skip_forward_seconds ?? 10) as SkipSeconds,
@@ -138,6 +144,7 @@ export async function savePreferences(
 /** The replica's column each scalar preference lands in, with its stored form. */
 const COLUMNS: [keyof Preferences, string, (v: unknown) => string | number | null][] = [
   ['color', 'color', String],
+  ['useGravatar', 'no_gravatar', (v) => Number(!v)],
   ['hideKidsContent', 'hide_kids_content', Number],
   ['autoplay', 'no_autoplay', (v) => Number(!v)],
   ['skipForwardSeconds', 'skip_forward_seconds', Number],
@@ -183,63 +190,63 @@ export function languageChoices(listed: string[] | undefined, current?: string):
   return [...codes].sort();
 }
 
-/**
- * Preferences' top-level sections, in order: a kid's Browsing, Playback, What's new and
- * Troubleshooting alone; Household only where there is one to show.
- */
+/** Settings' sections: a kid has Account alone of its group; Household shows only where there is one. */
 export type Section =
   | 'browsing'
   | 'playback'
-  | 'device'
+  | 'account'
   | 'household'
-  | 'whats-new'
-  | 'troubleshooting';
+  | 'device'
+  | 'credits'
+  | 'troubleshooting'
+  | 'whats-new';
 
-export const SECTIONS: Record<Section, {title: string; detail: string}> = {
+export const SECTIONS: Record<Section, {title: string; detail?: string}> = {
   browsing: {
     title: 'Browsing',
     detail: 'What you browse, and which rows Home shows in what order.',
   },
-  playback: {title: 'Playback', detail: 'Autoplay, and how far a click on the remote jumps.'},
-  device: {title: 'This Fire TV', detail: 'For every profile on this Fire TV.'},
-  household: {title: 'Household', detail: 'The adults and kids of this household.'},
-  'whats-new': {title: 'What’s new', detail: 'What each update of Rabbit Ears changed on Fire TV.'},
+  playback: {
+    title: 'Playback',
+    detail: 'Autoplay, and how far a click on the remote jumps.',
+  },
+  account: {title: 'Account'},
+  household: {
+    title: 'Household',
+    detail: 'The adults and kids of this household.',
+  },
+  device: {title: 'This TV', detail: 'For every profile on this Fire TV.'},
+  credits: {title: 'Credits'},
   troubleshooting: {
     title: 'Troubleshooting',
     detail: 'This Fire TV’s details for your server’s admin, and ways to start over.',
   },
+  'whats-new': {
+    title: 'What’s new',
+    detail: 'What each update of Rabbit Ears changed on Fire TV.',
+  },
 };
 
-export function sections(kid: boolean, household: boolean): Section[] {
-  return kid
-    ? ['browsing', 'playback', 'whats-new', 'troubleshooting']
-    : (Object.keys(SECTIONS) as Section[]).filter((s) => s !== 'household' || household);
+/** The sections in the groups Settings sets apart, each group alphabetical. */
+export function groups(kid: boolean, household: boolean): Section[][] {
+  return [
+    ['browsing', 'playback'],
+    kid ? ['account'] : household ? ['account', 'household', 'device'] : ['account', 'device'],
+    ['credits', 'troubleshooting', 'whats-new'],
+  ];
 }
 
-/** What the section is set to, beside its name; none where it has nothing to name. */
-export function sectionSummary(
-  section: Section,
-  s: ProfileSettings | undefined,
-  memory: ProfileMemory,
-  household?: string,
-): string | undefined {
-  switch (section) {
-    case 'browsing':
-      return s?.kind === 'adult'
-        ? s.hideKidsContent
-          ? 'Kids’ content hidden'
-          : 'Kids’ content shown'
-        : undefined;
-    case 'playback':
-      return s && `${s.skipForward} s ahead, ${s.skipBack} s back`;
-    case 'device':
-      return `Remember profile ${memory.remember ? 'on' : 'off'}`;
-    case 'household':
-      return household;
-    case 'whats-new':
-    case 'troubleshooting':
-      return undefined;
-  }
+/**
+ * Which of Account's avatar controls show: the Gravatar switch for an adult while the server
+ * offers Gravatar, and the monogram's colors whenever no Gravatar picture stands in for it.
+ */
+export function avatarControls(
+  gravatar: boolean,
+  kind: Profile['kind'],
+  useGravatar: boolean,
+): {gravatar: boolean; colors: boolean} {
+  const offered = gravatar && kind === 'adult';
+  return {gravatar: offered, colors: !(offered && useGravatar)};
 }
 
 export interface HouseholdPage {
