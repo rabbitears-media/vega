@@ -59,7 +59,7 @@ export function Artist({params}: {params: Params}) {
         <View style={styles.buttons}>
           <Button
             title="Play"
-            icon="play"
+            icon="lucide:play-filled"
             primary
             preferred
             disabled={!player}
@@ -67,7 +67,7 @@ export function Artist({params}: {params: Params}) {
           />
           <Button
             iconOnly
-            icon="shuffle"
+            icon="lucide:shuffle"
             title="Shuffle"
             hint="Shuffles the artist"
             disabled={!player}

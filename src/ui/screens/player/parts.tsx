@@ -261,7 +261,7 @@ export function ControlButton(p: {
 export function StationPause() {
   return (
     <View accessible aria-label="Pause" aria-disabled style={[styles.control, styles.inert]}>
-      <Icon name="pause" size={44} color={colors.text} />
+      <Icon name="lucide:pause-filled" size={44} color={colors.text} />
     </View>
   );
 }

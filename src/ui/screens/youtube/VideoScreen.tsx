@@ -79,7 +79,7 @@ export function VideoScreen({params}: {params: Params}) {
               <FocusRow style={h.actions}>
                 <Button
                   title={video.positionMs > 0 && !video.watched ? 'Resume' : 'Play'}
-                  icon="play"
+                  icon="lucide:play-filled"
                   primary
                   preferred
                   hint="Plays the video"

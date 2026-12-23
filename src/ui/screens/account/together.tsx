@@ -123,7 +123,7 @@ function Lobby({together: t}: {together: TogetherModel}) {
         <Button
           title={PLAY_TOGETHER}
           primary
-          icon="play"
+          icon="lucide:play-filled"
           preferred
           onPress={() => t.playTogether()}
         />

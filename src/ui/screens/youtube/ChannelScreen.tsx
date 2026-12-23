@@ -94,7 +94,7 @@ export function ChannelScreen({params}: {params: Params}) {
         {target ? (
           <Button
             title={target.resume ? 'Resume' : 'Play'}
-            icon="play"
+            icon="lucide:play-filled"
             primary
             preferred
             hint={target.resume ? 'Resumes the video in progress' : 'Plays the newest video'}

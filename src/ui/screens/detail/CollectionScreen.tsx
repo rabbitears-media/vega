@@ -186,7 +186,7 @@ export function Collection({params}: {params: Params}) {
               <>
                 <Button
                   primary
-                  icon="play"
+                  icon="lucide:play-filled"
                   title={resumes ? 'Resume' : 'Play'}
                   onPress={() => play(index)}
                 />
@@ -200,7 +200,7 @@ export function Collection({params}: {params: Params}) {
             {run.length ? (
               <Button
                 iconOnly
-                icon="shuffle"
+                icon="lucide:shuffle"
                 title="Shuffle"
                 onPress={() =>
                   nav.push(playRoute({id: run[0].id, positionMs: 0, run: run.map((m) => m.id)}))

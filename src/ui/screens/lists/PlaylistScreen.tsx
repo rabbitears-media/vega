@@ -154,7 +154,7 @@ export function PlaylistScreen({params}: {params: Params}) {
         {order.length ? (
           <Button
             title={play.label}
-            icon="play"
+            icon="lucide:play-filled"
             primary
             preferred
             hint={music ? 'Plays the playlist' : play.span ?? 'Plays the playlist'}
@@ -167,7 +167,7 @@ export function PlaylistScreen({params}: {params: Params}) {
           </Text>
         ) : null}
         {order.length ? (
-          <Button title="Shuffle" icon="shuffle" iconOnly onPress={() => playAll(true)} />
+          <Button title="Shuffle" icon="lucide:shuffle" iconOnly onPress={() => playAll(true)} />
         ) : null}
         {!music && marked && order.length ? (
           <WatchedButton
@@ -284,7 +284,7 @@ function Row(p: {
         <>
           <View style={styles.number}>
             {p.current ? (
-              <Icon name="play" size={28} color={focused ? colors.ground : colors.accent} />
+              <Icon name="lucide:play-filled" size={28} color={focused ? colors.ground : colors.accent} />
             ) : (
               <Text style={[styles.numberText, focused && styles.onLight]}>
                 {String(entry.position + 1)}

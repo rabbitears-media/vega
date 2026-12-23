@@ -441,7 +441,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
                 <Button
                   preferred
                   primary
-                  icon="play"
+                  icon="lucide:play-filled"
                   title={resuming ? 'Resume' : 'Play'}
                   onPress={() => play()}
                 />
@@ -587,7 +587,7 @@ function ContainerControls(p: {
     <Button
       preferred={p.preferred}
       primary
-      icon="play"
+      icon="lucide:play-filled"
       title={target.resume ? 'Resume' : 'Play'}
       onPress={() => go.play({id: target.episode.id})}
     />
@@ -602,7 +602,7 @@ function ContainerControls(p: {
       {shuffle.length ? (
         <Button
           iconOnly
-          icon="shuffle"
+          icon="lucide:shuffle"
           title="Shuffle"
           onPress={() => go.play({id: shuffle[0].id, positionMs: 0, run: shuffle.map((e) => e.id)})}
         />

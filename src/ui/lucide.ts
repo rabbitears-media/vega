@@ -6,8 +6,16 @@ export type LucideName =
   | 'circle-user-round'
   | 'house'
   | 'layout-grid'
+  | 'pause-filled'
+  | 'play-filled'
+  | 'repeat'
+  | 'repeat-1'
   | 'scroll-text'
+  | 'shuffle'
+  | 'skip-back-filled'
+  | 'skip-forward-filled'
   | 'sparkles'
+  | 'square-filled'
   | 'tv'
   | 'wrench';
 
@@ -45,6 +53,32 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
     ['rect', {width: '7', height: '7', x: '14', y: '14', rx: '1'}],
     ['rect', {width: '7', height: '7', x: '3', y: '14', rx: '1'}],
   ],
+  'pause-filled': [
+    ['rect', {x: '14', y: '3', width: '5', height: '18', rx: '1', fill: 'currentColor'}],
+    ['rect', {x: '5', y: '3', width: '5', height: '18', rx: '1', fill: 'currentColor'}],
+  ],
+  'play-filled': [
+    [
+      'path',
+      {
+        d: 'M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z',
+        fill: 'currentColor',
+      },
+    ],
+  ],
+  repeat: [
+    ['path', {d: 'm17 2 4 4-4 4'}],
+    ['path', {d: 'M3 11v-1a4 4 0 0 1 4-4h14'}],
+    ['path', {d: 'm7 22-4-4 4-4'}],
+    ['path', {d: 'M21 13v1a4 4 0 0 1-4 4H3'}],
+  ],
+  'repeat-1': [
+    ['path', {d: 'm17 2 4 4-4 4'}],
+    ['path', {d: 'M3 11v-1a4 4 0 0 1 4-4h14'}],
+    ['path', {d: 'm7 22-4-4 4-4'}],
+    ['path', {d: 'M21 13v1a4 4 0 0 1-4 4H3'}],
+    ['path', {d: 'M11 10h1v4'}],
+  ],
   'scroll-text': [
     ['path', {d: 'M15 12h-5'}],
     ['path', {d: 'M15 8h-5'}],
@@ -53,6 +87,33 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
       'path',
       {
         d: 'M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3',
+      },
+    ],
+  ],
+  shuffle: [
+    ['path', {d: 'm18 14 4 4-4 4'}],
+    ['path', {d: 'm18 2 4 4-4 4'}],
+    ['path', {d: 'M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22'}],
+    ['path', {d: 'M2 6h1.972a4 4 0 0 1 3.6 2.2'}],
+    ['path', {d: 'M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45'}],
+  ],
+  'skip-back-filled': [
+    [
+      'path',
+      {
+        d: 'M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z',
+        fill: 'currentColor',
+      },
+    ],
+    ['path', {d: 'M3 20V4'}],
+  ],
+  'skip-forward-filled': [
+    ['path', {d: 'M21 4v16'}],
+    [
+      'path',
+      {
+        d: 'M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z',
+        fill: 'currentColor',
       },
     ],
   ],
@@ -66,6 +127,9 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
     ['path', {d: 'M20 2v4'}],
     ['path', {d: 'M22 4h-4'}],
     ['circle', {cx: '4', cy: '20', r: '2'}],
+  ],
+  'square-filled': [
+    ['rect', {width: '18', height: '18', x: '3', y: '3', rx: '2', fill: 'currentColor'}],
   ],
   tv: [
     ['path', {d: 'm17 2-5 5-5-5'}],

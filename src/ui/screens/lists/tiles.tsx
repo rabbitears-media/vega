@@ -175,7 +175,7 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
             {url ? null : <StationIdentity name={station.name} />}
             {onNow ? (
               <View style={styles.playMark}>
-                <Icon name="play" size={40} color="#ffffff" />
+                <Icon name="lucide:play-filled" size={40} color="#ffffff" />
               </View>
             ) : null}
             {fraction !== undefined ? (

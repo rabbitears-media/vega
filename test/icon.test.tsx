@@ -20,3 +20,8 @@ test('a Lucide icon draws its shapes stroked in its color', () => {
     {width: '20', height: '15', x: '2', y: '7', rx: '2', ...stroke},
   ]);
 });
+
+test('a filled Lucide icon fills its closed shapes in its color', () => {
+  const {UNSAFE_getAllByType} = render(<Icon name="lucide:play-filled" color="#123456" />);
+  expect(UNSAFE_getAllByType(Path).map((s) => s.props.fill)).toEqual(['#123456']);
+});

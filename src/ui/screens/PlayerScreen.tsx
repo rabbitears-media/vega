@@ -322,7 +322,7 @@ export function PlayerScreen({params}: {params: Params}) {
                     {c.next && !c.together ? (
                       <ControlButton
                         title="Next"
-                        icon="next"
+                        icon="lucide:skip-forward-filled"
                         onPress={() => c.playNext()}
                         onFocus={() => (onBar.current = false)}
                       />

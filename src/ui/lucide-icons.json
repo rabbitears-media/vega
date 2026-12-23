@@ -6,8 +6,16 @@
     "circle-user-round",
     "house",
     "layout-grid",
+    "pause:filled",
+    "play:filled",
+    "repeat",
+    "repeat-1",
     "scroll-text",
+    "shuffle",
+    "skip-back:filled",
+    "skip-forward:filled",
     "sparkles",
+    "square:filled",
     "tv",
     "wrench"
   ]
