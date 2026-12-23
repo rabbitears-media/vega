@@ -2,6 +2,7 @@
   {
     "date": "2026-12-23",
     "changes": [
+      "Needs Rabbit Ears server 0.58.0 or later.",
       "Preferences is now Settings, with its sections in groups (Browsing and Playback; Account, Household and This TV; Credits, Troubleshooting and What’s new) and an icon on each row.",
       "Settings has an Account page for your avatar. Turn on Use Gravatar, when your server offers it, to show your Gravatar picture; otherwise pick your Monogram color. Kids pick their own color there too.",
       "Credits in Settings thanks the services your server uses and lists the open-source software Rabbit Ears is built on, each opening to its license."
