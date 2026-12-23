@@ -195,7 +195,7 @@ export function Face(p: {
       </View>
       {p.locked ? (
         <View style={[styles.badge, {width: badge, height: badge, borderRadius: badge / 2}]}>
-          <Icon name="lock" size={28} color={colors.accent} />
+          <Icon name="lucide:lock-filled" size={28} color={colors.accent} />
         </View>
       ) : null}
     </View>

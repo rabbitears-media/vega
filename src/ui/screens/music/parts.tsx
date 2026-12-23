@@ -212,7 +212,7 @@ export function TrackRow(p: {
         )}
       </Focusable>
       <BareButton
-        icon={starred ? 'starOn' : 'star'}
+        icon={starred ? 'lucide:star-filled' : 'lucide:star'}
         label={starred ? 'Starred' : 'Star'}
         hint={starred ? 'Takes the star off' : 'Puts a star on it'}
         on={starred}
