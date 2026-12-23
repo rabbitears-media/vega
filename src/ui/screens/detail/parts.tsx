@@ -2,6 +2,7 @@
 // controls row, and the list that stands in for a page while one is chosen from.
 import {artKey} from '@rabbit-ears/core/artwork';
 import {color} from '@rabbit-ears/core/data';
+import type {FormatIcon} from '@rabbit-ears/core/format';
 import type {WatchStatus} from '@rabbit-ears/core/watched';
 import React, {useEffect, type ReactNode} from 'react';
 import {
@@ -17,7 +18,6 @@ import {
 import type {Item} from '../../../app/detail';
 import {Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
-import type {LucideName} from '../../lucide';
 import {Tile as LibraryTile} from '../library/Tile';
 import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -229,21 +229,13 @@ export function KeyValue(p: {name: string; children: ReactNode}) {
   );
 }
 
-/** The icon names the core package's format line speaks, as the Lucide icons that draw them. */
-const FORMAT_ICON: Record<string, LucideName> = {
-  tv: 'monitor',
-  sun: 'sun',
-  vol: 'volume-2',
-  cc: 'captions',
-};
-
 /** What Play's file offers, each part a dim icon and its words. */
-export function FormatLine(p: {parts: {icon: string; text: string}[]}) {
+export function FormatLine(p: {parts: {icon: FormatIcon; text: string}[]}) {
   return (
     <View style={styles.format}>
       {p.parts.map((part) => (
         <View key={part.icon} style={styles.formatPart}>
-          <Icon name={FORMAT_ICON[part.icon]} size={32} color={colors.dim} />
+          <Icon name={part.icon} size={32} color={colors.dim} />
           <Text style={styles.formatText}>{part.text}</Text>
         </View>
       ))}

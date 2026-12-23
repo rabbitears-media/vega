@@ -30,7 +30,8 @@ who runs a Rabbit Ears server or is invited to one.
   `:mirrored` generates `<icon>-filled` and so on: every closed shape
   filled in the icon's color, or the icon flipped across its middle. The
   list is sorted by generated name; `make lint` fails when the list and
-  module disagree, the list is unsorted, or an icon is named nowhere.
+  module disagree, the list is unsorted, or an icon is named nowhere in
+  `src/` or the core package's types.
 - The device's token is kept in encrypted MMKV.
 - The app reports errors worth the server admin's attention to the server's
   Logs, through the core package's reporter.

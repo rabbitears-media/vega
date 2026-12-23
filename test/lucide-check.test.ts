@@ -41,7 +41,17 @@ test('the check passes a list its module and code agree with, and flags unused o
   expect(check().status).toBe(0);
   tree(['house', 'tv'], ['house', 'tv'], "<Icon name='house' />");
   expect(check().status).toBe(0);
-  expect(check('--unused').stderr).toMatch(/named in no quotes in src\/: tv$/m);
+  expect(check('--unused').stderr).toMatch(/named in no quotes in src\/ or the core package: tv$/m);
+});
+
+test('an icon only the core package’s types name counts as used', () => {
+  tree(['house', 'tv'], ['house', 'tv'], "<Icon name='house' />");
+  mkdirSync(join(dir, 'node_modules/@rabbit-ears/core/dist'), {recursive: true});
+  writeFileSync(
+    join(dir, 'node_modules/@rabbit-ears/core/dist/format.d.ts'),
+    'export type FormatIcon = "tv";\n',
+  );
+  expect(check('--unused').status).toBe(0);
 });
 
 test('the check fails on a stale module', () => {

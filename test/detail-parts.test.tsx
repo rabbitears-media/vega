@@ -8,10 +8,10 @@ test('the format line draws the core package icon names as Lucide icons', () => 
   const {UNSAFE_getAllByType} = render(
     <FormatLine
       parts={[
-        {icon: 'tv', text: '1080p'},
+        {icon: 'monitor', text: '1080p'},
         {icon: 'sun', text: 'HDR10'},
-        {icon: 'vol', text: 'Stereo'},
-        {icon: 'cc', text: 'English'},
+        {icon: 'volume-2', text: 'Stereo'},
+        {icon: 'captions', text: 'English'},
       ]}
     />,
   );

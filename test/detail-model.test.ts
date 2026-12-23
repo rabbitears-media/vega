@@ -189,8 +189,8 @@ test('a file’s format line names its sound, never an unknown language', async 
   await addFile(stereo.replica, 12, {channels: 2});
   await stereo.m.load();
   expect(formatParts(stereo.m.tracksOf())).toEqual([
-    {icon: 'tv', text: '1080p'},
-    {icon: 'vol', text: 'Stereo'},
+    {icon: 'monitor', text: '1080p'},
+    {icon: 'volume-2', text: 'Stereo'},
   ]);
   // A layout the channel count does not name reads from the probed layout, which the page must read.
   const odd = await model(13);

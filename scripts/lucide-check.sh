@@ -3,7 +3,8 @@
 # lists, or when the list is not sorted by generated name or repeats an icon. A
 # name src/ uses that the list lacks fails type checking, as the icon names are
 # the module's type.
-# --unused also fails on a listed icon src/ names in no quotes.
+# --unused also fails on a listed icon src/ and the core package's types name in no quotes,
+# the core package's format line naming icons for src/ to draw.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,9 +28,9 @@ fail "generated but not listed in $LIST; run make icons" "$(comm -13 <(echo "$li
 if [ "${1:-}" = --unused ]; then
     unused=""
     while IFS= read -r name; do
-        grep -rqE --include='*.ts' --include='*.tsx' --exclude="$(basename "$OUT")" "['\"]$name['\"]" src ||
+        grep -rqE --include='*.ts' --include='*.tsx' --exclude="$(basename "$OUT")" "['\"]$name['\"]" src node_modules/@rabbit-ears/core/dist ||
             unused+="$name"$'\n'
     done <<<"$listed"
-    fail "listed in $LIST but named in no quotes in src/" "${unused%$'\n'}"
+    fail "listed in $LIST but named in no quotes in src/ or the core package" "${unused%$'\n'}"
 fi
 exit $status

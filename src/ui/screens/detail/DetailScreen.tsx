@@ -129,7 +129,7 @@ function Header(p: {
   rating?: string;
   facts: string;
   left?: string;
-  format?: {icon: string; text: string}[];
+  format?: ReturnType<typeof formatParts>;
   /** Each line centered within its own width, as in the season's narrow column. */
   centered?: boolean;
 }) {
