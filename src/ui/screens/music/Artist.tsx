@@ -42,13 +42,7 @@ export function Artist({params}: {params: Params}) {
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Art
-            path={artist.posterUrl}
-            size={224}
-            round
-            icon="lucide:mic-vocal"
-            label={artist.name}
-          />
+          <Art path={artist.posterUrl} size={224} round icon="mic-vocal" label={artist.name} />
           <View style={styles.about}>
             <Text numberOfLines={1} style={styles.name}>
               {artist.name}
@@ -65,7 +59,7 @@ export function Artist({params}: {params: Params}) {
         <View style={styles.buttons}>
           <Button
             title="Play"
-            icon="lucide:play-filled"
+            icon="play-filled"
             primary
             preferred
             disabled={!player}
@@ -73,7 +67,7 @@ export function Artist({params}: {params: Params}) {
           />
           <Button
             iconOnly
-            icon="lucide:shuffle"
+            icon="shuffle"
             title="Shuffle"
             hint="Shuffles the artist"
             disabled={!player}

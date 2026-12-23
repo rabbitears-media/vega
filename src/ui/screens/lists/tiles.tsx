@@ -44,8 +44,8 @@ function Badges(p: {shared?: boolean; smart?: boolean; overBar?: boolean}) {
   if (!p.shared && !p.smart) return null;
   return (
     <View style={[styles.badges, p.overBar && styles.badgesOverBar]}>
-      {p.smart ? <Badge icon="lucide:sparkles" label="Smart" color={colors.dim} /> : null}
-      {p.shared ? <Badge icon="lucide:users" label="Shared" color={colors.accent} /> : null}
+      {p.smart ? <Badge icon="sparkles" label="Smart" color={colors.dim} /> : null}
+      {p.shared ? <Badge icon="users" label="Shared" color={colors.accent} /> : null}
     </View>
   );
 }
@@ -175,7 +175,7 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
             {url ? null : <StationIdentity name={station.name} />}
             {onNow ? (
               <View style={styles.playMark}>
-                <Icon name="lucide:play-filled" size={40} color="#ffffff" />
+                <Icon name="play-filled" size={40} color="#ffffff" />
               </View>
             ) : null}
             {fraction !== undefined ? (

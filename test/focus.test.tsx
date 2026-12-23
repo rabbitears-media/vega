@@ -130,9 +130,9 @@ test('Play/Pause presses the focused play Button and no other', () => {
   const press = (title: string) => () => pressed.push(title);
   render(
     <>
-      <Button title="Play" icon="lucide:play-filled" testID="play" onPress={press('Play')} />
-      <Button title="Resume" icon="lucide:play-filled" testID="resume" onPress={press('Resume')} />
-      <Button title="Shuffle" icon="lucide:shuffle" testID="shuffle" onPress={press('Shuffle')} />
+      <Button title="Play" icon="play-filled" testID="play" onPress={press('Play')} />
+      <Button title="Resume" icon="play-filled" testID="resume" onPress={press('Resume')} />
+      <Button title="Shuffle" icon="shuffle" testID="shuffle" onPress={press('Shuffle')} />
       <Focusable testID="seek" onPress={press('Seek')}>
         {() => <Text>Seek</Text>}
       </Focusable>
@@ -153,13 +153,7 @@ test('Play/Pause presses the focused play Button and no other', () => {
 test('Play/Pause leaves a focused play Button alone while it is disabled', () => {
   const pressed = jest.fn();
   const view = (disabled: boolean) => (
-    <Button
-      title="Watch now"
-      icon="lucide:play-filled"
-      testID="b"
-      disabled={disabled}
-      onPress={pressed}
-    />
+    <Button title="Watch now" icon="play-filled" testID="b" disabled={disabled} onPress={pressed} />
   );
   render(view(false));
   fireEvent(screen.getByTestId('b'), 'focus');
@@ -186,7 +180,7 @@ test('a Focusable opts into Play/Pause with its own action', () => {
 // A held key may arrive as repeated key-downs; one press is one action.
 test('a held Play/Pause presses once until it is released', () => {
   const pressed = jest.fn();
-  render(<Button title="Play" icon="lucide:play-filled" testID="b" onPress={pressed} />);
+  render(<Button title="Play" icon="play-filled" testID="b" onPress={pressed} />);
   fireEvent(screen.getByTestId('b'), 'focus');
   act(() => {
     remote({eventType: 'playpause', eventKeyAction: 0});
@@ -206,7 +200,7 @@ test('a focused play Button in a screen kept but not shown leaves Play/Pause alo
   const pressed = jest.fn();
   const view = (shown: boolean) => (
     <Shown.Provider value={shown}>
-      <Button title="Play" icon="lucide:play-filled" testID="b" onPress={pressed} />
+      <Button title="Play" icon="play-filled" testID="b" onPress={pressed} />
     </Shown.Provider>
   );
   render(view(true));

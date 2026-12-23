@@ -9,9 +9,9 @@ import type {IconName} from './icon';
 import {colors, sheet} from './theme';
 
 const WATCHED_ICON: Record<WatchStatus, IconName> = {
-  unwatched: 'lucide:circle-filled',
-  partial: 'lucide:contrast-filled-mirrored',
-  watched: 'lucide:circle',
+  unwatched: 'circle-filled',
+  partial: 'contrast-filled-mirrored',
+  watched: 'circle',
 };
 
 /** The watched toggle, as the mark of its status in the accent; `label` names what it sets. */
@@ -39,7 +39,7 @@ export function StarButton(p: {
     <Button
       iconOnly
       round={p.round}
-      icon={p.on ? 'lucide:star-filled' : 'lucide:star'}
+      icon={p.on ? 'star-filled' : 'star'}
       tint={p.on ? colors.accent : undefined}
       title={p.label ?? (p.on ? 'Unfavorite' : 'Favorite')}
       hint={p.hint}

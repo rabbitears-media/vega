@@ -94,7 +94,7 @@ export function ChannelScreen({params}: {params: Params}) {
         {target ? (
           <Button
             title={target.resume ? 'Resume' : 'Play'}
-            icon="lucide:play-filled"
+            icon="play-filled"
             primary
             preferred
             hint={target.resume ? 'Resumes the video in progress' : 'Plays the newest video'}
@@ -120,7 +120,7 @@ export function ChannelScreen({params}: {params: Params}) {
         {adult ? (
           <Button
             title={`For: ${AUDIENCE_NAME[channel.shownAudience]}`}
-            icon="lucide:users"
+            icon="users"
             hint="Changes whom the channel is for"
             onPress={() =>
               act(

@@ -80,7 +80,7 @@ export function StationScreen({params}: {params: Params}) {
           <FocusRow style={styles.controls}>
             <Button
               title={music ? 'Listen now' : 'Watch now'}
-              icon="lucide:play-filled"
+              icon="play-filled"
               primary
               preferred
               disabled={tuning}

@@ -106,7 +106,7 @@ function Lobby({together: t}: {together: TogetherModel}) {
     <View>
       <View style={styles.card}>
         <View style={styles.heading}>
-          <Icon name="lucide:users" size={36} color={colors.accent} />
+          <Icon name="users" size={36} color={colors.accent} />
           <Text style={styles.headingText}>{t.lobbyHeading}</Text>
         </View>
         <View style={styles.members}>
@@ -123,7 +123,7 @@ function Lobby({together: t}: {together: TogetherModel}) {
         <Button
           title={PLAY_TOGETHER}
           primary
-          icon="lucide:play-filled"
+          icon="play-filled"
           preferred
           onPress={() => t.playTogether()}
         />
@@ -136,7 +136,7 @@ function Lobby({together: t}: {together: TogetherModel}) {
 function SyncChip({text}: {text: string}) {
   return (
     <View style={styles.chip} aria-label={text}>
-      <Icon name="lucide:users" size={36} color={colors.ok} />
+      <Icon name="users" size={36} color={colors.ok} />
       <Text style={styles.chipText}>{text}</Text>
     </View>
   );
@@ -257,7 +257,7 @@ export function WaitingCard({devices}: {devices: HoldRow[]}) {
       {devices.map((d, i) => (
         <View key={i} style={[styles.device, d.status === 'not_responding' && styles.faded]}>
           <Icon
-            name={d.status === 'ready' ? 'lucide:check' : 'lucide:ellipsis'}
+            name={d.status === 'ready' ? 'check' : 'ellipsis'}
             size={type.body}
             color={colors.text}
           />

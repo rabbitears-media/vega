@@ -315,14 +315,14 @@ export function PlayerScreen({params}: {params: Params}) {
                     )}
                     <ControlButton
                       title="Subtitles"
-                      icon="lucide:captions"
+                      icon="captions"
                       onPress={() => setPopup('subtitles')}
                       onFocus={() => (onBar.current = false)}
                     />
                     {c.next && !c.together ? (
                       <ControlButton
                         title="Next"
-                        icon="lucide:skip-forward-filled"
+                        icon="skip-forward-filled"
                         onPress={() => c.playNext()}
                         onFocus={() => (onBar.current = false)}
                       />

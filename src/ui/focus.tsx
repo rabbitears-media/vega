@@ -173,7 +173,7 @@ export function Button(p: {
       onFocus={p.onFocus}
       onBlur={p.onBlur}
       preferred={p.preferred}
-      onPlayKey={p.playKey ?? p.icon === 'lucide:play-filled' ? p.onPress : undefined}
+      onPlayKey={p.playKey ?? p.icon === 'play-filled' ? p.onPress : undefined}
       disabled={p.disabled}
       label={p.label ?? p.title}
       hint={p.hint ?? p.title}

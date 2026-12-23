@@ -178,7 +178,7 @@ function Hero({card, preferred}: {card: Progressing; preferred: boolean}) {
         <FocusRow style={styles.actions}>
           <Button
             primary
-            icon="lucide:play-filled"
+            icon="play-filled"
             title="Resume"
             hint={`Resumes ${card.title}`}
             preferred={preferred}

@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {runInNewContext} from 'node:vm';
 
 type Shape = [string, Record<string, string>];
 
@@ -79,7 +80,7 @@ const generated = (icons: string[]): Record<string, Shape[]> => {
   expect(run.stderr).toBe('');
   const out = readFileSync(join(dir, 'src/ui/lucide.ts'), 'utf8');
   const literal = /export const LUCIDE[^=]*=\s*([\s\S]*);\s*$/.exec(out)![1];
-  return new Function(`return ${literal}`)();
+  return runInNewContext(`(${literal})`);
 };
 const fill = {fill: 'currentColor'};
 

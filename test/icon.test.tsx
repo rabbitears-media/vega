@@ -6,22 +6,24 @@ import React from 'react';
 import {Icon} from '../src/ui/icon';
 
 const stroke = {
-  fill: 'none',
   stroke: '#123456',
   strokeWidth: 2,
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
 };
 
-test('a Lucide icon draws its shapes stroked in its color', () => {
-  const {UNSAFE_getAllByType} = render(<Icon name="lucide:tv" color="#123456" />);
-  expect(UNSAFE_getAllByType(Path).map((s) => s.props)).toEqual([{d: 'm17 2-5 5-5-5', ...stroke}]);
-  expect(UNSAFE_getAllByType(Rect).map((s) => s.props)).toEqual([
-    {width: '20', height: '15', x: '2', y: '7', rx: '2', ...stroke},
+test('an icon draws its shapes stroked in its color', () => {
+  const {UNSAFE_getAllByType} = render(<Icon name="chevron-left" color="#123456" />);
+  expect(UNSAFE_getAllByType(Path).map((s) => s.props)).toEqual([
+    {d: 'm15 18-6-6 6-6', fill: 'none', ...stroke},
   ]);
 });
 
-test('a filled Lucide icon fills its closed shapes in its color', () => {
-  const {UNSAFE_getAllByType} = render(<Icon name="lucide:play-filled" color="#123456" />);
-  expect(UNSAFE_getAllByType(Path).map((s) => s.props.fill)).toEqual(['#123456']);
+test('a filled icon fills its closed shapes in its color and keeps the stroke', () => {
+  const square = render(<Icon name="square-filled" color="#123456" />);
+  expect(square.UNSAFE_getAllByType(Rect).map((s) => s.props)).toEqual([
+    {width: '18', height: '18', x: '3', y: '3', rx: '2', fill: '#123456', ...stroke},
+  ]);
+  const skip = render(<Icon name="skip-forward-filled" color="#123456" />);
+  expect(skip.UNSAFE_getAllByType(Path).map((s) => s.props.fill)).toEqual(['none', '#123456']);
 });

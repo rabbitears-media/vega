@@ -16,10 +16,10 @@ test('the format line draws the core package icon names as Lucide icons', () => 
     />,
   );
   expect(UNSAFE_getAllByType(Icon).map((i) => i.props.name)).toEqual([
-    'lucide:monitor',
-    'lucide:sun',
-    'lucide:volume-2',
-    'lucide:captions',
+    'monitor',
+    'sun',
+    'volume-2',
+    'captions',
   ]);
 });
 
@@ -34,5 +34,5 @@ test('a chosen row shows a check beside its title and the others do not', () => 
       ]}
     />,
   );
-  expect(UNSAFE_getAllByType(Icon).map((i) => i.props.name)).toEqual(['lucide:check']);
+  expect(UNSAFE_getAllByType(Icon).map((i) => i.props.name)).toEqual(['check']);
 });

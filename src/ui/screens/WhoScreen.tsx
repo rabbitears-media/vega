@@ -136,11 +136,7 @@ function PinPad({onDone}: {onDone: (pin: string) => void}) {
             focusedStyle={styles.keyFocused}>
             {(focused) =>
               k === '⌫' ? (
-                <Icon
-                  name="lucide:delete"
-                  size={40}
-                  color={focused ? colors.ground : colors.text}
-                />
+                <Icon name="delete" size={40} color={focused ? colors.ground : colors.text} />
               ) : (
                 <Text style={[styles.keyText, focused && {color: colors.ground}]}>{k}</Text>
               )

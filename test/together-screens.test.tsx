@@ -216,8 +216,8 @@ test('the waiting card says how far along each device is, naming its device wher
   expect(screen.getByText('Helga · Kitchen (buffering)')).toBeTruthy();
   expect(screen.getByText('Jason (not responding)')).toBeTruthy();
   expect(screen.UNSAFE_getAllByType(Icon).map((i) => i.props.name)).toEqual([
-    'lucide:check',
-    'lucide:ellipsis',
-    'lucide:ellipsis',
+    'check',
+    'ellipsis',
+    'ellipsis',
   ]);
 });

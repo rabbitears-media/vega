@@ -201,7 +201,7 @@ export function Choices(p: {
                 <View style={styles.choiceTitle}>
                   {r.selected ? (
                     <Icon
-                      name="lucide:check"
+                      name="check"
                       size={type.heading - 6}
                       color={focused ? colors.ground : colors.text}
                     />
@@ -243,7 +243,7 @@ export function FormatLine(p: {parts: {icon: string; text: string}[]}) {
     <View style={styles.format}>
       {p.parts.map((part) => (
         <View key={part.icon} style={styles.formatPart}>
-          <Icon name={`lucide:${FORMAT_ICON[part.icon]}`} size={32} color={colors.dim} />
+          <Icon name={FORMAT_ICON[part.icon]} size={32} color={colors.dim} />
           <Text style={styles.formatText}>{part.text}</Text>
         </View>
       ))}

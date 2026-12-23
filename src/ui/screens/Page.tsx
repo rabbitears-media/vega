@@ -13,7 +13,7 @@ export function Brand(p: {name?: string; plain?: boolean}) {
       </Text>
       {p.plain ? (
         <View style={styles.tag}>
-          <Icon name="lucide:lock-open-filled" size={24} color={colors.error} />
+          <Icon name="lock-open-filled" size={24} color={colors.error} />
           <Text style={styles.tagText}>Not encrypted</Text>
         </View>
       ) : null}

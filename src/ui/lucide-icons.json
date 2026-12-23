@@ -10,14 +10,11 @@
     "chevron-up",
     "circle",
     "circle:filled",
-    "circle-play",
-    "circle-user-round",
     "contrast:filled:mirrored",
     "delete",
     "disc",
     "ellipsis",
     "house",
-    "layout-grid",
     "list-filter",
     "lock:filled",
     "lock-open:filled",
@@ -27,7 +24,6 @@
     "play:filled",
     "repeat",
     "repeat-1",
-    "scroll-text",
     "search",
     "shuffle",
     "skip-back:filled",
@@ -37,10 +33,8 @@
     "star",
     "star:filled",
     "sun",
-    "tv",
     "users",
     "volume-2",
-    "wrench",
     "x"
   ]
 }

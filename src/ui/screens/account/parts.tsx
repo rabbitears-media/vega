@@ -113,7 +113,7 @@ export function Row(p: {
               <Text style={[styles.rowValue, {color: detailColor(lit)}]}>{p.value}</Text>
             ) : null}
             {p.selected ? (
-              <Icon name="lucide:check" size={40} color={lit ? colors.ground : colors.accent} />
+              <Icon name="check" size={40} color={lit ? colors.ground : colors.accent} />
             ) : null}
           </>
         )}
@@ -195,7 +195,7 @@ export function Face(p: {
       </View>
       {p.locked ? (
         <View style={[styles.badge, {width: badge, height: badge, borderRadius: badge / 2}]}>
-          <Icon name="lucide:lock-filled" size={28} color={colors.accent} />
+          <Icon name="lock-filled" size={28} color={colors.accent} />
         </View>
       ) : null}
     </View>

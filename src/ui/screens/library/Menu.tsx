@@ -18,7 +18,7 @@ export const faint = (focused: boolean) => (focused ? LIT_DIM : colors.dim);
 export function Box({on}: {on: boolean}) {
   return (
     <View style={[styles.glyph, on ? styles.glyphOn : styles.glyphOff]}>
-      {on ? <Icon name="lucide:check" size={28} color={colors.ground} /> : null}
+      {on ? <Icon name="check" size={28} color={colors.ground} /> : null}
     </View>
   );
 }
@@ -48,7 +48,7 @@ export function Tag(p: {
           <Text style={[styles.controlText, styles.bold, {color: ink(focused)}]} numberOfLines={1}>
             {p.title}
           </Text>
-          {p.chevron ? <Icon name="lucide:chevron-down" size={36} color={ink(focused)} /> : null}
+          {p.chevron ? <Icon name="chevron-down" size={36} color={ink(focused)} /> : null}
         </>
       )}
     </Focusable>
@@ -151,7 +151,7 @@ export function ItemText(p: {children: string; color: string}) {
 
 /** A menu row's mark of what is chosen. */
 export function Chosen() {
-  return <Icon name="lucide:check" size={48} color={colors.accent} />;
+  return <Icon name="check" size={48} color={colors.accent} />;
 }
 
 export function Divider() {

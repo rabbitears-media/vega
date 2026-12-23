@@ -238,7 +238,7 @@ function Bar(p: {
               const tint = focused ? colors.ground : t.key === p.tab ? colors.text : colors.tabText;
               return (
                 <>
-                  {t.key === 'search' ? <Icon name="lucide:search" size={28} color={tint} /> : null}
+                  {t.key === 'search' ? <Icon name="search" size={28} color={tint} /> : null}
                   <Text style={[styles.tabText, {color: tint}]}>{t.title}</Text>
                 </>
               );

@@ -121,7 +121,7 @@ export function NowPlaying() {
               <Button
                 iconOnly
                 round
-                icon="lucide:skip-back-filled"
+                icon="skip-back-filled"
                 title="Previous"
                 hint="Plays the previous song"
                 onPress={() => player.previous()}
@@ -129,7 +129,7 @@ export function NowPlaying() {
               <Button
                 iconOnly
                 round
-                icon={state.playing ? 'lucide:pause-filled' : 'lucide:play-filled'}
+                icon={state.playing ? 'pause-filled' : 'play-filled'}
                 title={state.playing ? 'Pause' : 'Play'}
                 hint={state.playing ? 'Pauses the song' : 'Plays the song'}
                 preferred
@@ -138,7 +138,7 @@ export function NowPlaying() {
               <Button
                 iconOnly
                 round
-                icon="lucide:skip-forward-filled"
+                icon="skip-forward-filled"
                 title="Next"
                 hint="Plays the next song"
                 onPress={() => player.next()}
@@ -146,7 +146,7 @@ export function NowPlaying() {
               <Button
                 iconOnly
                 round
-                icon="lucide:shuffle"
+                icon="shuffle"
                 title={state.shuffle ? 'Shuffle: On' : 'Shuffle: Off'}
                 hint="Turns shuffle on or off"
                 tint={state.shuffle ? colors.accent : undefined}
@@ -155,7 +155,7 @@ export function NowPlaying() {
               <Button
                 iconOnly
                 round
-                icon={state.repeat === 'one' ? 'lucide:repeat-1' : 'lucide:repeat'}
+                icon={state.repeat === 'one' ? 'repeat-1' : 'repeat'}
                 title={REPEAT[state.repeat]}
                 hint="Changes the repeat mode"
                 tint={state.repeat !== 'off' ? colors.accent : undefined}
@@ -173,7 +173,7 @@ export function NowPlaying() {
           <Button
             iconOnly
             round
-            icon="lucide:square-filled"
+            icon="square-filled"
             title="Stop"
             hint="Stops playback"
             preferred={!!state.station}
@@ -224,7 +224,7 @@ export function NowPlaying() {
                 )}
               </Focusable>
               <BareButton
-                icon="lucide:x"
+                icon="x"
                 label={`Remove ${entry.title} from Up next`}
                 hint="Removes it"
                 onPress={() => player.removeFromUpNext(entry)}

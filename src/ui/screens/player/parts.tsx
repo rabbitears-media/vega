@@ -261,7 +261,7 @@ export function ControlButton(p: {
 export function StationPause() {
   return (
     <View accessible aria-label="Pause" aria-disabled style={[styles.control, styles.inert]}>
-      <Icon name="lucide:pause-filled" size={44} color={colors.text} />
+      <Icon name="pause-filled" size={44} color={colors.text} />
     </View>
   );
 }
@@ -315,11 +315,7 @@ export function Menu(p: {heading?: string; rows: Row[]}) {
                 <>
                   <View style={styles.check}>
                     {r.checked ? (
-                      <Icon
-                        name="lucide:check"
-                        size={30}
-                        color={focused ? colors.ground : colors.text}
-                      />
+                      <Icon name="check" size={30} color={focused ? colors.ground : colors.text} />
                     ) : null}
                   </View>
                   <View style={styles.rowText}>

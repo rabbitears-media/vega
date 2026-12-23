@@ -441,7 +441,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
                 <Button
                   preferred
                   primary
-                  icon="lucide:play-filled"
+                  icon="play-filled"
                   title={resuming ? 'Resume' : 'Play'}
                   onPress={() => play()}
                 />
@@ -454,7 +454,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
                   <Button
                     iconOnly
                     round
-                    icon="lucide:ellipsis"
+                    icon="ellipsis"
                     title="More"
                     onPress={() => open({kind: 'more'})}
                   />
@@ -587,7 +587,7 @@ function ContainerControls(p: {
     <Button
       preferred={p.preferred}
       primary
-      icon="lucide:play-filled"
+      icon="play-filled"
       title={target.resume ? 'Resume' : 'Play'}
       onPress={() => go.play({id: target.episode.id})}
     />
@@ -602,7 +602,7 @@ function ContainerControls(p: {
       {shuffle.length ? (
         <Button
           iconOnly
-          icon="lucide:shuffle"
+          icon="shuffle"
           title="Shuffle"
           onPress={() => go.play({id: shuffle[0].id, positionMs: 0, run: shuffle.map((e) => e.id)})}
         />
@@ -610,7 +610,7 @@ function ContainerControls(p: {
       <WatchedButton status={status} onPress={() => marks.watched([item.id], toggled(status))} />
       <StarButton on={d.favorite} onPress={() => marks.favorite(item.id, !d.favorite)} />
       {p.moreShown ? (
-        <Button iconOnly round icon="lucide:ellipsis" title="More" onPress={p.onMore} />
+        <Button iconOnly round icon="ellipsis" title="More" onPress={p.onMore} />
       ) : null}
     </>
   );

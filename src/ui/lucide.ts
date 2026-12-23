@@ -10,14 +10,11 @@ export type LucideName =
   | 'chevron-up'
   | 'circle'
   | 'circle-filled'
-  | 'circle-play'
-  | 'circle-user-round'
   | 'contrast-filled-mirrored'
   | 'delete'
   | 'disc'
   | 'ellipsis'
   | 'house'
-  | 'layout-grid'
   | 'list-filter'
   | 'lock-filled'
   | 'lock-open-filled'
@@ -27,7 +24,6 @@ export type LucideName =
   | 'play-filled'
   | 'repeat'
   | 'repeat-1'
-  | 'scroll-text'
   | 'search'
   | 'shuffle'
   | 'skip-back-filled'
@@ -37,10 +33,8 @@ export type LucideName =
   | 'star'
   | 'star-filled'
   | 'sun'
-  | 'tv'
   | 'users'
   | 'volume-2'
-  | 'wrench'
   | 'x';
 
 export type LucideTag = 'path' | 'circle' | 'rect' | 'line' | 'polyline' | 'polygon' | 'ellipse';
@@ -64,20 +58,6 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
   'chevron-up': [['path', {d: 'm18 15-6-6-6 6'}]],
   circle: [['circle', {cx: '12', cy: '12', r: '10'}]],
   'circle-filled': [['circle', {cx: '12', cy: '12', r: '10', fill: 'currentColor'}]],
-  'circle-play': [
-    [
-      'path',
-      {
-        d: 'M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z',
-      },
-    ],
-    ['circle', {cx: '12', cy: '12', r: '10'}],
-  ],
-  'circle-user-round': [
-    ['path', {d: 'M17.925 20.056a6 6 0 0 0-11.851.001'}],
-    ['circle', {cx: '12', cy: '11', r: '4'}],
-    ['circle', {cx: '12', cy: '12', r: '10'}],
-  ],
   'contrast-filled-mirrored': [
     ['circle', {cx: '12', cy: '12', r: '10'}],
     ['path', {d: 'M 12 18 a 6 6 0 0 1 0 -12 z', fill: 'currentColor'}],
@@ -109,12 +89,6 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
         d: 'M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
       },
     ],
-  ],
-  'layout-grid': [
-    ['rect', {width: '7', height: '7', x: '3', y: '3', rx: '1'}],
-    ['rect', {width: '7', height: '7', x: '14', y: '3', rx: '1'}],
-    ['rect', {width: '7', height: '7', x: '14', y: '14', rx: '1'}],
-    ['rect', {width: '7', height: '7', x: '3', y: '14', rx: '1'}],
   ],
   'list-filter': [
     ['path', {d: 'M2 5h20'}],
@@ -167,17 +141,6 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
     ['path', {d: 'm7 22-4-4 4-4'}],
     ['path', {d: 'M21 13v1a4 4 0 0 1-4 4H3'}],
     ['path', {d: 'M11 10h1v4'}],
-  ],
-  'scroll-text': [
-    ['path', {d: 'M15 12h-5'}],
-    ['path', {d: 'M15 8h-5'}],
-    ['path', {d: 'M19 17V5a2 2 0 0 0-2-2H4'}],
-    [
-      'path',
-      {
-        d: 'M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3',
-      },
-    ],
   ],
   search: [
     ['path', {d: 'm21 21-4.34-4.34'}],
@@ -252,10 +215,6 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
     ['path', {d: 'm6.34 17.66-1.41 1.41'}],
     ['path', {d: 'm19.07 4.93-1.41 1.41'}],
   ],
-  tv: [
-    ['path', {d: 'm17 2-5 5-5-5'}],
-    ['rect', {width: '20', height: '15', x: '2', y: '7', rx: '2'}],
-  ],
   users: [
     ['path', {d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'}],
     ['path', {d: 'M16 3.128a4 4 0 0 1 0 7.744'}],
@@ -271,14 +230,6 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
     ],
     ['path', {d: 'M16 9a5 5 0 0 1 0 6'}],
     ['path', {d: 'M19.364 18.364a9 9 0 0 0 0-12.728'}],
-  ],
-  wrench: [
-    [
-      'path',
-      {
-        d: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z',
-      },
-    ],
   ],
   x: [
     ['path', {d: 'M18 6 6 18'}],

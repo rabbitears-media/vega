@@ -62,7 +62,7 @@ export function Album({params}: {params: Params}) {
         <View style={styles.buttons}>
           <Button
             title="Play"
-            icon="lucide:play-filled"
+            icon="play-filled"
             primary
             preferred
             disabled={!player}
@@ -70,7 +70,7 @@ export function Album({params}: {params: Params}) {
           />
           <Button
             iconOnly
-            icon="lucide:shuffle"
+            icon="shuffle"
             title="Shuffle"
             hint="Shuffles the album"
             disabled={!player}
