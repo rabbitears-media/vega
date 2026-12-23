@@ -24,10 +24,13 @@ who runs a Rabbit Ears server or is invited to one.
   (`test/resources/replica/`). `make generate` rebuilds that snapshot and
   `src/sync/shipped.ts`, the schema a launch holds the replica to, from the
   server's source; `make lint` fails when the two disagree.
-- `Icon` draws the Lucide icons `src/ui/lucide-icons.json` lists, by
-  `lucide:<name>`, from `src/ui/lucide.ts`, which `make icons` writes from
-  the `lucide-static` version the list pins; `make lint` fails when the two
-  disagree or the code names an icon the list lacks.
+- `Icon` draws the Lucide icons `src/ui/lucide-icons.json` lists, by name,
+  from `src/ui/lucide.ts`, which `make icons` writes from the
+  `lucide-static` version the list pins. An entry `<icon>:filled` and/or
+  `:mirrored` generates `<icon>-filled` and so on: every closed shape
+  filled in the icon's color, or the icon flipped across its middle. The
+  list is sorted by generated name; `make lint` fails when the list and
+  module disagree, the list is unsorted, or an icon is named nowhere.
 - The device's token is kept in encrypted MMKV.
 - The app reports errors worth the server admin's attention to the server's
   Logs, through the core package's reporter.

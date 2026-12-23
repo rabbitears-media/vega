@@ -82,7 +82,7 @@ format: ## Prettier in place
 	$(NPM) run -s format
 
 lint: drift ## Shipped schema drift, the Lucide icon list, type checking, then ESLint
-	scripts/lucide-check.sh
+	scripts/lucide-check.sh --unused
 	$(NPM) run -s typecheck
 	$(NPM) run -s lint
 

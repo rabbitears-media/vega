@@ -33,17 +33,33 @@ const check = (...args: string[]) =>
   });
 
 test('the check passes a list its module and code agree with, and flags unused only on request', () => {
-  tree(['house', 'tv'], ['house', 'tv'], "<Icon name='lucide:house' />");
+  tree(
+    ['house', 'play:filled'],
+    ['house', 'play-filled'],
+    "<Icon name='house' icon={'play-filled'} />",
+  );
   expect(check().status).toBe(0);
-  expect(check('--unused').stderr).toMatch(/named nowhere in src\/: tv$/m);
+  tree(['house', 'tv'], ['house', 'tv'], "<Icon name='house' />");
+  expect(check().status).toBe(0);
+  expect(check('--unused').stderr).toMatch(/named in no quotes in src\/: tv$/m);
 });
 
-test('the check fails on an unlisted name and on a stale module', () => {
-  tree(['house'], ['house'], "<Icon name='lucide:bell' />");
-  expect(check().stderr).toMatch(/named in src\/ but not listed .*: bell$/m);
-  tree(['house', 'tv'], ['house', 'wrench'], "<Icon name='lucide:house' />");
+test('the check fails on a stale module', () => {
+  tree(['house', 'tv'], ['house', 'wrench'], "<Icon name='house' />");
   const stale = check();
   expect(stale.status).toBe(1);
   expect(stale.stderr).toMatch(/listed .* but not generated; run make icons: tv$/m);
   expect(stale.stderr).toMatch(/generated but not listed .*; run make icons: wrench$/m);
+});
+
+test('the check fails on a list that is unsorted or repeats an icon', () => {
+  tree(['tv', 'house'], ['house', 'tv'], "<Icon name='house' />");
+  expect(check().stderr).toMatch(/not sorted by generated name or repeats an icon/);
+  tree(['house', 'house'], ['house'], "<Icon name='house' />");
+  expect(check().stderr).toMatch(/not sorted by generated name or repeats an icon/);
+  // An entry sorts by the name it generates: `play:filled` is `play-filled`, before `play-next`.
+  tree(['play', 'play:filled', 'play-next'], ['play', 'play-filled', 'play-next'], '');
+  expect(check().status).toBe(0);
+  tree(['play', 'play-next', 'play:filled'], ['play', 'play-filled', 'play-next'], '');
+  expect(check().stderr).toMatch(/not sorted by generated name or repeats an icon/);
 });
