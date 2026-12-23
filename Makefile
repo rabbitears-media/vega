@@ -15,9 +15,10 @@ VPKG         := build/$(ARCH)-release/$(APP)_$(ARCH).vpkg
 N            := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
 CORE_URL      = https://github.com/rabbitears-media/server/releases/download/v$(VERSION)/rabbit-ears-core-$(VERSION).tgz
 SHOTS        ?= build/screenshots
+OPEN_SOURCE  := generated/open-source.json
 
 .DEFAULT_GOAL := help
-.PHONY: help deps core generate icons build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
+.PHONY: help deps core generate icons open-source build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -36,12 +37,18 @@ generate: ## Regenerate test/resources/replica/ and src/sync/shipped.ts from the
 icons: ## Regenerate src/ui/lucide.ts from the Lucide icons src/ui/lucide-icons.json lists
 	scripts/lucide-icons.sh
 
+open-source: $(OPEN_SOURCE) ## Write the Credits screen's list of the open-source packages the app ships
+
+# The packages are the production dependencies the lockfile pins, and Lucide at the pinned version.
+$(OPEN_SOURCE): package-lock.json src/ui/lucide-icons.json scripts/open-source.sh scripts/open-source.jq
+	scripts/open-source.sh . $@
+
 drift: ## Fail if src/sync/shipped.ts is stale against the snapshot in test/resources/replica/
 	@mkdir -p build && gunzip -c test/resources/replica/snapshot.sqlite.gz >build/snapshot.sqlite
 	@scripts/shipped.sh build/snapshot.sqlite | cmp -s - src/sync/shipped.ts || \
 		{ echo "src/sync/shipped.ts is stale; run make generate" >&2; exit 1; }
 
-build: ## Release .vpkg for ARCH (aarch64 by default, armv7 for a Fire TV) in build/<ARCH>-release
+build: $(OPEN_SOURCE) ## Release .vpkg for ARCH (aarch64 by default, armv7 for a Fire TV) in build/<ARCH>-release
 	$(VEGA) timeout 900 $(NPM) run -s build:release -- --build-number $(N) --target $(ARCH)
 
 run: ## Install the release build on DEVICE and launch it
@@ -81,7 +88,7 @@ style: ## Prettier in checking mode
 format: ## Prettier in place
 	$(NPM) run -s format
 
-lint: drift ## Shipped schema drift, the Lucide icon list, type checking, then ESLint
+lint: drift $(OPEN_SOURCE) ## Shipped schema drift, the Lucide icon list, type checking, then ESLint
 	scripts/lucide-check.sh --unused
 	$(NPM) run -s typecheck
 	$(NPM) run -s lint

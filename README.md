@@ -32,6 +32,10 @@ who runs a Rabbit Ears server or is invited to one.
   list is sorted by generated name; `make lint` fails when the list and
   module disagree, the list is unsorted, or an icon is named nowhere in
   `src/` or the core package's types.
+- The Credits screen lists the open-source packages the app ships, from
+  `generated/open-source.json`: the production dependency tree, read by
+  `license-checker-rseidelsohn` through `scripts/open-source.sh`, and Lucide.
+  `make open-source` writes it, and `make lint` and `make build` do first.
 - The device's token is kept in encrypted MMKV.
 - The app reports errors worth the server admin's attention to the server's
   Logs, through the core package's reporter.
