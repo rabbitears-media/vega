@@ -114,6 +114,15 @@ test('Settings lists an adult’s sections in three groups, without a summary, a
   const {model} = await appModel();
   mount(model, <account.Preferences />);
   expect(await screen.findByText('Settings')).toBeTruthy();
+  // The avatar and name stand in a left column; the title and the groups in the right.
+  const aside = within(screen.getByTestId('page-aside'));
+  const main = within(screen.getByTestId('page-main'));
+  expect(aside.getByLabelText('Avery')).toBeTruthy();
+  expect(aside.getByText('Avery')).toBeTruthy();
+  expect(aside.queryByTestId('group-0')).toBeNull();
+  expect(main.getByText('Settings')).toBeTruthy();
+  expect(main.getAllByTestId(/^group-\d$/)).toHaveLength(3);
+  expect(main.queryByText('Avery')).toBeNull();
   expect(groupsShown()).toEqual([
     ['browsing', 'playback'],
     ['account', 'household', 'device'],
@@ -184,7 +193,15 @@ test.each([
   mount(model, <account.Preferences />);
   fireEvent.press(await screen.findByTestId('section-account'));
   expect(await screen.findByTestId('account-avatar')).toBeTruthy();
-  expect(screen.getByText(who.name)).toBeTruthy();
+  const aside = within(screen.getByTestId('page-aside'));
+  const main = within(screen.getByTestId('page-main'));
+  expect(aside.getByText(who.name)).toBeTruthy();
+  expect(aside.getByTestId('account-avatar')).toBeTruthy();
+  expect(main.getByText('Account')).toBeTruthy();
+  expect(main.queryByText(who.name)).toBeNull();
+  expect(!!main.queryByTestId('use-gravatar')).toBe(gravatar);
+  expect(!!main.queryByText('Monogram color')).toBe(picker);
+  expect(within(main.getByTestId('account-card')).queryByTestId('account-avatar')).toBeNull();
   expect(!!screen.queryByTestId('use-gravatar')).toBe(gravatar);
   expect(!!screen.queryByText('Monogram color')).toBe(picker);
   expect(screen.queryByText(/Shows the picture linked/)).toBeNull();
@@ -469,6 +486,14 @@ test('Credits lists the server’s services with their notice and host, then the
     </ModelContext.Provider>,
   );
   expect(await screen.findByText('Cover Art Archive')).toBeTruthy();
+  // The scroll glyph stands in the left column; the title and the cards in the right.
+  const glyph = within(screen.getByTestId('page-aside')).UNSAFE_getByType(Icon);
+  expect(glyph.props.name).toBe('scroll-text');
+  const main = within(screen.getByTestId('page-main'));
+  expect(main.getByText('Credits')).toBeTruthy();
+  expect(main.getByText('Open-source software')).toBeTruthy();
+  expect(main.getByTestId('credits-sources')).toBeTruthy();
+  expect(main.getByTestId('credits-packages')).toBeTruthy();
   expect(screen.getByText('Album art')).toBeTruthy();
   expect(screen.getByText('coverartarchive.org')).toBeTruthy();
   expect(screen.getByText('themoviedb.org')).toBeTruthy();

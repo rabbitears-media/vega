@@ -2,7 +2,7 @@
 // the open-source packages this app ships, each opening to its version, license and text.
 // Each block takes the remote's focus, so the list scrolls to the next.
 import React, {useCallback, useEffect, useState} from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
 import {
   creditSources,
   licenseParagraphs,
@@ -11,8 +11,9 @@ import {
   type OpenSourcePackage,
 } from '../../../app/credits';
 import {useModel} from '../../model-context';
-import {colors, gutter, type, sheet} from '../../theme';
-import {Block, Heading, Row, detailColor, useBack} from './parts';
+import {Icon} from '../../icon';
+import {colors, type, sheet} from '../../theme';
+import {Block, Group, Heading, Row, SettingsPage, detailColor, useBack} from './parts';
 import packages from '../../../../generated/open-source.json';
 
 export function Credits() {
@@ -32,66 +33,73 @@ export function Credits() {
     };
   }, [model]);
 
+  const aside = <Icon name="scroll-text" size={200} color={colors.secondary} />;
+  const all = packages as OpenSourcePackage[];
+
   if (open)
     return (
-      <View style={styles.page}>
-        <Text style={styles.title}>{open.name}</Text>
-        <Text style={styles.meta}>{`Version ${open.version} · ${open.license}`}</Text>
-        <ScrollView style={styles.list} contentContainerStyle={styles.content}>
-          <Row testID="credits-back" preferred title="Back" onPress={close} />
+      <SettingsPage
+        title={open.name}
+        detail={`Version ${open.version} · ${open.license}`}
+        aside={aside}>
+        <Row testID="credits-back" preferred last title="Back" onPress={close} />
+        <View style={styles.licenseGap} />
+        <Group>
           {(licenseParagraphs(open.text).length
             ? licenseParagraphs(open.text)
             : ['This package ships no license text.']
-          ).map((p, i) => (
-            <Block key={i}>
+          ).map((p, i, paras) => (
+            <Block key={i} last={i === paras.length - 1}>
               {(lit) => <Text style={[styles.text, lit && {color: colors.ground}]}>{p}</Text>}
             </Block>
           ))}
-        </ScrollView>
-      </View>
+        </Group>
+      </SettingsPage>
     );
 
   return (
-    <View style={styles.page}>
-      <Text style={styles.title}>Credits</Text>
-      <ScrollView style={styles.list} contentContainerStyle={styles.content}>
-        {sources.length ? <Heading text="Data and services" /> : null}
-        {sources.map((s) => (
-          <Block key={s.name} testID={`source-${s.name}`}>
-            {(lit) => (
-              <View style={styles.source}>
-                <View style={styles.sourceText}>
-                  <Text style={[styles.name, lit && {color: colors.ground}]}>{s.name}</Text>
-                  <Text style={[styles.notice, {color: detailColor(lit)}]}>{s.notice}</Text>
+    <SettingsPage title="Credits" aside={aside}>
+      {sources.length ? <Heading text="Data and services" /> : null}
+      {sources.length ? (
+        <Group testID="credits-sources">
+          {sources.map((s, i) => (
+            <Block key={s.name} testID={`source-${s.name}`} last={i === sources.length - 1}>
+              {(lit) => (
+                <View style={styles.source}>
+                  <View style={styles.sourceText}>
+                    <Text style={[styles.name, lit && {color: colors.ground}]}>{s.name}</Text>
+                    <Text style={[styles.notice, {color: detailColor(lit)}]}>{s.notice}</Text>
+                  </View>
+                  <Text style={[styles.host, {color: detailColor(lit)}]}>{sourceHost(s.url)}</Text>
                 </View>
-                <Text style={[styles.host, {color: detailColor(lit)}]}>{sourceHost(s.url)}</Text>
-              </View>
-            )}
-          </Block>
-        ))}
-        {(packages as OpenSourcePackage[]).length ? <Heading text="Open-source software" /> : null}
-        {(packages as OpenSourcePackage[]).map((p, i) => (
-          <Row
-            key={`${p.name}@${p.version}`}
-            testID={`package-${p.name}`}
-            preferred={i === 0 && !sources.length}
-            title={p.name}
-            value={p.license}
-            onPress={() => setOpen(p)}
-          />
-        ))}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </ScrollView>
-    </View>
+              )}
+            </Block>
+          ))}
+        </Group>
+      ) : null}
+      {all.length ? <Heading text="Open-source software" /> : null}
+      {all.length ? (
+        <Group testID="credits-packages">
+          {all.map((p, i) => (
+            <Row
+              key={`${p.name}@${p.version}`}
+              testID={`package-${p.name}`}
+              preferred={i === 0 && !sources.length}
+              last={i === all.length - 1}
+              title={p.name}
+              value={p.license}
+              onPress={() => setOpen(p)}
+            />
+          ))}
+        </Group>
+      ) : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </SettingsPage>
   );
 }
 
 const styles = sheet({
-  page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter, paddingTop: 60},
-  title: {color: colors.text, fontSize: 48, fontWeight: '700'},
-  meta: {color: colors.secondary, fontSize: type.body, marginTop: 12},
-  list: {flex: 1, marginTop: 24},
-  content: {paddingBottom: 60},
+  licenseGap: {height: 34},
   source: {flexDirection: 'row', alignItems: 'center', gap: 32},
   sourceText: {flex: 1},
   name: {color: colors.text, fontSize: type.body, fontWeight: '600'},

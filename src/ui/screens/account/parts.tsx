@@ -1,5 +1,5 @@
-// What the account screens share, as Android TV draws them: a page of one
-// column (its title, then its rows), a row that fills light under the remote's
+// What the account screens share, as Android TV draws them: a page (its title,
+// then its rows, beside an optional left column), a row that fills light under the remote's
 // focus, a profile's face, and a dialog card.
 import {color} from '@rabbit-ears/core/data';
 import React, {useEffect, type ReactNode} from 'react';
@@ -27,18 +27,28 @@ export const detailColor = (lit: boolean, rest: string = colors.secondary) =>
 export function SettingsPage(p: {
   title: string;
   detail?: string;
-  /** Above the rows, inside the scroll. */
-  header?: ReactNode;
+  /** A left column beside the page: the avatar and name, or the screen's glyph. */
+  aside?: ReactNode;
   children?: ReactNode;
 }) {
-  return (
-    <View style={styles.page}>
+  const main = (
+    <>
       <Text style={styles.title}>{p.title}</Text>
       {p.detail ? <Text style={styles.detail}>{p.detail}</Text> : null}
       <ScrollView style={styles.rows} contentContainerStyle={styles.rowsContent}>
-        {p.header}
         {p.children}
       </ScrollView>
+    </>
+  );
+  if (!p.aside) return <View style={styles.page}>{main}</View>;
+  return (
+    <View style={[styles.page, styles.split]}>
+      <View testID="page-aside" style={styles.aside}>
+        {p.aside}
+      </View>
+      <View testID="page-main" style={styles.main}>
+        {main}
+      </View>
     </View>
   );
 }
@@ -71,6 +81,8 @@ export function Row(p: {
   danger?: boolean;
   preferred?: boolean;
   disabled?: boolean;
+  /** The last of a card, with no rule under it. */
+  last?: boolean;
   testID?: string;
   hint?: string;
   onPress: () => void;
@@ -118,7 +130,7 @@ export function Row(p: {
           </>
         )}
       </Focusable>
-      <View style={styles.divider} />
+      {p.last ? null : <View style={styles.divider} />}
     </View>
   );
 }
@@ -190,7 +202,7 @@ function Switch(p: {on: boolean; lit: boolean}) {
  * A block of text the remote can rest on, so a long page scrolls to the next;
  * its content is drawn for the light fill it takes while it holds focus.
  */
-export function Block(p: {children: (lit: boolean) => ReactNode; testID?: string}) {
+export function Block(p: {children: (lit: boolean) => ReactNode; last?: boolean; testID?: string}) {
   return (
     <View style={styles.rowBox}>
       <Focusable
@@ -201,7 +213,7 @@ export function Block(p: {children: (lit: boolean) => ReactNode; testID?: string
         onPress={() => {}}>
         {(lit) => <View>{p.children(lit)}</View>}
       </Focusable>
-      <View style={styles.divider} />
+      {p.last ? null : <View style={styles.divider} />}
     </View>
   );
 }
@@ -303,6 +315,9 @@ export const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter, paddingTop: 60},
   title: {color: colors.text, fontSize: 48, fontWeight: '700'},
   detail: {color: colors.secondary, fontSize: type.body, marginTop: 12},
+  split: {flexDirection: 'row', gap: 90},
+  aside: {width: 620, alignItems: 'center', gap: 28, paddingTop: 60},
+  main: {flex: 1},
   rows: {flex: 1, marginTop: 24},
   rowsContent: {paddingBottom: 60},
   heading: {

@@ -4,7 +4,7 @@
 // replica and to the server; the device's own stay on the device.
 import {CONTINUE_WATCHING} from '@rabbit-ears/core/copy';
 import {language} from '@rabbit-ears/core/format';
-import React, {useCallback, useEffect, useMemo, useReducer, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useReducer, useState, type ReactNode} from 'react';
 import {Image, Text, View} from 'react-native';
 import {
   SECTIONS,
@@ -114,11 +114,10 @@ export function Preferences() {
     return (
       <SettingsPage
         title="Settings"
-        header={
-          <View style={styles.profile}>
-            <Face id={profile.id} name={profile.name} color={profile.color} size={112} />
-            <Text style={styles.profileName}>{profile.name}</Text>
-          </View>
+        aside={
+          <ProfileAside name={profile.name}>
+            <Face id={profile.id} name={profile.name} color={profile.color} size={280} />
+          </ProfileAside>
         }>
         {groups(kid, !!household).map((group, g) => (
           <Group key={g} testID={`group-${g}`}>
@@ -153,7 +152,14 @@ export function Preferences() {
     );
 
   return (
-    <SettingsPage title={SECTIONS[section].title} detail={SECTIONS[section].detail}>
+    <SettingsPage
+      title={SECTIONS[section].title}
+      detail={SECTIONS[section].detail}
+      aside={
+        section === 'account' && settings ? (
+          <AvatarAside model={model} profile={profile} settings={settings} />
+        ) : undefined
+      }>
       {section === 'browsing' && settings ? (
         <>
           {settings.kind === 'adult' ? (
@@ -252,9 +258,42 @@ export function Preferences() {
   );
 }
 
+/** The large avatar over the profile's name, in the page's left column. */
+function ProfileAside(p: {name: string; children: ReactNode}) {
+  return (
+    <>
+      {p.children}
+      <Text style={styles.profileName}>{p.name}</Text>
+    </>
+  );
+}
+
+/** The profile's avatar: its Gravatar picture, else its monogram. */
+function AvatarAside(p: {model: AppModel; profile: Profile; settings: ProfileSettings}) {
+  const {profile, settings} = p;
+  const show = avatarControls(!!p.model.me?.gravatar, settings.kind, settings.useGravatar);
+  const picture = !show.colors ? p.model.image(profile.avatarUrl) : undefined;
+  return (
+    <ProfileAside name={profile.name}>
+      <View testID="account-avatar">
+        {picture ? (
+          <Image source={picture} aria-label={profile.name} style={styles.picture} />
+        ) : (
+          <Face
+            id={profile.id}
+            name={profile.name}
+            color={settings.color ?? profile.color}
+            size={280}
+          />
+        )}
+      </View>
+    </ProfileAside>
+  );
+}
+
 /**
- * The profile's avatar and name; the adult's Gravatar switch while the server offers
- * Gravatar; and the monogram's colors whenever no Gravatar picture stands in for it.
+ * The adult's Gravatar switch while the server offers Gravatar, and the monogram's colors
+ * whenever no Gravatar picture stands in for it.
  */
 function AvatarCard(p: {
   model: AppModel;
@@ -264,30 +303,22 @@ function AvatarCard(p: {
 }) {
   const {profile, settings} = p;
   const show = avatarControls(!!p.model.me?.gravatar, settings.kind, settings.useGravatar);
-  const picture = !show.colors ? p.model.image(profile.avatarUrl) : undefined;
   const color = settings.color ?? profile.color;
   return (
-    <View testID="account-avatar">
-      <View style={styles.profile}>
-        {picture ? (
-          <Image source={picture} aria-label={profile.name} style={styles.picture} />
-        ) : (
-          <Face id={profile.id} name={profile.name} color={color} size={112} />
-        )}
-        <Text style={styles.profileName}>{profile.name}</Text>
-      </View>
+    <Group testID="account-card">
       {show.gravatar ? (
         <Row
           testID="use-gravatar"
           preferred
+          last={!show.colors}
           title="Use Gravatar"
           on={settings.useGravatar}
           onPress={() => p.onSave({useGravatar: !settings.useGravatar})}
         />
       ) : null}
       {show.colors ? (
-        <View>
-          <Heading text="Monogram color" />
+        <View style={styles.colors}>
+          <Text style={styles.colorsTitle}>Monogram color</Text>
           <View style={styles.swatches}>
             {PALETTE.map(([hex, name], i) => (
               <Focusable
@@ -309,7 +340,7 @@ function AvatarCard(p: {
           </View>
         </View>
       ) : null}
-    </View>
+    </Group>
   );
 }
 
@@ -428,9 +459,10 @@ function LanguagePicker(p: {
 }
 
 const styles = sheet({
-  profile: {flexDirection: 'row', alignItems: 'center', gap: 32, paddingLeft: 28, marginBottom: 12},
-  picture: {width: 112, height: 112, borderRadius: 56},
-  swatches: {flexDirection: 'row', flexWrap: 'wrap', gap: 26, marginLeft: 28, marginTop: 8},
+  picture: {width: 280, height: 280, borderRadius: 140},
+  colors: {gap: 22, paddingTop: 26, paddingBottom: 30, paddingHorizontal: 28},
+  colorsTitle: {color: colors.text, fontSize: type.body, fontWeight: '600'},
+  swatches: {flexDirection: 'row', flexWrap: 'wrap', gap: 26},
   swatch: {
     width: 96,
     height: 96,
@@ -439,7 +471,7 @@ const styles = sheet({
     justifyContent: 'center',
   },
   swatchFocused: {borderWidth: 6, borderColor: colors.focus, transform: [{scale: 1.15}]},
-  profileName: {color: colors.text, fontSize: type.body, fontWeight: '600'},
+  profileName: {color: colors.text, fontSize: type.heading, fontWeight: '600'},
   householdName: {color: colors.text, fontSize: type.body, fontWeight: '600', marginLeft: 28},
   note: {color: colors.secondary, fontSize: type.body, marginTop: 16, marginLeft: 28},
   homeRow: {flexDirection: 'row', alignItems: 'center'},
