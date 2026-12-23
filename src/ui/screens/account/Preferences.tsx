@@ -104,6 +104,7 @@ export function Preferences() {
     if (!profile) return;
     setError(undefined);
     savePreferences(model, profile, patch)
+      .then(() => model.refreshProfile())
       .then(() => reload())
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   };

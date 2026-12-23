@@ -317,8 +317,15 @@ export class AppModel {
     }
   }
 
+  /** Reads /me again, so the active profile shows what a save changed, as the web client's does. */
+  async refreshProfile() {
+    this.keepMe(await ok(this.api.GET('/me')));
+  }
+
   private keepMe(me: Schemas['Me']) {
     this.me = me;
+    const active = me.profiles?.find((p) => p.id === this.profile?.id);
+    if (active) this.profile = active;
     this.o.storage.set(KEYS.me, JSON.stringify(me));
     this.changed();
   }

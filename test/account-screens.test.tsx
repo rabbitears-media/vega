@@ -3,7 +3,7 @@
 import type {Schemas} from '@rabbit-ears/core';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
-import {ScrollView, StyleSheet, Text} from 'react-native';
+import {Image, ScrollView, StyleSheet, Text} from 'react-native';
 import type {AppModel, Profile} from '../src/app/model';
 import {ActionQueue} from '../src/sync/queue';
 import type {SyncSession} from '../src/sync/session';
@@ -59,6 +59,11 @@ async function appModel(active: Profile = avery, extra: object = {}) {
     image: (p?: string) => imageSource(BASE, 'token', p),
     url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
+    refreshProfile: async () => {
+      calls.push('refresh');
+      // The server answers /me with the picture Gravatar now stands in with.
+      model.profile = {...model.profile, avatarUrl: '/avatars/avery-gravatar'} as Profile;
+    },
     fail: (_: string, e: unknown) => {
       throw e;
     },
@@ -203,6 +208,22 @@ test('Account: the Gravatar switch saves at once and brings the color picker bac
   expect(row).toEqual({no_gravatar: 1});
   const [action] = await replica.read((db) => db.all('SELECT body FROM queue.action'));
   expect(JSON.parse(String(action.body))).toEqual({useGravatar: false});
+});
+
+test('Account: the Gravatar switch refetches the profile, so the avatar shows its new picture', async () => {
+  const {model, replica, calls} = await appModel(avery);
+  await poke(replica, (db) => db.run("UPDATE account SET no_gravatar = 1 WHERE name = 'Avery'"));
+  (model.me as {gravatar: boolean}).gravatar = true;
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-account'));
+  expect(await screen.findByLabelText('Use Gravatar, Off')).toBeTruthy();
+  expect(screen.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+  fireEvent.press(screen.getByTestId('use-gravatar'));
+  expect(await screen.findByLabelText('Use Gravatar, On')).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.UNSAFE_getByType(Image).props.source.uri).toMatch(/avery-gravatar$/),
+  );
+  expect(calls).toEqual(['refresh']);
 });
 
 test('Account: a kid picks their own color', async () => {

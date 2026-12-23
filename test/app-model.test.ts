@@ -85,6 +85,22 @@ test('choosing a profile is remembered, and a launch that remembers continues as
   expect(launch.profile?.id).toBe(uid(1));
 });
 
+test('refreshing the profile reads /me again and points the active profile at its new entry', async () => {
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never, households: []});
+  await m.choose(m.profiles[0], undefined, true);
+  expect(m.profile?.avatarUrl).toBeUndefined();
+  server.on('GET /me', () => ({
+    body: me({profiles: [{...avery, avatarUrl: '/avatars/avery'}, kit]}),
+  }));
+  let changes = 0;
+  m.subscribe(() => changes++);
+  await m.refreshProfile();
+  expect(m.profile?.avatarUrl).toBe('/avatars/avery');
+  expect(m.profile?.id).toBe(uid(1));
+  expect(changes).toBe(1);
+});
+
 test('a PIN profile continues without its PIN only while skipped and the device stayed unlocked on it', async () => {
   const memory = new ProfileMemory(storage);
   storage.set('server', BASE);
