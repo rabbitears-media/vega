@@ -142,7 +142,7 @@ export function PlaylistScreen({params}: {params: Params}) {
         </Text>
         {playlist.smart ? (
           <View accessible aria-label="Smart" style={styles.smart}>
-            <Icon name="sparkle" size={28} />
+            <Icon name="lucide:sparkles" size={28} />
           </View>
         ) : null}
       </View>

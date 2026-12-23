@@ -42,7 +42,13 @@ export function Artist({params}: {params: Params}) {
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Art path={artist.posterUrl} size={224} round icon="person" label={artist.name} />
+          <Art
+            path={artist.posterUrl}
+            size={224}
+            round
+            icon="lucide:mic-vocal"
+            label={artist.name}
+          />
           <View style={styles.about}>
             <Text numberOfLines={1} style={styles.name}>
               {artist.name}

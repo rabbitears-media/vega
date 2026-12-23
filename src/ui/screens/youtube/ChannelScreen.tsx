@@ -120,7 +120,7 @@ export function ChannelScreen({params}: {params: Params}) {
         {adult ? (
           <Button
             title={`For: ${AUDIENCE_NAME[channel.shownAudience]}`}
-            icon="users"
+            icon="lucide:users"
             hint="Changes whom the channel is for"
             onPress={() =>
               act(

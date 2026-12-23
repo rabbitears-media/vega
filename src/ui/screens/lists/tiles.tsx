@@ -44,8 +44,8 @@ function Badges(p: {shared?: boolean; smart?: boolean; overBar?: boolean}) {
   if (!p.shared && !p.smart) return null;
   return (
     <View style={[styles.badges, p.overBar && styles.badgesOverBar]}>
-      {p.smart ? <Badge icon="sparkle" label="Smart" color={colors.dim} /> : null}
-      {p.shared ? <Badge icon="users" label="Shared" color={colors.accent} /> : null}
+      {p.smart ? <Badge icon="lucide:sparkles" label="Smart" color={colors.dim} /> : null}
+      {p.shared ? <Badge icon="lucide:users" label="Shared" color={colors.accent} /> : null}
     </View>
   );
 }

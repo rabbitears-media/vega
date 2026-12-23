@@ -39,7 +39,7 @@ export function Art(p: {
           borderRadius: p.round ? px(p.size / 2) : px(p.radius ?? 16),
         },
       ]}>
-      <Icon name={p.icon ?? 'album'} size={p.size * 0.4} color={colors.dim} />
+      <Icon name={p.icon ?? 'lucide:disc'} size={p.size * 0.4} color={colors.dim} />
       {source ? (
         <Image source={source} style={styles.fill} aria-label={p.label} resizeMode="cover" />
       ) : null}
@@ -115,7 +115,7 @@ export function ArtistTile(p: {artist: Artist; preferred?: boolean}) {
       onPress={() => nav.push({name: 'artist', params: {id: artist.id}})}>
       {() => (
         <>
-          <Art path={artist.posterUrl} size={220} round icon="person" />
+          <Art path={artist.posterUrl} size={220} round icon="lucide:mic-vocal" />
           <Text numberOfLines={1} style={[styles.tileTitle, styles.center]}>
             {artist.name}
           </Text>

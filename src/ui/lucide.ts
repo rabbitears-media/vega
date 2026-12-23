@@ -11,10 +11,12 @@ export type LucideName =
   | 'circle-play'
   | 'circle-user-round'
   | 'delete'
+  | 'disc'
   | 'ellipsis'
   | 'house'
   | 'layout-grid'
   | 'list-filter'
+  | 'mic-vocal'
   | 'monitor'
   | 'pause-filled'
   | 'play-filled'
@@ -29,6 +31,7 @@ export type LucideName =
   | 'square-filled'
   | 'sun'
   | 'tv'
+  | 'users'
   | 'volume-2'
   | 'wrench'
   | 'x';
@@ -76,6 +79,10 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
     ['path', {d: 'm12 9 6 6'}],
     ['path', {d: 'm18 9-6 6'}],
   ],
+  disc: [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['circle', {cx: '12', cy: '12', r: '2'}],
+  ],
   ellipsis: [
     ['circle', {cx: '12', cy: '12', r: '1'}],
     ['circle', {cx: '19', cy: '12', r: '1'}],
@@ -100,6 +107,14 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
     ['path', {d: 'M2 5h20'}],
     ['path', {d: 'M6 12h12'}],
     ['path', {d: 'M9 19h6'}],
+  ],
+  'mic-vocal': [
+    ['path', {d: 'm11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12'}],
+    [
+      'path',
+      {d: 'M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2s-2.775-3.369-1.5-4.5'},
+    ],
+    ['circle', {cx: '16', cy: '7', r: '5'}],
   ],
   monitor: [
     ['rect', {width: '20', height: '14', x: '2', y: '3', rx: '2'}],
@@ -202,6 +217,12 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
   tv: [
     ['path', {d: 'm17 2-5 5-5-5'}],
     ['rect', {width: '20', height: '15', x: '2', y: '7', rx: '2'}],
+  ],
+  users: [
+    ['path', {d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'}],
+    ['path', {d: 'M16 3.128a4 4 0 0 1 0 7.744'}],
+    ['path', {d: 'M22 21v-2a4 4 0 0 0-3-3.87'}],
+    ['circle', {cx: '9', cy: '7', r: '4'}],
   ],
   'volume-2': [
     [

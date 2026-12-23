@@ -99,7 +99,11 @@ export function VideoScreen({params}: {params: Params}) {
                   onPress={() => save(youtube.setFavorite(video.id, !favorite))}
                 />
                 {together?.canOpen ? (
-                  <Button title="Watch Together" icon="users" onPress={() => together.open()} />
+                  <Button
+                    title="Watch Together"
+                    icon="lucide:users"
+                    onPress={() => together.open()}
+                  />
                 ) : null}
               </FocusRow>
             </TogetherActions>
