@@ -46,6 +46,7 @@ export const ROUTES: Record<string, Screen> = {
   station: lists.Station,
   occasion: lists.Occasion,
   preferences: account.Preferences,
+  credits: account.Credits,
   troubleshooting: account.Troubleshooting,
   'whats-new': account.WhatsNew,
   player: player.Player,

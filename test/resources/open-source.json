@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Lucide",
+    "version": "1.95.0",
+    "license": "ISC",
+    "text": "ISC License\n\nCopyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).\n\nPermission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted."
+  },
+  {
+    "name": "react",
+    "version": "19.2.0",
+    "license": "MIT",
+    "text": "MIT License\n\nCopyright (c) Meta Platforms, Inc. and affiliates.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software."
+  },
+  {
+    "name": "tr46",
+    "version": "0.0.3",
+    "license": "MIT",
+    "text": ""
+  }
+]

@@ -333,3 +333,55 @@ test('a household choice that fails stays on screen with the reason, ready to tr
   expect(choose).toHaveBeenCalledTimes(2);
   expect(screen.queryByText('Changes made here haven’t reached the server yet.')).toBeNull();
 });
+
+const sources = [
+  {name: 'Cover Art Archive', url: 'https://coverartarchive.org/', notice: 'Album art'},
+  {
+    name: 'TMDB',
+    url: 'https://www.themoviedb.org/about',
+    notice: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+  },
+];
+
+test('Credits lists the server’s services with their notice and host, then the packages, and opens a license', async () => {
+  const {model} = await appModel();
+  server.on('GET /credits', () => ({body: {sources, extensions: []}}));
+  render(
+    <ModelContext.Provider value={model}>
+      <account.Credits />
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Cover Art Archive')).toBeTruthy();
+  expect(screen.getByText('Album art')).toBeTruthy();
+  expect(screen.getByText('coverartarchive.org')).toBeTruthy();
+  expect(screen.getByText('themoviedb.org')).toBeTruthy();
+  expect(screen.getByText(/not endorsed or certified by TMDB/)).toBeTruthy();
+  expect(screen.queryByText(/https?:/)).toBeNull();
+  expect(screen.getByText('Data and services')).toBeTruthy();
+  expect(screen.getByText('Open-source software')).toBeTruthy();
+  const names = screen.getAllByTestId(/^package-/).map((n) => n.props.testID.slice(8));
+  expect(names).toEqual(['Lucide', 'react', 'tr46']);
+  expect(screen.getByLabelText('Lucide, ISC')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('package-react'));
+  expect(await screen.findByText('Version 19.2.0 · MIT')).toBeTruthy();
+  expect(screen.getByText(/^Permission is hereby granted/)).toBeTruthy();
+  expect(screen.queryByText('Data and services')).toBeNull();
+  fireEvent.press(screen.getByTestId('credits-back'));
+  expect(await screen.findByText('Open-source software')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('package-tr46'));
+  expect(await screen.findByText('Version 0.0.3 · MIT')).toBeTruthy();
+  expect(screen.getByText('This package ships no license text.')).toBeTruthy();
+});
+
+test('Credits still lists the packages when the server cannot say its services', async () => {
+  const {model} = await appModel();
+  server.on('GET /credits', () => ({status: 500, body: {code: 'internal', message: 'No.'}}));
+  render(
+    <ModelContext.Provider value={model}>
+      <account.Credits />
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('No.')).toBeTruthy();
+  expect(screen.getByTestId('package-Lucide')).toBeTruthy();
+  expect(screen.queryByText('Data and services')).toBeNull();
+});

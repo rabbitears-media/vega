@@ -1,3 +1,4 @@
+export {Credits} from './Credits';
 export {HouseholdChoiceScreen} from './HouseholdChoice';
 export {Preferences} from './Preferences';
 export {Troubleshooting} from './Troubleshooting';

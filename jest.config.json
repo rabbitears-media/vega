@@ -5,7 +5,8 @@
   "moduleFileExtensions": ["ts", "tsx", "js", "jsx", "json", "node"],
   "moduleNameMapper": {
     "^@amazon-devices/react-native-kepler$": "<rootDir>/test/__mocks__/react-native-kepler.js",
-    "^@amazon-devices/react-native-svg$": "<rootDir>/test/__mocks__/react-native-svg.js"
+    "^@amazon-devices/react-native-svg$": "<rootDir>/test/__mocks__/react-native-svg.js",
+    "generated/open-source\\.json$": "<rootDir>/test/resources/open-source.json"
   },
   "roots": ["<rootDir>/src/", "<rootDir>/test/"],
   "transformIgnorePatterns": [
