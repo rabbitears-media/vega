@@ -16,10 +16,10 @@ import {
   videoSub,
 } from '@rabbit-ears/core/format';
 import {placeIn} from '@rabbit-ears/core/progress';
-import {showStatus, watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
+import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
-import {WATCH_COLUMNS, watchState, type PlayRequest} from './watch';
+import {WATCH_COLUMNS, stepOf, watchState, type PlayRequest} from './watch';
 
 export type HomeRow = Schemas['HomeRow'];
 type Kind = Schemas['HomeRowKind'];
@@ -112,11 +112,22 @@ export const entryTitle = (e: Entry): string =>
       title(e.item)
     : e.video?.title ?? e.playlist?.name ?? e.collection?.name ?? e.station?.name ?? '';
 
-/** The corner mark of an entry's tile; none for what carries no watch state. */
-export function entryStatus(e: Entry): WatchStatus | undefined {
-  if (e.video) return watchStatus(e.video);
-  if (e.item?.kind === 'show') return showStatus(e.showProgress);
-  if (e.item?.kind === 'movie' || e.item?.kind === 'episode') return watchStatus(e.watchState);
+/** A video's step over its own duration. */
+const videoStep = (v: Schemas['YouTubeVideo']) => titleStep(v.watched, v.positionMs, v.durationMs);
+
+/**
+ * The watch step of an entry's tile; none for what carries no watch state. A
+ * show the progress omits, as a kid's an adult hides, is 100, unmarked.
+ */
+export function entryStep(e: Entry): WatchStep | undefined {
+  if (e.video) return videoStep(e.video);
+  if (e.item?.kind === 'show') {
+    const p = e.showProgress;
+    return p
+      ? containerStep({total: p.episodes, watched: p.episodes - p.unwatched, started: p.inProgress})
+      : 100;
+  }
+  if (e.item?.kind === 'movie' || e.item?.kind === 'episode') return stepOf(e.watchState);
   return undefined;
 }
 
@@ -152,7 +163,7 @@ export interface Progressing {
   /** Server-relative. */
   art?: string;
   fraction?: number;
-  status: WatchStatus;
+  step: WatchStep;
   play: PlayRequest;
   open: {name: 'detail' | 'video'; params: {id: string}};
 }
@@ -170,7 +181,7 @@ export function progressing(e: Entry, named: boolean): Progressing | undefined {
       ),
       art: video.posterUrl,
       fraction: resumeFraction(video, video.durationMs),
-      status: watchStatus(video),
+      step: videoStep(video),
       play: {id: video.id},
       open: {name: 'video', params: {id: video.id}},
     };
@@ -197,7 +208,7 @@ export function progressing(e: Entry, named: boolean): Progressing | undefined {
     place: k && placeIn(k.progress, k.name),
     art: artKey(item, true),
     fraction: resumeFraction(w, (runtimeMin ?? 0) * 60000),
-    status: watchStatus(w),
+    step: stepOf(w),
     play,
     open: {name: 'detail', params: {id: item.id}},
   };

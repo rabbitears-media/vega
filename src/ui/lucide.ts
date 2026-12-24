@@ -30,7 +30,6 @@ export type LucideName =
   | 'circle-wedge-85'
   | 'circle-wedge-90'
   | 'circle-wedge-95'
-  | 'contrast-filled-mirrored'
   | 'delete'
   | 'disc'
   | 'ellipsis'
@@ -170,10 +169,6 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
   'circle-wedge-95': [
     ['circle', {cx: '12', cy: '12', r: '10'}],
     ['path', {d: 'M12 12 L8.91 2.489 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
-  ],
-  'contrast-filled-mirrored': [
-    ['circle', {cx: '12', cy: '12', r: '10'}],
-    ['path', {d: 'M 12 18 a 6 6 0 0 1 0 -12 z', fill: 'currentColor'}],
   ],
   delete: [
     [

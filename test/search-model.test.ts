@@ -170,11 +170,12 @@ test('a title carries the replica’s watch state, a channel and a video their o
     }),
   );
   await s.type('x');
-  expect(s.hits.movies![0]).toMatchObject({status: 'partial', progress: 0.5});
-  expect(s.hits.tv![0]).toMatchObject({status: 'watched'});
-  expect(s.hits.tv![1]).toMatchObject({status: 'unwatched'});
-  expect(s.hits.channels!.map((h) => h.status)).toEqual(['unwatched', 'watched']);
-  expect(s.hits.videos![0]).toMatchObject({status: 'partial', progress: 0.25});
+  // Item 2 has no edition with a file, so its runtime is unknown to its step.
+  expect(s.hits.movies![0]).toMatchObject({step: 5, progress: 0.5});
+  expect(s.hits.tv![0]).toMatchObject({step: 100});
+  expect(s.hits.tv![1]).toMatchObject({step: 0});
+  expect(s.hits.channels!.map((h) => h.step)).toEqual([0, 100]);
+  expect(s.hits.videos![0]).toMatchObject({step: 25, progress: 0.25});
 });
 
 test('nothing matching leaves no sections, and a blank query asks nothing and clears', async () => {

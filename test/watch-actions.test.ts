@@ -163,12 +163,8 @@ test('a watched mark is not undone by an older write', async () => {
   });
 });
 
-test('the toggle marks watched from either unfinished state and unwatched from watched', () => {
-  expect([toggled('unwatched'), toggled('partial'), toggled('watched')]).toEqual([
-    true,
-    true,
-    false,
-  ]);
+test('the toggle marks watched below step 100 and unwatched at 100', () => {
+  expect([toggled(0), toggled(95), toggled(100)]).toEqual([true, true, false]);
 });
 
 test('play names the item, its resume position and its edition as strings', () => {

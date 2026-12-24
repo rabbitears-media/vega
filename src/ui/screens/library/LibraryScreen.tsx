@@ -292,7 +292,7 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
               title={item.title}
               line={item.line}
               art={item.poster}
-              status={item.status}
+              step={item.step}
               progress={item.progress}
               preferred={item.id === focus}
               onPlayKey={plays.title(item.id)}

@@ -68,7 +68,7 @@ export function OccasionScreen({params}: {params: Params}) {
             <Tile
               title={item.title}
               art={item.posterUrl}
-              status={item.status}
+              step={item.step}
               progress={item.progress}
               preferred={index === 0}
               onPlayKey={plays.title(item.id)}

@@ -5,7 +5,7 @@
 // title's row plays the edition its entry names, else the default, and a
 // container's rows each member's default; a row whose edition has no file
 // left is not played.
-import {defaultEdition} from './watch';
+import {defaultEdition, runtimeOf} from './watch';
 
 /**
  * The rows of entries e (id, rank, item_id, collection_id, edition_id): k1
@@ -54,11 +54,6 @@ const ROWS = `SELECT e.id AS entry_id, e.rank AS pos, i.id AS item_id,
   FROM e CROSS JOIN collection_movie cm ON cm.collection_id = e.collection_id
     CROSS JOIN item ON item.id = cm.item_id`;
 
-/** Row x's edition's runtime, else that of its largest file. */
-const RUNTIME = `(SELECT COALESCE(re.runtime_ms, (SELECT f.duration_ms FROM edition_file rf
-    JOIN media_file f ON f.id = rf.media_file_id WHERE rf.edition_id = re.id
-    ORDER BY f.size_bytes DESC, f.id LIMIT 1)) FROM edition re WHERE re.id = x.edition_id)`;
-
 /**
  * The play order of the playlist whose id is the SQL `playlist`, for a FROM
  * clause: its rows' playlist_id, seq from 0, entry_id, item_id, edition_id
@@ -70,6 +65,6 @@ export const playOrder = (playlist: string) => `(WITH e AS (
   ), x AS (${ROWS})
   SELECT pe.playlist_id, ROW_NUMBER() OVER (PARTITION BY pe.playlist_id ORDER BY x.pos, x.entry_id,
       x.k1, x.k2, x.k3 COLLATE NOCASE, x.k4, x.k5, x.k6, x.k7, x.k8 COLLATE NOCASE, x.item_id) - 1 AS seq,
-    x.entry_id, x.item_id, x.edition_id, ${RUNTIME} AS runtime_ms
+    x.entry_id, x.item_id, x.edition_id, ${runtimeOf('x.edition_id')} AS runtime_ms
   FROM x CROSS JOIN playlist_entry pe ON pe.id = x.entry_id
   WHERE x.edition_id IS NULL OR EXISTS (SELECT 1 FROM edition_file vf WHERE vf.edition_id = x.edition_id))`;

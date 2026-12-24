@@ -2,7 +2,6 @@
 import React from 'react';
 import {FlatList, Image, Text, View} from 'react-native';
 import {join, plural, since} from '@rabbit-ears/core/format';
-import {watchStatus} from '@rabbit-ears/core/watched';
 import {channelTarget, resumeOrStart} from '../../../app/play-key';
 import {playRoute} from '../../../app/watch';
 import type {Audience} from '../../../app/youtube';
@@ -64,11 +63,6 @@ export function ChannelScreen({params}: {params: Params}) {
       .then(() => app.session?.catchUp())
       .catch((e) => app.fail('youtube.channel', e, 'That did not save.'));
   const avatar = app.image(channel.posterUrl);
-  const status = watchStatus({
-    total: channel.videoCount,
-    watched: channel.videoCount - channel.unwatchedCount,
-    started: false,
-  });
   const header = (
     <View>
       <View style={styles.identity}>
@@ -107,7 +101,7 @@ export function ChannelScreen({params}: {params: Params}) {
           </Text>
         ) : null}
         <WatchedButton
-          status={status}
+          step={channel.watchStep ?? 0}
           label={allWatched ? 'Mark as unwatched' : 'Mark as watched'}
           onPress={() => act(youtube.setChannelWatched(channel.id, !allWatched))}
         />

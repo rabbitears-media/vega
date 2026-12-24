@@ -3,7 +3,7 @@
 import {readOccasion, readOccasionTitles} from '../src/app/lists';
 import type {Replica} from '../src/sync/replica';
 import {household} from './lists-support';
-import {Fixture, sqlId, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 
 let fixture: Fixture;
 let replica: Replica;
@@ -36,8 +36,8 @@ test('an occasion names itself and its three colors, or none', async () => {
 test('its titles list by title, a page at a time, with the profile’s marks', async () => {
   const all = await readOccasionTitles(replica, uid(1), uid(81), 10, 0);
   expect(all.map((t) => t.title)).toEqual(['Antenna', 'Bunny', 'Comet']);
-  expect(all[0]).toMatchObject({status: 'partial', progress: 0.5});
-  expect(all[1].status).toBeUndefined();
+  expect(all[0]).toMatchObject({step: 50, progress: 0.5});
+  expect(all[1].step).toBe(0);
   expect(all[0].posterUrl).toMatch(/^\/api\/v2\/artwork\//);
   expect((await readOccasionTitles(replica, uid(1), uid(81), 2, 2)).map((t) => t.title)).toEqual([
     'Comet',
@@ -50,4 +50,15 @@ test('a kid’s occasion leaves out what they may not browse', async () => {
     'Antenna',
     'Comet',
   ]);
+});
+
+test('a show among its titles is marked over its episodes, not its own state', async () => {
+  // Saga (25): Pilot of its two episodes watched.
+  await poke(replica, (db) =>
+    db.run(`INSERT INTO occasion_item VALUES (${sqlId(81)}, ${sqlId(25)})`),
+  );
+  const saga = (await readOccasionTitles(replica, uid(1), uid(81), 10, 0)).find(
+    (t) => t.title === 'Saga',
+  );
+  expect(saga).toMatchObject({kind: 'show', step: 50});
 });

@@ -1,9 +1,10 @@
 // A tile of a library or search grid: art with the watch dot and progress bar
 // over it, then its title and line.
-import type {WatchStatus} from '@rabbit-ears/core/watched';
+import {stepLabel, watchIcon, type WatchStep} from '@rabbit-ears/core/watched';
 import React from 'react';
-import {Dimensions, Image, Text, View} from 'react-native';
+import {Dimensions, Image, Text, View, type StyleProp, type ViewStyle} from 'react-native';
 import {Focusable} from '../../focus';
+import {Icon} from '../../icon';
 import {useStaticModel} from '../../model-context';
 import {colors, sheet} from '../../theme';
 
@@ -15,7 +16,7 @@ export interface TileProps {
   /** Server-relative. */
   art?: string;
   shape?: Shape;
-  status?: WatchStatus;
+  step?: WatchStep;
   progress?: number;
   preferred?: boolean;
   /** What Play/Pause does while it holds focus, as play a title in progress or up next. */
@@ -27,16 +28,16 @@ export interface TileProps {
 
 const ASPECT: Record<Shape, number> = {poster: 1.5, square: 1, wide: 9 / 16, round: 1};
 
-const DOT = {unwatched: 'Unwatched', partial: 'Partly watched'} as const;
-
-/** The corner mark of an unwatched or partly watched title; none once watched. */
-export function WatchDot({status}: {status?: WatchStatus}) {
-  if (!status || status === 'watched') return null;
+/**
+ * The corner mark of a title or container by how much is watched, in the
+ * accent: a dot, then a ring with a wedge of what is left; none once watched.
+ * `size` is the mark's, and `style` places it elsewhere than a tile's corner.
+ */
+export function WatchDot(p: {step?: WatchStep; size?: number; style?: StyleProp<ViewStyle>}) {
+  if (p.step === undefined || p.step >= 100) return null;
   return (
-    <View accessible aria-label={DOT[status]} style={styles.dot}>
-      <View style={[styles.mark, status === 'unwatched' && styles.markFilled]}>
-        {status === 'partial' ? <View style={styles.markHalf} /> : null}
-      </View>
+    <View accessible aria-label={stepLabel(p.step)} style={[styles.dot, p.style]}>
+      <Icon name={watchIcon(p.step)} size={p.size ?? 24} color={colors.accent} />
     </View>
   );
 }
@@ -44,7 +45,7 @@ export function WatchDot({status}: {status?: WatchStatus}) {
 export function Tile(p: TileProps) {
   const source = useStaticModel().image(p.art);
   const shape = p.shape ?? 'poster';
-  const progress = p.progress && p.status !== 'watched' ? p.progress : 0;
+  const progress = p.progress && (p.step ?? 0) < 100 ? p.progress : 0;
   return (
     <Focusable
       preferred={p.preferred}
@@ -60,7 +61,7 @@ export function Tile(p: TileProps) {
             {source ? (
               <Image source={source} style={styles.image} aria-label={p.title} resizeMode="cover" />
             ) : null}
-            <WatchDot status={p.status} />
+            <WatchDot step={p.step} />
             {progress ? (
               <View style={styles.track}>
                 <View style={[styles.progress, {width: `${progress * 100}%`}]} />
@@ -122,23 +123,7 @@ const styles = sheet({
     width: 28,
     height: 28,
     borderRadius: 14,
-    padding: 4,
+    padding: 2,
     backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  mark: {
-    flex: 1,
-    borderRadius: 10,
-    borderWidth: 3,
-    borderColor: colors.accent,
-    overflow: 'hidden',
-  },
-  markFilled: {backgroundColor: colors.accent},
-  markHalf: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: '50%',
-    backgroundColor: colors.accent,
   },
 });

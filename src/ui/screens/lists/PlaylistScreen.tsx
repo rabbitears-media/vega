@@ -2,13 +2,11 @@
 // star, and its entries beside them. A video playlist plays from the
 // profile's place in it and marks the row that place is on; a show or album
 // is one row, played through the server's play order.
-import {MARK_UNWATCHED, MARK_WATCHED} from '@rabbit-ears/core/copy';
 import {permute} from '@rabbit-ears/core/shuffle';
 import React from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {
   PlaylistWrites,
-  allWatched,
   entryRoute,
   playFrom,
   readEntries,
@@ -19,7 +17,7 @@ import {
   summary,
   type EntryRow,
 } from '../../../app/lists';
-import {playRoute} from '../../../app/watch';
+import {playRoute, toggled} from '../../../app/watch';
 import {Button, Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
 import {StarButton, WatchedButton} from '../../controls';
@@ -29,6 +27,7 @@ import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
 import {useMarks} from '../detail/use-detail';
+import {WatchDot} from '../library/Tile';
 import {useMusicPlayer} from '../music/context';
 import {useCatalog} from '../music/hooks';
 import {NowPlayingChip} from '../music/parts';
@@ -126,14 +125,8 @@ export function PlaylistScreen({params}: {params: Params}) {
     else start(index);
   };
 
-  const watched = allWatched(entries);
-  const marked = entries.some((e) => e.status !== undefined);
+  const {step} = playlist;
   const first = order[0];
-  const status = watched
-    ? 'watched'
-    : entries.some((e) => e.status === 'partial' || e.status === 'watched')
-    ? 'partial'
-    : 'unwatched';
   const header = (
     <View style={styles.header}>
       <View style={styles.titleRow}>
@@ -169,14 +162,13 @@ export function PlaylistScreen({params}: {params: Params}) {
         {order.length ? (
           <Button title="Shuffle" icon="shuffle" iconOnly onPress={() => playAll(true)} />
         ) : null}
-        {!music && marked && order.length ? (
+        {step !== undefined && order.length ? (
           <WatchedButton
-            status={status}
-            label={watched ? MARK_UNWATCHED : MARK_WATCHED}
+            step={step}
             onPress={() =>
               marks.watched(
                 order.map((r) => r.itemId),
-                !watched,
+                toggled(step),
               )
             }
           />
@@ -292,8 +284,7 @@ function Row(p: {
             )}
           </View>
           <Art model={model} url={entry.posterUrl} style={[styles.thumb, size]}>
-            {entry.status === 'unwatched' ? <View style={styles.unwatched} /> : null}
-            {entry.status === 'partial' ? <View style={styles.partial} /> : null}
+            <WatchDot step={entry.step} size={20} style={styles.mark} />
             {entry.progress ? (
               <View style={styles.bar}>
                 <View style={[styles.barFill, {width: `${entry.progress * 100}%`}]} />
@@ -350,25 +341,7 @@ const styles = sheet({
   detail: {color: colors.dim, fontSize: 24, marginTop: 2},
   onLight: {color: colors.ground},
   detailOnLight: {color: 'rgba(28,28,30,0.7)'},
-  unwatched: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
-  },
-  partial: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 4,
-    borderColor: colors.accent,
-  },
+  mark: {top: 4, right: 4, width: 24, height: 24, borderRadius: 12},
   bar: {
     position: 'absolute',
     left: 0,

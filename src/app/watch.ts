@@ -3,7 +3,7 @@
 // that changed later than it is dropped. Also what play hands the player, and
 // the Up next card's countdown.
 import type {Schemas} from '@rabbit-ears/core';
-import type {WatchStatus} from '@rabbit-ears/core/watched';
+import {titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {uuid, type Db} from '../sync/db';
 import type {ActionQueue, Touched} from '../sync/queue';
 import type {Replica} from '../sync/replica';
@@ -31,12 +31,39 @@ export const defaultEdition = (
   ORDER BY NOT EXISTS (SELECT 1 FROM edition_file dp JOIN media_file dpf ON dpf.id = dp.media_file_id
     WHERE dp.edition_id = de.id AND dpf.missing_at IS NULL), de.tag IS NOT NULL, de.id LIMIT 1)`;
 
+/** edition.RuntimeOf: the runtime of the edition whose id is the SQL `edition`, else of its largest file; NULL when unknown. */
+export const runtimeOf = (edition: string) => `(SELECT COALESCE(re.runtime_ms,
+    (SELECT f.duration_ms FROM edition_file rf JOIN media_file f ON f.id = rf.media_file_id
+      WHERE rf.edition_id = re.id ORDER BY f.size_bytes DESC, f.id LIMIT 1))
+  FROM edition re WHERE re.id = ${edition})`;
+
+/**
+ * The runtime watch_state `w` of title `item` is a share of, as its step
+ * counts it: the edition it resumes in, else the title's default; read only
+ * while the title is part watched.
+ */
+export const stepRuntime = (w: string, item: string) =>
+  `CASE WHEN ${w}.position_ms > 0 AND NOT ${w}.watched
+    THEN ${runtimeOf(`COALESCE(${w}.edition_id, ${defaultEdition(item)})`)} END`;
+
+/** A title's watch step from its state, which the replica's carry; 0 with none. */
+export const stepOf = (w?: WatchState): WatchStep =>
+  w ? w.watchStep ?? titleStep(w.watched, w.positionMs) : 0;
+
+/** A row of WATCH_COLUMNS as a watch state, with its step. */
 export function watchState(r: Record<string, unknown>): WatchState {
   const at = (ms: unknown) => iso(Number(ms));
+  const positionMs = Number(r.position_ms);
+  const watched = Number(r.watched) === 1;
   return {
     itemId: String(r.item_id),
-    positionMs: Number(r.position_ms),
-    watched: Number(r.watched) === 1,
+    positionMs,
+    watched,
+    watchStep: titleStep(
+      watched,
+      positionMs,
+      r.duration_ms === null || r.duration_ms === undefined ? null : Number(r.duration_ms),
+    ),
     playCount: Number(r.play_count ?? 0),
     changedAt: at(r.changed_at),
     ...(r.last_played_at !== null && {lastPlayedAt: at(r.last_played_at)}),
@@ -44,8 +71,10 @@ export function watchState(r: Record<string, unknown>): WatchState {
   };
 }
 
+/** The columns of watch_state that watchState reads, over the table unaliased. */
 export const WATCH_COLUMNS = `${uuid('item_id')} AS item_id, position_ms, watched, play_count,
-  last_played_at, changed_at, ${uuid('edition_id')} AS edition_id`;
+  last_played_at, changed_at, ${uuid('edition_id')} AS edition_id,
+  ${stepRuntime('watch_state', 'watch_state.item_id')} AS duration_ms`;
 
 /** The profile's watch states of ids, or of everything it has one for when ids is undefined. */
 export async function readWatchStates(
@@ -82,8 +111,8 @@ export async function patchStates(
   return next;
 }
 
-/** What the toggle sets: watched from either unfinished state, unwatched from watched. */
-export const toggled = (status: WatchStatus) => status !== 'watched';
+/** What the toggle sets: watched below step 100, unwatched at 100. */
+export const toggled = (step: WatchStep) => step < 100;
 
 /**
  * The movies, episodes and videos ids stand for, each once: a show or season

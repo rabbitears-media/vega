@@ -42,6 +42,25 @@ test('playlists list by name with what the profile may play counted', async () =
   expect(await readPlaylist(replica, uid(1), uid(99))).toBeUndefined();
 });
 
+test('a playlist’s step counts its play order the profile may see; a music one has none', async () => {
+  await poke(replica, (db) =>
+    db.run(
+      'INSERT INTO playlist(id, account_id, owner_id, name, kind, station_owned, created_at, ' +
+        `modified_at) VALUES (${sqlId(33)}, ${sqlId(1)}, ${sqlId(1)}, 'Tunes', 'music', 0, 0, 0)`,
+    ),
+  );
+  const steps = (await readPlaylists(replica, uid(1))).map((p) => [p.name, p.step]);
+  // weekend: Pilot of 4 rows watched; Alpha: empty, so nothing left to watch.
+  expect(steps).toEqual([
+    ['Alpha', 100],
+    ['Tunes', undefined],
+    ['weekend', 25],
+  ]);
+  // Avery's states are not Kit's.
+  replica.profile = uid(2);
+  expect((await readPlaylist(replica, uid(2), uid(31)))?.step).toBe(0);
+});
+
 test('a summary groups thousands and reads an empty total as 0m, as tvOS does', () => {
   expect(summary({kind: 'music', itemCount: 1234, durationMs: 0})).toBe('1,234 songs · 0m');
   expect(summary({kind: 'tv', itemCount: 1, durationMs: 29_000})).toBe('1 episode · 0m');
@@ -79,7 +98,7 @@ test('entries read in rank order with their titles, sublines and marks', async (
     [2, 'show', 'Saga', '40m'],
   ]);
   // Antenna is half watched, Bunny untouched, Saga one episode of two watched.
-  expect(entries.map((e) => e.status)).toEqual(['partial', 'unwatched', 'partial']);
+  expect(entries.map((e) => e.step)).toEqual([50, 0, 50]);
   expect(entries[0].progress).toBe(0.5);
   expect(entries[1].progress).toBeUndefined();
   expect(entries[2]).toMatchObject({itemCount: 2});

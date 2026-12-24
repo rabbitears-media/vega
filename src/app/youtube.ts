@@ -2,6 +2,7 @@
 // the views that show it what it may browse, and its watch, favorite and
 // audience changes.
 import type {Api, Schemas} from '@rabbit-ears/core';
+import {containerStep, titleStep} from '@rabbit-ears/core/watched';
 import {ID, uuid, type Value} from '../sync/db';
 import type {Replica} from '../sync/replica';
 import type {ActionQueue} from '../sync/queue';
@@ -174,6 +175,12 @@ export class YouTubeModel {
         ...(r.published_at !== null && {publishedOn: day(r.published_at)}),
         watched: Number(r.watched) === 1,
         positionMs: Number(r.position_ms),
+        // As the server's: over the video's own duration.
+        watchStep: titleStep(
+          Number(r.watched) === 1,
+          Number(r.position_ms),
+          r.dur === null ? null : Number(r.dur),
+        ),
         ...(r.last_played_at !== null && {lastPlayedAt: instant(r.last_played_at)}),
         ...(text(r.external_id) && {externalId: text(r.external_id)}),
         addedAt: instant(r.added_at),
@@ -189,8 +196,8 @@ export class YouTubeModel {
   async channels(sort: ChannelSort = 'title', reversed = false, id?: string): Promise<Channel[]> {
     const title: Term[] = [['c.parsed_title COLLATE NOCASE'], ['c.id']];
     const terms: Term[] = sort === 'latest' ? [['last IS NULL'], ['last', true], ...title] : title;
-    // Bound in statement order: the art id, the unwatched count, the view, then the id.
-    const args: Value[] = [this.me, this.me, this.me];
+    // Bound in statement order: the art id, the unwatched count, the started, the view, then the id.
+    const args: Value[] = [this.me, this.me, this.me, this.me];
     if (id) args.push(id);
     const view = id ? 'profile_item_open' : 'profile_item';
     const rows = await this.o.replica.read((db) =>
@@ -203,6 +210,8 @@ export class YouTubeModel {
           `(SELECT COUNT(*) FROM item v WHERE v.parent_id = c.id AND NOT EXISTS ` +
           `(SELECT 1 FROM watch_state w WHERE w.item_id = v.id AND w.account_id = ${ID} AND w.watched = 1)) ` +
           `AS unwatched_count, ` +
+          `EXISTS (SELECT 1 FROM item v JOIN watch_state w ON w.item_id = v.id AND w.account_id = ${ID} ` +
+          `WHERE v.parent_id = c.id AND w.position_ms > 0) AS started, ` +
           `(SELECT MAX(vm.published_at) FROM item v JOIN item_metadata vm ON vm.item_id = v.id ` +
           `AND vm.source = 'local' WHERE v.parent_id = c.id) AS last ` +
           `FROM item c WHERE c.kind = 'channel' AND ` +
@@ -220,6 +229,11 @@ export class YouTubeModel {
         ...(text(r.overview) && {overview: text(r.overview)}),
         videoCount: Number(r.video_count),
         unwatchedCount: Number(r.unwatched_count),
+        watchStep: containerStep({
+          total: Number(r.video_count),
+          watched: Number(r.video_count) - Number(r.unwatched_count),
+          started: Number(r.started) === 1,
+        }),
         ...(r.last !== null && {lastVideoOn: day(r.last)}),
         ...(text(r.external_id) && {externalId: text(r.external_id)}),
         ...(text(r.audience) && {audience: text(r.audience) as Audience}),

@@ -5,7 +5,7 @@ import {playFraction} from '@rabbit-ears/core/data';
 import {itemLine, join} from '@rabbit-ears/core/format';
 import {clearProgress, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
 import {shuffled} from '@rabbit-ears/core/shuffle';
-import {countsOf, watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
+import {containerStep, countsOf, type WatchStep} from '@rabbit-ears/core/watched';
 import React, {useCallback, useEffect, useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {collectionPlace, readCollection, type CollectionPage, type Item} from '../../../app/detail';
@@ -16,6 +16,7 @@ import {
   playRoute,
   readFavorites,
   readWatchStates,
+  stepOf,
   toggled,
   type WatchState,
 } from '../../../app/watch';
@@ -100,7 +101,7 @@ export function Collection({params}: {params: Params}) {
   const ctx = {api: model.api, profile: {id: profileId!}};
   const container = {kind: 'collection' as const, id};
   const {resumes, index} = collectionStart(place, movies.length);
-  const status = watchStatus(countsOf(movies, states));
+  const step = containerStep(countsOf(movies, states));
   const play = (at: number, from?: number) => {
     const movie = movies[at];
     if (!movie) return;
@@ -208,11 +209,11 @@ export function Collection({params}: {params: Params}) {
               />
             ) : null}
             <WatchedButton
-              status={status}
+              step={step}
               onPress={() =>
                 marks.watched(
                   movies.map((m) => m.id),
-                  toggled(status),
+                  toggled(step),
                 )
               }
             />
@@ -239,7 +240,7 @@ export function Collection({params}: {params: Params}) {
         <MovieRow
           movie={item}
           current={i === index}
-          status={watchStatus(states.get(item.id))}
+          step={stepOf(states.get(item.id))}
           progress={playFraction(item, states)}
           line={join(itemLine(item), resumes && i === index && NEXT_UP)}
           onPlayKey={plays.collectionRow(id, item.id)}
@@ -254,7 +255,7 @@ export function Collection({params}: {params: Params}) {
 function MovieRow(p: {
   movie: Item;
   current: boolean;
-  status: WatchStatus;
+  step: WatchStep;
   progress?: number;
   line: string;
   onPlayKey: () => void;
@@ -274,7 +275,7 @@ function MovieRow(p: {
         <>
           <View>
             <Art path={p.movie.posterUrl} style={L.rowArt} />
-            <WatchDot status={p.status} />
+            <WatchDot step={p.step} />
             <Bar value={p.progress} />
           </View>
           <View style={L.mediaText}>

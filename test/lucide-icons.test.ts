@@ -125,7 +125,12 @@ test('an unknown modifier is refused', () => {
 });
 
 test('a wedge entry lays over the ring the share a watch step leaves, cleared clockwise from 12', () => {
-  const icons = generated(['circle:wedge-5', 'circle:wedge-50', 'circle:wedge-55', 'circle:wedge-95']);
+  const icons = generated([
+    'circle:wedge-5',
+    'circle:wedge-50',
+    'circle:wedge-55',
+    'circle:wedge-95',
+  ]);
   const ring = NODES.circle[0];
   const wedge = (d: string) => [ring, ['path', {d, ...fill}]];
   expect(icons['circle-wedge-5']).toEqual(wedge('M12 12 L15.09 2.489 A10 10 0 1 1 12 2 Z'));

@@ -12,6 +12,7 @@ import {
 } from '../src/app/library';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import type {Db} from '../src/sync/db';
+import {readWatchStates} from '../src/app/watch';
 
 // A replica adopted from the server's snapshot takes seconds on a cold cache.
 jest.setTimeout(30000);
@@ -48,7 +49,7 @@ const title = (n: string, over: Partial<Title> = {}): Title => ({
   genres: [],
   apart: false,
   unwatched: 1,
-  status: 'unwatched',
+  step: 0,
   favorite: false,
   ...over,
 });
@@ -88,8 +89,8 @@ describe('grid', () => {
   });
 
   test('every filter must match; apart titles show only under Kids', () => {
-    const fav = title('F', {favorite: true, unwatched: 0, status: 'watched'});
-    const started = title('S', {status: 'partial', favorite: true});
+    const fav = title('F', {favorite: true, unwatched: 0, step: 100});
+    const started = title('S', {step: 5, favorite: true});
     const apart = title('K', {apart: true, audience: 'kids'});
     const list = [fav, started, apart, title('U', {audience: 'adults', genres: ['g1']})];
     const f = (over: Partial<typeof noFilters>) => ({...noFilters, ...over});
@@ -127,12 +128,13 @@ describe('LibraryModel', () => {
     expect(by.get(uid(2))).toMatchObject({title: 'PG Movie', year: 1999, favorite: true});
     expect(by.get(uid(3))).toMatchObject({
       line: '1h 40m · 2004',
-      status: 'partial',
+      // No edition of it has a file, so no runtime is known.
+      step: 5,
       progress: 0.3,
       lastPlayedAt: 5000,
     });
-    expect(by.get(uid(4))).toMatchObject({status: 'watched', unwatched: 0});
-    expect(by.get(uid(5))).toMatchObject({status: 'unwatched', unwatched: 1});
+    expect(by.get(uid(4))).toMatchObject({step: 100, unwatched: 0});
+    expect(by.get(uid(5))).toMatchObject({step: 0, unwatched: 1});
     expect(by.get(uid(1))).toMatchObject({audience: 'kids', genres: [uid(1)]});
     expect(m.genres).toEqual([{id: uid(1), name: 'Drama'}]);
   });
@@ -150,11 +152,64 @@ describe('LibraryModel', () => {
     await m.load();
     const by = new Map(m.titles.map((t) => [t.title, t]));
     expect([...by.keys()].sort()).toEqual(['Family', 'General', 'Teen', 'Tots', 'Unrated Show']);
-    expect(by.get('Tots')).toMatchObject({status: 'partial', unwatched: 1});
+    expect(by.get('Tots')).toMatchObject({step: 50, unwatched: 1});
     expect(by.get('Tots')!.line).toBe('1 season');
-    expect(by.get('Teen')).toMatchObject({status: 'watched', unwatched: 0});
-    expect(by.get('Family')).toMatchObject({status: 'partial'});
-    expect(by.get('General')).toMatchObject({status: 'unwatched', unwatched: 1});
+    expect(by.get('Teen')).toMatchObject({step: 100, unwatched: 0});
+    expect(by.get('Family')).toMatchObject({step: 5});
+    expect(by.get('General')).toMatchObject({step: 0, unwatched: 1});
+  });
+
+  test('a title’s step is its position’s share of the edition it resumes in, as the server counts it, not of the metadata runtime', async () => {
+    const MIN = 60_000;
+    const replica = await seeded(async (db) => {
+      await db.run(
+        'UPDATE item_metadata SET runtime_minutes = 100 ' +
+          `WHERE source = 'local' AND item_id IN (${sqlId(4)}, ${sqlId(9)})`,
+      );
+      await db.run(
+        'INSERT INTO item_metadata(item_id, source, provider, status, runtime_minutes) ' +
+          `VALUES (${sqlId(6)}, 'local', 'local', 'unmatched', 100)`,
+      );
+      // A: 60 minutes, the larger; C: 20 minutes.
+      await db.run(
+        'INSERT INTO media_file(id, size_bytes, duration_ms) VALUES ' +
+          `(${sqlId(0x70)}, 10, ${60 * MIN}), (${sqlId(0x71)}, 10, ${80 * MIN}), (${sqlId(
+            0x72,
+          )}, 5, ${20 * MIN})`,
+      );
+      const edition = (id: number, item: number, tag: string | null, runtime: number | null) =>
+        db.run(`INSERT INTO edition VALUES (${sqlId(id)}, ${sqlId(item)}, ?, ?)`, [tag, runtime]);
+      const file = (e: number, f: number) =>
+        db.run(`INSERT INTO edition_file VALUES (${sqlId(e)}, ${sqlId(f)})`);
+      // 4: the default runs 120 minutes; the cut its state names, 80.
+      await edition(0x80, 4, null, 120 * MIN);
+      await file(0x80, 0x70);
+      await edition(0x81, 4, 'Cut', 80 * MIN);
+      await file(0x81, 0x71);
+      // 9: its state names none; the default runs 120 minutes.
+      await edition(0x82, 9, null, 120 * MIN);
+      await file(0x82, 0x72);
+      // 6: no runtime, so its largest file's 60 minutes.
+      await edition(0x83, 6, null, null);
+      await file(0x83, 0x70);
+      await file(0x83, 0x72);
+      await db.run(
+        'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at, ' +
+          `edition_id) VALUES (${sqlId(0x65)}, ${sqlId(4)}, ${30 * MIN}, 0, 0, 1, ${sqlId(
+            0x81,
+          )}), ` +
+          `(${sqlId(0x65)}, ${sqlId(9)}, ${30 * MIN}, 0, 0, 1, NULL), ` +
+          `(${sqlId(0x65)}, ${sqlId(6)}, ${30 * MIN}, 0, 0, 1, NULL)`,
+      );
+    });
+    const m = new LibraryModel({replica, profileId: ADA, kind: 'movie', adult: true});
+    await m.load();
+    const step = (n: number) => m.titles.find((t) => t.id === uid(n))?.step;
+    // 30 of 100 metadata minutes would be 30 each.
+    expect([step(4), step(9), step(6)]).toEqual([40, 25, 50]);
+    // The states every detail page and Home read carry the same steps.
+    const states = await readWatchStates(replica, ADA, [uid(4), uid(9), uid(6)]);
+    expect([4, 9, 6].map((n) => states.get(uid(n))?.watchStep)).toEqual([40, 25, 50]);
   });
 
   test('a watch change patches the titles it reaches, a show through its episodes, and no others', async () => {
@@ -162,7 +217,7 @@ describe('LibraryModel', () => {
     const m = new LibraryModel({replica, profileId: ADA, kind: 'show', adult: true});
     await m.load();
     const by = () => new Map(m.titles.map((t) => [t.title, t]));
-    expect(by().get('Tots')).toMatchObject({status: 'unwatched', unwatched: 2});
+    expect(by().get('Tots')).toMatchObject({step: 0, unwatched: 2});
     const before = by();
     const mark = (episode: number, position: number, watched: number) =>
       poke(replica, (db) =>
@@ -179,7 +234,7 @@ describe('LibraryModel', () => {
     let draws = 0;
     m.subscribe(() => draws++);
     await m.patchWatch([uid(0xc)]);
-    expect(by().get('Tots')).toMatchObject({status: 'partial', unwatched: 1});
+    expect(by().get('Tots')).toMatchObject({step: 50, unwatched: 1});
     expect(by().get('Family')).toBe(before.get('Family'));
     expect(draws).toBe(1);
     await m.patchWatch([uid(0x7fff)]);

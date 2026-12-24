@@ -1,9 +1,11 @@
 // A library tile reads the model once per draw and does not follow its notices.
-import {act, render} from '@testing-library/react-native';
+import {act, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
-import {Tile} from '../src/ui/screens/library/Tile';
+import {Icon} from '../src/ui/icon';
+import {colors} from '../src/ui/theme';
+import {Tile, WatchDot} from '../src/ui/screens/library/Tile';
 
 function fakeModel() {
   const listeners = new Set<() => void>();
@@ -36,4 +38,20 @@ test('a notice does not redraw the tile, and a new path does', () => {
 
   view.rerender(tile(model, '/b.jpg'));
   expect(image).toHaveBeenLastCalledWith('/b.jpg');
+});
+
+test('the watch mark draws its step in the accent, named by how much is watched, and none at 100', () => {
+  for (const [step, icon, label] of [
+    [0, 'circle-filled', 'Unwatched'],
+    [5, 'circle-wedge-5', '5% watched'],
+    [70, 'circle-wedge-70', '70% watched'],
+  ] as const) {
+    const view = render(<WatchDot step={step} />);
+    const [drawn] = view.UNSAFE_getAllByType(Icon);
+    expect([drawn.props.name, drawn.props.color]).toEqual([icon, colors.accent]);
+    expect(screen.getByLabelText(label)).toBeTruthy();
+    view.unmount();
+  }
+  expect(render(<WatchDot step={100} />).toJSON()).toBeNull();
+  expect(render(<WatchDot />).toJSON()).toBeNull();
 });

@@ -9,7 +9,7 @@ import {
   type Station,
 } from '@rabbit-ears/core/stations';
 import {join, plural} from '@rabbit-ears/core/format';
-import {watchStatus} from '@rabbit-ears/core/watched';
+import {containerStep} from '@rabbit-ears/core/watched';
 import React, {useEffect} from 'react';
 import {Text, View} from 'react-native';
 import {listCollections} from '../../../app/detail';
@@ -21,7 +21,7 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useMusicPlayKey, usePlayKey} from '../../play-key';
 import {colors, gutter, type, sheet} from '../../theme';
-import {Tile} from '../library/Tile';
+import {Tile, WatchDot} from '../library/Tile';
 import {Art, px, StationIdentity} from './art';
 import {useTune} from './tune';
 import {useLive} from './use-live';
@@ -71,6 +71,7 @@ function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
             model={model}
             url={playlist.imageUrl ?? playlist.posterUrl}
             style={{width: px(TILE), height: px(TILE)}}>
+            <WatchDot step={playlist.step} />
             <Badges shared={playlist.shared} smart={playlist.smart} />
           </Art>
           <Text numberOfLines={1} style={styles.name}>
@@ -124,7 +125,7 @@ export function CollectionTiles() {
             title={c.name}
             line={plural(c.movieCount, 'movie')}
             art={c.posterUrl}
-            status={watchStatus({
+            step={containerStep({
               total: c.movieCount,
               watched: c.movieCount - c.unwatchedCount,
               started: c.inProgress,

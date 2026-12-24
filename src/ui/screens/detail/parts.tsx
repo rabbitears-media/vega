@@ -3,7 +3,7 @@
 import {artKey} from '@rabbit-ears/core/artwork';
 import {color} from '@rabbit-ears/core/data';
 import type {FormatIcon} from '@rabbit-ears/core/format';
-import type {WatchStatus} from '@rabbit-ears/core/watched';
+import type {WatchStep} from '@rabbit-ears/core/watched';
 import React, {useEffect, type ReactNode} from 'react';
 import {
   BackHandler,
@@ -48,7 +48,7 @@ export function Tile(p: {
   item: Item;
   caption?: string;
   line?: string;
-  status?: WatchStatus;
+  step?: WatchStep;
   progress?: number;
   wide?: boolean;
   preferred?: boolean;
@@ -61,7 +61,7 @@ export function Tile(p: {
       line={p.line}
       art={artKey(p.item, p.wide)}
       shape={p.wide ? 'wide' : 'poster'}
-      status={p.status}
+      step={p.step}
       progress={p.progress}
       preferred={p.preferred}
       onPlayKey={p.onPlayKey}

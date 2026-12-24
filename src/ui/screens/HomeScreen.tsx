@@ -10,7 +10,7 @@ import React, {useEffect, useMemo, useReducer, useState, type ReactNode} from 'r
 import {FlatList, Image, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {
   HomeModel,
-  entryStatus,
+  entryStep,
   entrySub,
   entryTitle,
   progressing,
@@ -275,7 +275,7 @@ function EntryTile({
       line={progress && card ? join(card.line, card.place) : entrySub(entry)}
       art={art}
       shape={shape}
-      status={entryStatus(entry)}
+      step={entryStep(entry)}
       progress={card?.fraction}
       onPlayKey={
         playKey && card

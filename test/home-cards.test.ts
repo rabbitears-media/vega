@@ -1,7 +1,7 @@
 // How Home words and arranges an entry: the hero and Also in progress for what is in progress,
 // and a tile's line and mark for the rest.
 import type {Schemas} from '@rabbit-ears/core';
-import {entryStatus, entrySub, entryTitle, progressing} from '../src/app/home';
+import {entryStep, entrySub, entryTitle, progressing} from '../src/app/home';
 import {uid} from './support/fixture';
 
 type Entry = Schemas['HomeEntry'];
@@ -45,7 +45,7 @@ const at = (n: number, positionMs: number, extra = {}) => ({
 
 test('a movie in progress says what is left, how far it is, and resumes in its edition', () => {
   const card = progressing(
-    {item: movie, watchState: at(11, 20 * 60000, {editionId: uid(90)})},
+    {item: movie, watchState: at(11, 20 * 60000, {editionId: uid(90), watchStep: 35})},
     true,
   )!;
   expect(card).toMatchObject({
@@ -54,7 +54,7 @@ test('a movie in progress says what is left, how far it is, and resumes in its e
     line: '1h left',
     art: '/art/backdrop',
     fraction: 0.25,
-    status: 'partial',
+    step: 35,
     play: {id: uid(11), editionId: uid(90)},
     open: {name: 'detail', params: {id: uid(11)}},
   });
@@ -115,7 +115,7 @@ test('a video in progress names its channel and plays by its own id', () => {
     line: 'Workbench Weekly · 15m left',
     art: '/art/video',
     fraction: 0.25,
-    status: 'partial',
+    step: 25,
     play: {id: uid(60)},
     open: {name: 'video', params: {id: uid(60)}},
   });
@@ -137,11 +137,18 @@ test('a tile says a movie’s runtime and year, an episode’s show, and a conta
   ).toBe('4 of 27 in Mix');
 });
 
-test('a tile is marked unwatched, partly watched, or not at all once watched', () => {
-  expect(entryStatus({item: movie})).toBe('unwatched');
-  expect(entryStatus({item: movie, watchState: at(11, 1000)})).toBe('partial');
-  expect(entryStatus({item: movie, watchState: at(11, 0, {watched: true})})).toBe('watched');
-  expect(entryStatus({station: {id: uid(51)} as Schemas['Station']})).toBeUndefined();
+test('a tile is marked by its step: a title’s state’s, a show’s over its episodes, none for a station', () => {
+  expect(entryStep({item: movie})).toBe(0);
+  expect(entryStep({item: movie, watchState: at(11, 1000, {watchStep: 15})})).toBe(15);
+  expect(entryStep({item: movie, watchState: at(11, 0, {watched: true})})).toBe(100);
+  const show = {...movie, kind: 'show'} as Schemas['Item'];
+  const progress = (episodes: number, unwatched: number, inProgress: boolean) =>
+    ({episodes, unwatched, inProgress} as Schemas['ShowProgress']);
+  expect(entryStep({item: show, showProgress: progress(3, 2, false)})).toBe(35);
+  expect(entryStep({item: show, showProgress: progress(10, 10, true)})).toBe(5);
+  expect(entryStep({item: show, showProgress: progress(10, 10, false)})).toBe(0);
+  expect(entryStep({item: show})).toBe(100);
+  expect(entryStep({station: {id: uid(51)} as Schemas['Station']})).toBeUndefined();
 });
 
 test('an episode’s tile is named by its show', () => {

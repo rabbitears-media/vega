@@ -1,7 +1,6 @@
 // A video: its header and actions, the videos either side of it and more from
 // its channel.
 import {videoSub} from '@rabbit-ears/core/format';
-import {watchStatus} from '@rabbit-ears/core/watched';
 import React from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import {Button, Focusable, FocusRow, HeaderFocus, useHeaderScroll} from '../../focus';
@@ -86,7 +85,7 @@ export function VideoScreen({params}: {params: Params}) {
                   onPress={() => nav.push({name: 'player', params: {id: video.id}})}
                 />
                 <WatchedButton
-                  status={watchStatus(video)}
+                  step={video.watchStep ?? 0}
                   label={video.watched ? 'Mark as unwatched' : 'Mark as watched'}
                   onPress={() => save(youtube.setWatched(video, !video.watched))}
                 />

@@ -5,11 +5,12 @@
 import {API_BASE, type Schemas} from '@rabbit-ears/core';
 import {hms, join, minutes, plural, runtime as runtimeText} from '@rabbit-ears/core/format';
 import {count} from '@rabbit-ears/core/playlists';
-import {watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
+import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ID, uuid, type Db} from '../sync/db';
 import type {ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
 import {playOrder} from './play-order';
+import {stepRuntime} from './watch';
 
 export type PlaylistKind = Schemas['PlaylistKind'];
 export type EntryKind = Schemas['PlaylistEntryKind'];
@@ -39,6 +40,8 @@ export interface PlaylistSummary {
   posterUrl?: string;
   /** The custom image the owner set. */
   imageUrl?: string;
+  /** How much of its play order the profile may browse is watched; none for music. */
+  step?: WatchStep;
 }
 
 /** `3 movies · 6h 10m`; an empty total reads `0m`. */
@@ -71,9 +74,11 @@ export async function readPlaylists(
          EXISTS (SELECT 1 FROM playlist_share s WHERE s.playlist_id = p.id)
            OR EXISTS (SELECT 1 FROM playlist_household_share s WHERE s.playlist_id = p.id) AS any_share,
          EXISTS (SELECT 1 FROM smart_list l WHERE l.playlist_id = p.id) AS smart,
-         (SELECT COUNT(*) FROM ${playOrder('p.id')} r WHERE ${seen('r.item_id')}) AS item_count,
-         (SELECT COALESCE(SUM(r.runtime_ms), 0) FROM ${playOrder('p.id')} r
-           WHERE ${seen('r.item_id')}) AS duration_ms,
+         (SELECT json_array(COUNT(*), COALESCE(SUM(r.runtime_ms), 0), COALESCE(SUM(w.watched), 0),
+             COALESCE(MAX(w.position_ms > 0), 0))
+           FROM ${playOrder('p.id')} r
+           LEFT JOIN watch_state w ON w.account_id = ${ME} AND w.item_id = r.item_id
+           WHERE ${seen('r.item_id')}) AS totals,
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id =
            (SELECT t FROM (SELECT f.rank, f.id,
               COALESCE(CASE WHEN ${seen('f.item_id')} THEN f.item_id END,
@@ -95,6 +100,7 @@ export async function readPlaylists(
   );
   return rows.map((r) => {
     const owned = r.access === 'owner';
+    const [total, ms, watched, started] = JSON.parse(String(r.totals)) as number[];
     return {
       id: String(r.id),
       name: String(r.name),
@@ -103,8 +109,11 @@ export async function readPlaylists(
       shared: !owned || Number(r.any_share) === 1,
       smart: Number(r.smart) === 1,
       ...(!owned && r.owner_name !== null && {ownerName: String(r.owner_name)}),
-      itemCount: Number(r.item_count),
-      durationMs: Number(r.duration_ms),
+      itemCount: total,
+      durationMs: ms,
+      ...(r.kind !== 'music' && {
+        step: containerStep({total, watched, started: started === 1}),
+      }),
       ...(r.poster_url !== null && {posterUrl: String(r.poster_url)}),
       ...(r.cover_id !== null && {
         imageUrl: `${API_BASE}/profiles/${profileId}/playlists/${r.id}/image?v=${r.cover_id}`,
@@ -195,8 +204,8 @@ export interface EntryRow extends TitleFields {
   durationMs: number;
   /** The poster to draw. */
   posterUrl?: string;
-  /** Marked only for titles and containers of them. */
-  status?: WatchStatus;
+  /** How much is watched; none for music. */
+  step?: WatchStep;
   /** How far through a movie or episode the profile is, 0 to 1. */
   progress?: number;
 }
@@ -219,7 +228,8 @@ export function entryRoute(
   }
 }
 
-const MARKED: EntryKind[] = ['movie', 'show', 'season', 'episode'];
+const MUSIC: EntryKind[] = ['song', 'album', 'artist'];
+const TITLES: EntryKind[] = ['movie', 'episode', 'video'];
 
 /**
  * The playlist's entries top to bottom. A kid, or an adult hiding kids'
@@ -238,7 +248,11 @@ export async function readEntries(
            SELECT ${uuid(
              'r.entry_id',
            )} AS entry, COUNT(*) AS n, COALESCE(SUM(r.runtime_ms), 0) AS ms,
-             COALESCE(SUM(w.watched), 0) AS watched, COALESCE(MAX(w.position_ms > 0), 0) AS started
+             COALESCE(SUM(w.watched), 0) AS watched, COALESCE(MAX(w.position_ms > 0), 0) AS started,
+             COALESCE(MAX(w.position_ms), 0) AS furthest, MAX(${stepRuntime(
+               'w',
+               'r.item_id',
+             )}) AS runtime
            FROM ${playOrder("unhex(?, '-')")} r
            LEFT JOIN watch_state w ON w.account_id = ${ME} AND w.item_id = r.item_id
            WHERE ${seen('r.item_id')}
@@ -281,16 +295,19 @@ export async function readEntries(
       if (!collection && r.kind === null) return [];
       const runtime = Number(r.runtime_minutes ?? 0) * 60000;
       const position = Number(r.position_ms ?? 0);
-      const status =
-        MARKED.includes(kind) && total
-          ? watchStatus({
-              total: n,
-              watched: Number(total.watched),
-              started: Number(total.started) === 1,
-            })
-          : undefined;
+      // As the server's entryStep: a title's own, a container's over its rows, 100 for no row.
+      const watched = Number(total?.watched ?? 0);
+      const step = MUSIC.includes(kind)
+        ? undefined
+        : TITLES.includes(kind) && n > 0
+        ? titleStep(
+            watched > 0,
+            Number(total!.furthest),
+            total!.runtime === null ? null : Number(total!.runtime),
+          )
+        : containerStep({total: n, watched, started: Number(total?.started ?? 0) === 1});
       const progress =
-        (kind === 'movie' || kind === 'episode') && status !== 'watched' && position && runtime
+        (kind === 'movie' || kind === 'episode') && step !== 100 && position && runtime
           ? Math.min(1, position / runtime)
           : undefined;
       return [
@@ -308,7 +325,7 @@ export async function readEntries(
           ...((r.poster_url ?? r.collection_poster) !== null && {
             posterUrl: String(r.poster_url ?? r.collection_poster),
           }),
-          ...(status && {status}),
+          ...(step !== undefined && {step}),
           ...(progress !== undefined && {progress}),
         },
       ];
@@ -806,12 +823,6 @@ export async function readFavorite(replica: Replica, profileId: string, playlist
   return rows.length > 0;
 }
 
-/** What marking the playlist's titles does next: unwatched once they all are watched, else watched. */
-export function allWatched(entries: Pick<EntryRow, 'status'>[]): boolean {
-  const marked = entries.filter((e) => e.status !== undefined);
-  return marked.length > 0 && marked.every((e) => e.status === 'watched');
-}
-
 // Occasions
 
 export interface Occasion {
@@ -840,7 +851,7 @@ export interface OccasionTitle {
   kind: string;
   title: string;
   posterUrl?: string;
-  status?: WatchStatus;
+  step: WatchStep;
   progress?: number;
 }
 
@@ -868,7 +879,13 @@ export async function readOccasionTitles(
       `${WITH_ME}, o AS (SELECT id FROM occasion WHERE id = unhex(?, '-'))
        SELECT ${uuid('i.id')} AS id, i.kind, ${NAME} AS title,
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id = i.id) AS poster_url,
-         w.watched AS watched, w.position_ms AS position_ms, m.runtime_minutes AS runtime_minutes
+         w.watched AS watched, w.position_ms AS position_ms, m.runtime_minutes AS runtime_minutes,
+         ${stepRuntime('w', 'i.id')} AS duration_ms,
+         (SELECT json_array(COUNT(*), COALESCE(SUM(ew.watched), 0), COALESCE(MAX(ew.position_ms > 0), 0))
+            FROM item es JOIN item e ON e.parent_id = es.id
+            LEFT JOIN watch_state ew ON ew.account_id = ${ME} AND ew.item_id = e.id
+            WHERE i.kind = 'show' AND es.parent_id = i.id AND e.kind = 'episode' AND ${seen('e.id')}
+         ) AS episodes
        FROM item i
        LEFT JOIN shown_metadata m ON m.item_id = i.id
        LEFT JOIN watch_state w ON w.account_id = ${ME} AND w.item_id = i.id
@@ -882,12 +899,17 @@ export async function readOccasionTitles(
     const runtime = Number(r.runtime_minutes ?? 0) * 60000;
     const position = Number(r.position_ms ?? 0);
     const watched = Number(r.watched ?? 0) === 1;
+    const [total, watchedEpisodes, started] = JSON.parse(String(r.episodes)) as number[];
     return {
       id: String(r.id),
       kind: String(r.kind),
       title: String(r.title ?? ''),
       ...(r.poster_url !== null && {posterUrl: String(r.poster_url)}),
-      ...(r.watched !== null && {status: watchStatus({watched, positionMs: position})}),
+      // A show's over the episodes the profile may see, a movie's its own.
+      step:
+        r.kind === 'show'
+          ? containerStep({total, watched: watchedEpisodes, started: started === 1})
+          : titleStep(watched, position, r.duration_ms === null ? null : Number(r.duration_ms)),
       ...(!watched && position && runtime && {progress: Math.min(1, position / runtime)}),
     };
   });

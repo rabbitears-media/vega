@@ -6,7 +6,7 @@ import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
 import {SEARCH_DEBOUNCE_MS} from '@rabbit-ears/core/copy';
 import {episodeSubOut, plural, videoSub} from '@rabbit-ears/core/format';
-import {watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
+import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
 import {readTitles, type Title} from './library';
 
@@ -43,8 +43,8 @@ export interface Hit {
   art?: string;
   shape: 'poster' | 'square' | 'wide' | 'round';
   route: {name: string; params: {id: string}};
-  /** The corner dot's state; a watched one has none. */
-  status?: WatchStatus;
+  /** How much is watched, for the corner mark; a watched one has none. */
+  step?: WatchStep;
   progress?: number;
 }
 
@@ -248,7 +248,7 @@ function hitsOf(r: Result, marks: Map<string, Title>): Partial<Record<Section, H
       art: i.posterUrl,
       shape: 'poster',
       route: {name: 'detail', params: {id: i.id}},
-      status: mark?.status,
+      step: mark?.step,
       progress: mark?.progress,
     };
   };
@@ -287,7 +287,7 @@ function hitsOf(r: Result, marks: Map<string, Title>): Partial<Record<Section, H
       art: v.posterUrl,
       shape: 'wide',
       route: open('video', v.id),
-      status: watchStatus(v),
+      step: titleStep(v.watched, v.positionMs, v.durationMs),
       progress:
         !v.watched && v.positionMs > 0 && v.durationMs
           ? Math.min(1, v.positionMs / v.durationMs)
@@ -300,11 +300,13 @@ function hitsOf(r: Result, marks: Map<string, Title>): Partial<Record<Section, H
       art: c.posterUrl,
       shape: 'round',
       route: open('channel', c.id),
-      status: watchStatus({
-        total: c.videoCount,
-        watched: c.videoCount - c.unwatchedCount,
-        started: false,
-      }),
+      step:
+        c.watchStep ??
+        containerStep({
+          total: c.videoCount,
+          watched: c.videoCount - c.unwatchedCount,
+          started: false,
+        }),
     })),
     people: r.people.map((p) => ({
       id: p.id,

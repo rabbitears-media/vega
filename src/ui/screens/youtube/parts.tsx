@@ -1,7 +1,6 @@
 // What the YouTube screens share: the model for the active profile
 // and the tiles and controls they draw.
 import {videoSub} from '@rabbit-ears/core/format';
-import {watchStatus} from '@rabbit-ears/core/watched';
 import React, {useMemo, type ReactNode} from 'react';
 import {Image, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
@@ -69,7 +68,7 @@ function Progress({video, style}: {video: Video; style?: object}) {
 export function VideoArt(p: {video: Video; style: object}) {
   return (
     <Art uri={p.video.posterUrl} label={p.video.title} style={p.style}>
-      <WatchDot status={watchStatus(p.video)} />
+      <WatchDot step={p.video.watchStep ?? 0} />
       <Progress video={p.video} />
     </Art>
   );
@@ -122,7 +121,7 @@ export function ChannelTile(p: {channel: Channel; preferred?: boolean}) {
         <>
           <View style={styles.avatar}>
             <Art uri={channel.posterUrl} label={channel.title} round style={styles.avatarArt} />
-            {channel.unwatchedCount > 0 ? <WatchDot status="unwatched" /> : null}
+            <WatchDot step={channel.watchStep ?? 0} />
           </View>
           <Text numberOfLines={1} style={[styles.title, styles.centered]}>
             {channel.title}

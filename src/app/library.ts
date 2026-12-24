@@ -2,9 +2,10 @@
 // the sort, the filters and the counts the tab offers, as on Apple TV.
 import type {Schemas} from '@rabbit-ears/core';
 import {join, plural, runtime} from '@rabbit-ears/core/format';
-import {watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
+import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
+import {stepRuntime} from './watch';
 import {withAncestors} from './watch-changes';
 
 export type Audience = Schemas['Audience'];
@@ -28,7 +29,7 @@ export interface Title {
   apart: boolean;
   /** Episodes or the movie itself not watched. */
   unwatched: number;
-  status: WatchStatus;
+  step: WatchStep;
   /** How far into a movie or episode a play resumes; none for a show. */
   progress?: number;
   lastPlayedAt?: number;
@@ -135,6 +136,7 @@ export async function readTitles(
       `${head}SELECT ${uuid('i.id')} AS id, i.kind, i.parsed_title, i.sort_title, i.parsed_year, ` +
         'i.added_at, i.shown_audience, m.title, m.runtime_minutes, m.release_date, pa.poster_url, ' +
         `i.id NOT IN (${BROWSED}) AS apart, w.watched, w.position_ms, w.last_played_at, ` +
+        `${stepRuntime('w', 'i.id')} AS duration_ms, ` +
         'f.item_id IS NOT NULL AS favorite FROM item i ' +
         'LEFT JOIN shown_metadata m ON m.item_id = i.id ' +
         'LEFT JOIN profile_art pa ON pa.item_id = i.id AND pa.account_id = (SELECT id FROM me) ' +
@@ -208,7 +210,7 @@ export async function readTitles(
           ...base,
           line: join(runtime(minutes), seasons.has(id) && plural(seasons.get(id)!, 'season')),
           unwatched: eps.total - eps.watched,
-          status: watchStatus(eps),
+          step: containerStep(eps),
           lastPlayedAt: eps.lastPlayedAt,
         };
       }
@@ -218,7 +220,7 @@ export async function readTitles(
         ...base,
         line: join(runtime(minutes), r.kind === 'movie' && year),
         unwatched: watched ? 0 : 1,
-        status: watchStatus({watched, positionMs: position}),
+        step: titleStep(watched, position, r.duration_ms === null ? null : Number(r.duration_ms)),
         progress:
           !watched && position > 0 && minutes
             ? Math.min(1, position / (minutes * 60000))

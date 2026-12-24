@@ -18,7 +18,7 @@ import {
   subtitles,
 } from '@rabbit-ears/core/format';
 import {shuffled} from '@rabbit-ears/core/shuffle';
-import {countsOf, watchStatus} from '@rabbit-ears/core/watched';
+import {containerStep, countsOf} from '@rabbit-ears/core/watched';
 import React, {useMemo, useState, type ReactNode} from 'react';
 import {ScrollView, Text, View} from 'react-native';
 import {
@@ -44,7 +44,7 @@ import {
   type Entry,
   type Subject,
 } from '../../../app/menu';
-import {playRoute, toggled, type PlayRequest} from '../../../app/watch';
+import {playRoute, stepOf, toggled, type PlayRequest} from '../../../app/watch';
 import {snapshot} from '../../../player/capabilities';
 import {vegaEnv} from '../../../player/w3c';
 import {StarButton, WatchedButton} from '../../controls';
@@ -301,7 +301,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   const audio = tracks.filter((t) => t.kind === 'audio');
   const minutes = item.metadata?.runtimeMinutes;
   const adult = model.profile?.kind === 'adult';
-  const status = watchStatus(state);
+  const step = stepOf(state);
 
   // No position resumes from watch state, after the player asks about another device.
   const play = (positionMs?: number) =>
@@ -446,8 +446,8 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
                   onPress={() => play()}
                 />
                 <WatchedButton
-                  status={status}
-                  onPress={() => marks.watched([item.id], toggled(status))}
+                  step={step}
+                  onPress={() => marks.watched([item.id], toggled(step))}
                 />
                 <StarButton on={d.favorite} onPress={() => marks.favorite(item.id, !d.favorite)} />
                 {sections.length ? (
@@ -581,7 +581,7 @@ function ContainerControls(p: {
   const marks = useMarks();
   const {d, item} = p;
   const target = playTarget(d.episodes, d.states);
-  const status = watchStatus(countsOf(d.episodes, d.states));
+  const step = containerStep(countsOf(d.episodes, d.states));
   const shuffle = shuffled(d.episodes.filter((e) => !e.unavailable));
   const play = target ? (
     <Button
@@ -607,7 +607,7 @@ function ContainerControls(p: {
           onPress={() => go.play({id: shuffle[0].id, positionMs: 0, run: shuffle.map((e) => e.id)})}
         />
       ) : null}
-      <WatchedButton status={status} onPress={() => marks.watched([item.id], toggled(status))} />
+      <WatchedButton step={step} onPress={() => marks.watched([item.id], toggled(step))} />
       <StarButton on={d.favorite} onPress={() => marks.favorite(item.id, !d.favorite)} />
       {p.moreShown ? (
         <Button iconOnly round icon="ellipsis" title="More" onPress={p.onMore} />
@@ -719,7 +719,7 @@ function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
                   item={s}
                   caption={seasonTitle(s)}
                   line={seasonSub(s, eps.length, typical, eps[0])}
-                  status={watchStatus(countsOf(eps, d.states))}
+                  step={containerStep(countsOf(eps, d.states))}
                   onPlayKey={plays.title(s.id)}
                   onPress={() => go.open(s)}
                 />
@@ -812,7 +812,7 @@ function EpisodeRow(p: {
         <>
           <View>
             <Art path={item.backdropUrl ?? item.posterUrl} style={L.rowStill} />
-            <WatchDot status={watchStatus(state)} />
+            <WatchDot step={stepOf(state)} />
             <Bar value={playFraction(item, d.states)} />
           </View>
           <View style={L.episodeText}>

@@ -97,7 +97,7 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
     h.route.name === 'detail'
       ? plays.title(h.id)
       : h.route.name === 'video'
-      ? plays.resumable(h.id, !!h.progress && h.status !== 'watched')
+      ? plays.resumable(h.id, !!h.progress && (h.step ?? 0) < 100)
       : h.route.name === 'channel'
       ? plays.channel(h.id)
       : p.section === 'albums'
@@ -127,7 +127,7 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
               line={item.line}
               art={item.art}
               shape={item.shape}
-              status={item.status}
+              step={item.step}
               progress={item.progress}
               preferred={item.id === p.focus}
               onPlayKey={playKey(item)}

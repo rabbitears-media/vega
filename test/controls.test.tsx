@@ -2,13 +2,13 @@ import {fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import {StarButton, Tabs, WatchedButton} from '../src/ui/controls';
 
-test('the watched button names what it sets from its status unless told otherwise', () => {
+test('the watched button names what it sets from its step unless told otherwise', () => {
   const press = jest.fn();
   render(
     <>
-      <WatchedButton status="watched" onPress={press} />
-      <WatchedButton status="partial" onPress={press} />
-      <WatchedButton status="unwatched" label="Mark all" onPress={press} />
+      <WatchedButton step={100} onPress={press} />
+      <WatchedButton step={95} onPress={press} />
+      <WatchedButton step={0} label="Mark all" onPress={press} />
     </>,
   );
   expect(screen.getByLabelText('Mark as unwatched')).toBeTruthy();

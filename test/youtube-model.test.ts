@@ -2,7 +2,7 @@
 import {ID} from '../src/sync/db';
 import {patchVideos} from '../src/app/youtube';
 import {Changes} from '../src/sync/replica';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {build as buildWith} from './support/youtube-fixture';
 
 let fixture: Fixture;
@@ -33,9 +33,15 @@ test('videos list the newest first with the profile’s watch state, and page by
     publishedOn: '2026-01-02',
     watched: true,
     positionMs: 0,
+    watchStep: 100,
   });
   const chisels = rest.items[1];
-  expect(chisels).toMatchObject({watched: false, positionMs: 300_000, durationMs: 1_200_000});
+  expect(chisels).toMatchObject({
+    watched: false,
+    positionMs: 300_000,
+    durationMs: 1_200_000,
+    watchStep: 25,
+  });
 });
 
 test('videos sort by title, length and oldest, reversed, and keep the unwatched', async () => {
@@ -70,9 +76,11 @@ test('channels list those with videos, by title or latest video, with counts', a
     id: uid(11),
     videoCount: 3,
     unwatchedCount: 2,
+    watchStep: 35,
     lastVideoOn: '2026-01-04',
     shownAudience: 'everyone',
   });
+  expect(byTitle[1].watchStep).toBe(0);
   expect(titles(await model.channels('latest'))).toEqual(['Hidden', 'Quiet', 'Workbench']);
   expect(titles(await model.channels('title', true))).toEqual(['Workbench', 'Quiet', 'Hidden']);
 });
@@ -224,4 +232,16 @@ test('patching a channel rereads its header and the changed videos, not the list
   expect(patched.videos.find((v) => v.id === uid(21))).toBe(
     detail.videos.find((v) => v.id === uid(21)),
   );
+});
+
+test('a channel none of whose videos is watched is started by one with a resume position', async () => {
+  const {model, replica} = await build();
+  await poke(replica, (db) =>
+    db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
+        `VALUES (${sqlId(1)}, ${sqlId(24)}, 1000, 0, 0, 6)`,
+    ),
+  );
+  const [, quiet] = await model.channels();
+  expect(quiet).toMatchObject({title: 'Quiet', unwatchedCount: 1, watchStep: 5});
 });

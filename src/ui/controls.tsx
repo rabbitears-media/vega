@@ -1,27 +1,24 @@
 // The controls several screens share beyond Button: the watched and star marks
 // of a controls row, and the pill row of a screen's views.
 import {MARK_UNWATCHED, MARK_WATCHED} from '@rabbit-ears/core/copy';
-import type {WatchStatus} from '@rabbit-ears/core/watched';
+import {watchIcon, type WatchStep} from '@rabbit-ears/core/watched';
 import React from 'react';
 import {Text, type StyleProp, type ViewStyle} from 'react-native';
 import {Button, Focusable, FocusRow} from './focus';
-import type {IconName} from './icon';
 import {colors, sheet} from './theme';
 
-const WATCHED_ICON: Record<WatchStatus, IconName> = {
-  unwatched: 'circle-filled',
-  partial: 'contrast-filled-mirrored',
-  watched: 'circle',
-};
-
-/** The watched toggle, as the mark of its status in the accent; `label` names what it sets. */
-export function WatchedButton(p: {status: WatchStatus; label?: string; onPress: () => void}) {
+/**
+ * The watched toggle, as the mark of its step: in the accent below 100, the
+ * ring at 100 in the color of an unset star. `label` names what it sets.
+ */
+export function WatchedButton(p: {step: WatchStep; label?: string; onPress: () => void}) {
+  const watched = p.step >= 100;
   return (
     <Button
       iconOnly
-      icon={WATCHED_ICON[p.status]}
-      tint={colors.accent}
-      title={p.label ?? (p.status === 'watched' ? MARK_UNWATCHED : MARK_WATCHED)}
+      icon={watchIcon(p.step)}
+      tint={watched ? undefined : colors.accent}
+      title={p.label ?? (watched ? MARK_UNWATCHED : MARK_WATCHED)}
       onPress={p.onPress}
     />
   );
