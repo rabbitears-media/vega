@@ -6,7 +6,8 @@
       "Works with Rabbit Ears server 0.58.0 too: everything lists and plays, and a change made on this TV, such as marking a title watched, reaches the server.",
       "The watched mark shows how much is watched: a full dot when unwatched, then a ring with a slice for what is left, in steps of 5%, and no mark on a tile once watched. A show, season, collection, channel or playlist counts the titles you may see. The Watched button on a detail page draws the same mark, and the empty ring once watched, in the color of an unset star.",
       "Movie, TV and YouTube playlists have the watched mark on their tiles and the Watched button on their pages, and a show in an occasion is marked by its episodes.",
-      "Watch progress, stars, and playlist and collection progress show and count only for people this profile can see, as in a music library's Popular order."
+      "Watch progress, stars, and playlist and collection progress show and count only for people this profile can see, as in a music library's Popular order.",
+      "When something other than your server answers at its address, such as a tunnel's error page while the server is down or a Wi-Fi sign-in page, the app treats the server as out of reach: it keeps you signed in, keeps your library and the changes made on this TV, and tries again."
     ]
   },
   {
