@@ -5,6 +5,7 @@ import type {Api, Schemas} from '@rabbit-ears/core';
 import {ID, uuid, type Value} from '../sync/db';
 import type {Replica} from '../sync/replica';
 import type {ActionQueue} from '../sync/queue';
+import {ITEM_FILE} from './item-file';
 import {readWatchStates, setAudience, setFavorite, setWatched} from './watch';
 
 export type Video = Schemas['YouTubeVideo'];
@@ -143,11 +144,11 @@ export class YouTubeModel {
           `${art('v.id')} AS poster_url, ${art('c.id')} AS channel_poster_url, ` +
           `(SELECT ms.overview FROM item_shown ms WHERE ms.item_id = v.id) AS overview, ` +
           `(SELECT ms.external_id FROM item_shown ms WHERE ms.item_id = v.id) AS external_id, ` +
-          `(SELECT f.duration_ms FROM item_file x JOIN media_file f ON f.id = x.media_file_id ` +
+          `(SELECT f.duration_ms FROM ${ITEM_FILE} x JOIN media_file f ON f.id = x.media_file_id ` +
           `WHERE x.item_id = v.id ORDER BY f.id LIMIT 1) AS dur, ` +
           `COALESCE(w.watched, 0) AS watched, COALESCE(w.position_ms, 0) AS position_ms, ` +
           `w.last_played_at, ` +
-          `(SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM item_file ux ` +
+          `(SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM ${ITEM_FILE} ux ` +
           `JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = v.id) AS unavailable ` +
           `FROM item v JOIN item c ON c.id = v.parent_id ` +
           `LEFT JOIN item_metadata m ON m.item_id = v.id AND m.source = 'local' ` +

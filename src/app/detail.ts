@@ -10,6 +10,7 @@ import {getProgress} from '@rabbit-ears/core/progress';
 import {mbps, resolutionLabel} from '@rabbit-ears/core/quality';
 import {uuid, type Db} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
+import {ITEM_FILE} from './item-file';
 import {patchStates, readFavorites, readWatchStates, type WatchState} from './watch';
 
 export type Item = Schemas['Item'];
@@ -48,7 +49,7 @@ const ITEM_SQL = `
     m.title, m.overview, m.release_date, m.runtime_minutes, m.content_rating, m.poster_path,
     m.backdrop_path, m.fetched_at, ${uuid('sh.id')} AS show_id,
     COALESCE(NULLIF(sm.title, ''), sh.parsed_title) AS show_title,
-    (SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM item_file ux
+    (SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM ${ITEM_FILE} ux
       JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = i.id) AS unavailable
   FROM item i LEFT JOIN item_shown m ON m.item_id = i.id
     LEFT JOIN item sp ON sp.id = i.parent_id AND i.kind = 'episode'
@@ -360,7 +361,7 @@ export function fileSize(bytes: number): string {
 /** The item's largest file, which Play uses when its editions are not known. */
 async function firstFile(db: Db, itemId: string): Promise<string | undefined> {
   const [row] = await db.all(
-    `SELECT ${uuid('f.id')} AS id FROM item_file x JOIN media_file f ON f.id = x.media_file_id
+    `SELECT ${uuid('f.id')} AS id FROM ${ITEM_FILE} x JOIN media_file f ON f.id = x.media_file_id
      WHERE x.item_id = unhex(?1, '-') ORDER BY f.size_bytes DESC, f.id LIMIT 1`,
     [itemId],
   );
