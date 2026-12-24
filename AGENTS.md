@@ -10,9 +10,18 @@
   Never what the code does, never history or rationale.
 - No Markdown beyond `README.md`, `AGENTS.md`, `memory.md` and
   `docs/manual-checks.md`. No ADRs, no decision logs.
-- Never edit `src/sync/shipped.ts` or `test/resources/replica/`; `make
-  generate` writes them. The app may assume the API of the core package's
-  version, which `API_VERSION` in `src/sync/version.ts` repeats.
+- Never edit `src/sync/shipped.ts`, `test/resources/replica/` or
+  `test/resources/replay-surface.json`; `make generate` writes the first
+  two, `make replay-surface` the last, from the core package's spec.
+- The app may assume the API of the core package's version, which
+  `API_VERSION` in `src/sync/version.ts` repeats and `make core` sets.
+- Each batch of queued actions claims `REPLAY_VERSION` instead: the oldest
+  server release whose spec has the same requests as this build for
+  `replaySyncActions` and every operation in `QUEUED_OPERATIONS`
+  (`src/sync/queue.ts`). A server older than it refuses every queued change.
+  `REPLAY_FINGERPRINT` hashes those requests; when a unit test says one
+  changed, set `REPLAY_VERSION` to the core package's version and
+  `REPLAY_FINGERPRINT` to the hash it prints. Raise it for nothing else.
 - A server release that changes the sync schema needs `make generate` run
   against that server.
 - Replica reads bind an id with `ID` and read one with `uuid()` from

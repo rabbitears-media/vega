@@ -12,7 +12,7 @@ import {ID, uuid, type Db} from '../src/sync/db';
 import {SyncEngine} from '../src/sync/engine';
 import type {Replica} from '../src/sync/replica';
 import {SyncSession} from '../src/sync/session';
-import {API_VERSION} from '../src/sync/version';
+import {REPLAY_VERSION} from '../src/sync/version';
 import {world} from './detail-world';
 import {household} from './lists-support';
 import {ids as music, musicReplica} from './music-support';
@@ -25,6 +25,8 @@ jest.setTimeout(60000);
 
 const RELEASES: (Release | undefined)[] = [undefined, '0.58.0'];
 const OLD_RANGES = {...RANGES, apiMax: '0.58.0'};
+/** A server older than REPLAY_VERSION, which replays no batch this build sends. */
+const OLDER_RANGES = {...RANGES, apiMax: '0.57.0'};
 
 let fixtures: Fixture[] = [];
 const fixture = (release?: Release) => {
@@ -281,7 +283,7 @@ describe('a server older than this build', () => {
     expect(titles.map((t) => t.title)).toEqual(['Retitled']);
   });
 
-  test('refuses the changes made here, which wait in the queue, and says to update it', async () => {
+  test('as new as the replay version, takes the changes made here and goes on syncing', async () => {
     const f = fixture('0.58.0');
     const replica = await f.open();
     await replica.adopt(f.served());
@@ -295,9 +297,70 @@ describe('a server older than this build', () => {
     await replica.close();
     const server = new FakeServer();
     server.on('GET /sync/changes', () => ({
-      body: {mode: 'diff', ranges: OLD_RANGES, version: 1, tables: [], tombstones: []},
+      body: {
+        mode: 'diff',
+        ranges: OLD_RANGES,
+        version: 900,
+        tables: [
+          {
+            name: 'item_metadata',
+            columns: ['item_id', 'source', 'status', 'title'],
+            rows: [[uid(2), 'remote', 'matched', 'Retitled']],
+          },
+        ],
+        tombstones: [],
+      },
     }));
-    // As server 0.58.0 answers a batch of a newer API: every action refused, none run.
+    // As server 0.58.0 answers: a batch of an API it knows is run, any other refused.
+    server.on('POST /sync/actions', (_url, body) => {
+      const batch = body as {apiVersion: string; actions: {id: string}[]};
+      const known = batch.apiVersion === OLD_RANGES.apiMax;
+      return {
+        body: {
+          results: batch.actions.map((a) =>
+            known
+              ? {id: a.id, result: 'accepted'}
+              : {id: a.id, result: 'rejected', code: 'unsupported_version'},
+          ),
+        },
+      };
+    });
+    const notices: string[] = [];
+    const session = await SyncSession.open({
+      folder: f.folder,
+      api: server.api(),
+      base: BASE,
+      token: 'token',
+      signOut: async () => {},
+      notice: (m) => notices.push(m),
+      report: () => {},
+    });
+    await session.engine.catchUp();
+    const left = await session.replica.read((db) => db.all('SELECT uuid FROM queue.action'));
+    const titles = await readTitles(session.replica, uid(0x65), {ids: [uid(2)]});
+    await session.end(false);
+    expect(left).toEqual([]);
+    expect(notices).toEqual([]);
+    expect(titles.map((t) => t.title)).toEqual(['Retitled']);
+  });
+
+  test('older than the replay version, refuses the changes made here, which wait in the queue, and says to update it', async () => {
+    const f = fixture('0.58.0');
+    const replica = await f.open();
+    await replica.adopt(f.served());
+    await poke(replica, (db) =>
+      db.run(
+        'INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) ' +
+          `VALUES ('a', 'putWatchState', 'PUT', '/x', NULL, ${ID}, 0)`,
+        [uid(1)],
+      ),
+    );
+    await replica.close();
+    const server = new FakeServer();
+    server.on('GET /sync/changes', () => ({
+      body: {mode: 'diff', ranges: OLDER_RANGES, version: 1, tables: [], tombstones: []},
+    }));
+    // As a server answers a batch of a newer API: every action refused, none run.
     server.on('POST /sync/actions', (_url, body) => ({
       body: {
         results: (body as {actions: {id: string}[]}).actions.map((a) => ({
@@ -326,6 +389,8 @@ describe('a server older than this build', () => {
     expect(session.engine.unsupported).toBe(false);
     expect(notices).toEqual(['Update the Rabbit Ears server to keep this device in sync.']);
     const batches = server.sent.filter((s) => s.path === '/sync/actions');
-    expect(batches.map((b) => (b.body as {apiVersion: string}).apiVersion)).toEqual([API_VERSION]);
+    expect(batches.map((b) => (b.body as {apiVersion: string}).apiVersion)).toEqual([
+      REPLAY_VERSION,
+    ]);
   });
 });

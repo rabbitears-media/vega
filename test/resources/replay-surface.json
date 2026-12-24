@@ -1,0 +1,2668 @@
+{
+  "version": "0.59.0",
+  "operations": {
+    "addPlaylistEntries": {
+      "method": "POST",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/entries/batch",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "entries": {
+                  "items": {
+                    "properties": {
+                      "collectionId": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string",
+                        "x-go-type": "uid.ID",
+                        "x-go-type-import": {
+                          "path": "github.com/rabbitears-media/server/server/internal/uid"
+                        }
+                      },
+                      "editionId": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string",
+                        "x-go-type": "uid.ID",
+                        "x-go-type-import": {
+                          "path": "github.com/rabbitears-media/server/server/internal/uid"
+                        }
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string",
+                        "x-go-type": "uid.ID",
+                        "x-go-type-import": {
+                          "path": "github.com/rabbitears-media/server/server/internal/uid"
+                        }
+                      },
+                      "itemId": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string",
+                        "x-go-type": "uid.ID",
+                        "x-go-type-import": {
+                          "path": "github.com/rabbitears-media/server/server/internal/uid"
+                        }
+                      },
+                      "position": {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "rank": {
+                        "maxLength": 255,
+                        "pattern": "^[A-Za-z][0-9A-Za-z]*$",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 2000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "entries"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "addPlaylistEntry": {
+      "method": "POST",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/entries",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "collectionId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "editionId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "itemId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "position": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "rank": {
+                  "maxLength": 255,
+                  "pattern": "^[A-Za-z][0-9A-Za-z]*$",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "allowItem": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/allowed-items/{itemId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "clearAudience": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/items/{itemId}/audience",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "clearKidsContent": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/items/{itemId}/kids-content",
+      "requestBody": null,
+      "x-deprecated-reason": "Use clearAudience.",
+      "x-replayable": true
+    },
+    "createPlaylist": {
+      "method": "POST",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "kind": {
+                  "enum": [
+                    "movies",
+                    "tv",
+                    "music",
+                    "youtube"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-trim": true
+                }
+              },
+              "required": [
+                "name",
+                "kind"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "createPlaylistHouseholdShare": {
+      "method": "POST",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/household-shares",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "access": {
+                  "enum": [
+                    "read",
+                    "write"
+                  ],
+                  "type": "string"
+                },
+                "householdId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                }
+              },
+              "required": [
+                "householdId",
+                "access"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "createPlaylistShare": {
+      "method": "POST",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/shares",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "access": {
+                  "enum": [
+                    "read",
+                    "write"
+                  ],
+                  "type": "string"
+                },
+                "profileId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                }
+              },
+              "required": [
+                "profileId",
+                "access"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "createStation": {
+      "method": "POST",
+      "parameters": [],
+      "path": "/stations",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "days": {
+                  "items": {
+                    "enum": [
+                      "monday",
+                      "tuesday",
+                      "wednesday",
+                      "thursday",
+                      "friday",
+                      "saturday",
+                      "sunday"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "kind": {
+                  "enum": [
+                    "movies",
+                    "tv",
+                    "music",
+                    "youtube"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-trim": true
+                },
+                "order": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "playlist",
+                        "random"
+                      ],
+                      "type": "string"
+                    }
+                  ],
+                  "default": "playlist"
+                },
+                "ownPlaylistId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "playlistId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "times": {
+                  "items": {
+                    "properties": {
+                      "from": {
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string",
+                        "x-go-type": "uid.ID",
+                        "x-go-type-import": {
+                          "path": "github.com/rabbitears-media/server/server/internal/uid"
+                        }
+                      },
+                      "to": {
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "timing": {
+                  "enum": [
+                    "continuous",
+                    "half_hour",
+                    "hour"
+                  ],
+                  "type": "string"
+                },
+                "visibility": {
+                  "enum": [
+                    "private",
+                    "household"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "deleteCollectionProgress": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "collectionId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "query",
+          "name": "at",
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/collections/{collectionId}/progress",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deleteFavorite": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "query",
+          "name": "at",
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/favorites/{itemId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deleteFriend": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/friends/{profileId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deleteFriendRequest": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "requestId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/friend-requests/{requestId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deletePlaylist": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deletePlaylistHouseholdShare": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "householdId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/household-shares/{householdId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deletePlaylistProgress": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "query",
+          "name": "at",
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/progress",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deletePlaylistShare": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "shareProfileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/shares/{shareProfileId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deleteProfileOffer": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "offerId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/household/offers/{offerId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deleteStation": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "stationId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/stations/{stationId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "deleteWatchState": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "query",
+          "name": "at",
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/watch-state/{itemId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "disallowItem": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/allowed-items/{itemId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "dismissWatchState": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "query",
+          "name": "at",
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/watch-state/{itemId}/position",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "putCollectionProgress": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "collectionId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/collections/{collectionId}/progress",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "index": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "itemId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "restart": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "skip": {
+                  "default": false,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "index",
+                "itemId"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "putFavorite": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "query",
+          "name": "at",
+          "schema": {
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/favorites/{itemId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "putPlaylistProgress": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/progress",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "index": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "itemId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "restart": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "skip": {
+                  "default": false,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "index",
+                "itemId"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "putWatchState": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/watch-state/{itemId}",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "editionId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "positionMs": {
+                  "default": 0,
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "watched": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "watched"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "putWatchStates": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/watch-state/batch",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "itemIds": {
+                  "items": {
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string",
+                    "x-go-type": "uid.ID",
+                    "x-go-type-import": {
+                      "path": "github.com/rabbitears-media/server/server/internal/uid"
+                    }
+                  },
+                  "maxItems": 2000,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "watched": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "itemIds",
+                "watched"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "putYouTubeChannelWatchState": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "channelId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/youtube/channels/{channelId}/watch-state",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "watched": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "watched"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "recordPlay": {
+      "method": "POST",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/watch-state/{itemId}/plays",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "editionId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                }
+              },
+              "required": [
+                "at"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "removePlaylistEntry": {
+      "method": "DELETE",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "entryId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/entries/{entryId}",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "replacePlaylist": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "kind": {
+                  "enum": [
+                    "movies",
+                    "tv",
+                    "music",
+                    "youtube"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-trim": true
+                }
+              },
+              "required": [
+                "name",
+                "kind"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "replacePlaylistEntry": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "entryId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/entries/{entryId}",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "collectionId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "editionId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "itemId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "position": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "rank": {
+                  "maxLength": 255,
+                  "pattern": "^[A-Za-z][0-9A-Za-z]*$",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "replacePlaylistHouseholdShare": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "householdId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/household-shares/{householdId}",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "access": {
+                  "enum": [
+                    "read",
+                    "write"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "access"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "replacePlaylistShare": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "playlistId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        },
+        {
+          "in": "path",
+          "name": "shareProfileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/playlists/{playlistId}/shares/{shareProfileId}",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "access": {
+                  "enum": [
+                    "read",
+                    "write"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "access"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "replaceStation": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "stationId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/stations/{stationId}",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "days": {
+                  "items": {
+                    "enum": [
+                      "monday",
+                      "tuesday",
+                      "wednesday",
+                      "thursday",
+                      "friday",
+                      "saturday",
+                      "sunday"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "kind": {
+                  "enum": [
+                    "movies",
+                    "tv",
+                    "music",
+                    "youtube"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-trim": true
+                },
+                "order": {
+                  "allOf": [
+                    {
+                      "enum": [
+                        "playlist",
+                        "random"
+                      ],
+                      "type": "string"
+                    }
+                  ],
+                  "default": "playlist"
+                },
+                "ownPlaylistId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "playlistId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "times": {
+                  "items": {
+                    "properties": {
+                      "from": {
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string",
+                        "x-go-type": "uid.ID",
+                        "x-go-type-import": {
+                          "path": "github.com/rabbitears-media/server/server/internal/uid"
+                        }
+                      },
+                      "to": {
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "timing": {
+                  "enum": [
+                    "continuous",
+                    "half_hour",
+                    "hour"
+                  ],
+                  "type": "string"
+                },
+                "visibility": {
+                  "enum": [
+                    "private",
+                    "household"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "replaySyncActions": {
+      "method": "POST",
+      "parameters": [],
+      "path": "/sync/actions",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "actions": {
+                  "items": {
+                    "properties": {
+                      "actingProfileId": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string",
+                        "x-go-type": "uid.ID",
+                        "x-go-type-import": {
+                          "path": "github.com/rabbitears-media/server/server/internal/uid"
+                        }
+                      },
+                      "at": {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "body": {},
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "method": {
+                        "enum": [
+                          "PUT",
+                          "POST",
+                          "DELETE"
+                        ],
+                        "type": "string"
+                      },
+                      "operationId": {
+                        "maxLength": 64,
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 2048,
+                        "pattern": "^/",
+                        "type": "string"
+                      },
+                      "seq": {
+                        "format": "int64",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "touched": {
+                        "items": {
+                          "properties": {
+                            "key": {
+                              "items": {
+                                "x-go-type": "any"
+                              },
+                              "maxItems": 3,
+                              "minItems": 1,
+                              "type": "array",
+                              "x-go-type": "[]any"
+                            },
+                            "table": {
+                              "maxLength": 64,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "table",
+                            "key"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 5000,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "seq",
+                      "operationId",
+                      "method",
+                      "path",
+                      "actingProfileId",
+                      "at",
+                      "touched"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 100,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "apiVersion": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "sentAt": {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "apiVersion",
+                "actions"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-no-api-key": true,
+      "x-upload": true,
+      "x-while-locked": true
+    },
+    "reportClientErrors": {
+      "method": "POST",
+      "parameters": [],
+      "path": "/client-errors",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "appVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "entries": {
+                  "items": {
+                    "properties": {
+                      "at": {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "context": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string",
+                        "x-go-type": "uid.ID",
+                        "x-go-type-import": {
+                          "path": "github.com/rabbitears-media/server/server/internal/uid"
+                        }
+                      },
+                      "level": {
+                        "default": "error",
+                        "enum": [
+                          "error",
+                          "troubleshooting"
+                        ],
+                        "type": "string"
+                      },
+                      "message": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "at",
+                      "message",
+                      "context"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 25,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "osVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "appVersion",
+                "osVersion",
+                "entries"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-no-api-key": true,
+      "x-replayable": true,
+      "x-while-locked": true
+    },
+    "rescheduleStation": {
+      "method": "POST",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "stationId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/stations/{stationId}/reschedule",
+      "requestBody": null,
+      "x-replayable": true
+    },
+    "sendFriendRequest": {
+      "method": "POST",
+      "parameters": [],
+      "path": "/friend-requests",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "email": {
+                  "format": "email",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                }
+              },
+              "required": [
+                "email"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "sendProfileOffer": {
+      "method": "POST",
+      "parameters": [],
+      "path": "/household/offers",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "email": {
+                  "format": "email",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                },
+                "profileId": {
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string",
+                  "x-go-type": "uid.ID",
+                  "x-go-type-import": {
+                    "path": "github.com/rabbitears-media/server/server/internal/uid"
+                  }
+                }
+              },
+              "required": [
+                "profileId",
+                "email"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "setAudience": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/items/{itemId}/audience",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "audience": {
+                  "enum": [
+                    "adults",
+                    "everyone",
+                    "kids"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "audience"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "setAudiences": {
+      "method": "PUT",
+      "parameters": [],
+      "path": "/items/audience/batch",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "audience": {
+                  "enum": [
+                    "adults",
+                    "everyone",
+                    "kids"
+                  ],
+                  "type": "string"
+                },
+                "itemIds": {
+                  "items": {
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string",
+                    "x-go-type": "uid.ID",
+                    "x-go-type-import": {
+                      "path": "github.com/rabbitears-media/server/server/internal/uid"
+                    }
+                  },
+                  "maxItems": 2000,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "itemIds",
+                "audience"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "setKidsContent": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "itemId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/items/{itemId}/kids-content",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "kidsContent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kidsContent"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-deprecated-reason": "Use setAudience.",
+      "x-replayable": true
+    },
+    "setKidsContents": {
+      "method": "PUT",
+      "parameters": [],
+      "path": "/items/kids-content/batch",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "itemIds": {
+                  "items": {
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string",
+                    "x-go-type": "uid.ID",
+                    "x-go-type-import": {
+                      "path": "github.com/rabbitears-media/server/server/internal/uid"
+                    }
+                  },
+                  "maxItems": 2000,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "kidsContent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "itemIds",
+                "kidsContent"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-deprecated-reason": "Use setAudiences.",
+      "x-replayable": true
+    },
+    "setProfilePreferences": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/profiles/{profileId}/preferences",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "audioLanguage": {
+                  "maxLength": 35,
+                  "pattern": "^([A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)?$",
+                  "type": "string"
+                },
+                "autoplay": {
+                  "type": "boolean"
+                },
+                "color": {
+                  "pattern": "^#[0-9A-F]{6}$",
+                  "type": "string"
+                },
+                "hideKidsContent": {
+                  "type": "boolean"
+                },
+                "homeRows": {
+                  "items": {
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "enum": [
+                          "next_up",
+                          "on_now",
+                          "occasion",
+                          "recently_added",
+                          "new_videos"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 5,
+                  "type": "array"
+                },
+                "skipBackSeconds": {
+                  "enum": [
+                    10,
+                    20,
+                    30,
+                    60
+                  ],
+                  "type": "integer"
+                },
+                "skipForwardSeconds": {
+                  "enum": [
+                    10,
+                    20,
+                    30,
+                    60
+                  ],
+                  "type": "integer"
+                },
+                "subtitleLanguage": {
+                  "maxLength": 35,
+                  "pattern": "^([A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)?$",
+                  "type": "string"
+                },
+                "useGravatar": {
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-replayable": true
+    },
+    "setYouTubeChannelForKids": {
+      "method": "PUT",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "channelId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+            "type": "string",
+            "x-go-type": "uid.ID",
+            "x-go-type-import": {
+              "path": "github.com/rabbitears-media/server/server/internal/uid"
+            }
+          }
+        }
+      ],
+      "path": "/youtube/channels/{channelId}/for-kids",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "forKids": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "forKids"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "required": true
+      },
+      "x-deprecated-reason": "Use setAudience.",
+      "x-replayable": true
+    }
+  }
+}

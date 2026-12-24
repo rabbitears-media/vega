@@ -18,7 +18,7 @@ SHOTS        ?= build/screenshots
 OPEN_SOURCE  := generated/open-source.json
 
 .DEFAULT_GOAL := help
-.PHONY: help deps core generate icons open-source build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
+.PHONY: help deps core generate replay-surface icons open-source build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -30,9 +30,15 @@ core: ## Depend on the core package of server release VERSION (make core VERSION
 	@[ -n "$(VERSION)" ] || { echo "usage: make core VERSION=<server version>" >&2; exit 64; }
 	$(NPM) install --no-audit --no-fund --save-exact "@rabbit-ears/core@$(CORE_URL)"
 	sed -i '' "s/^export const API_VERSION = .*/export const API_VERSION = '$(VERSION)';/" src/sync/version.ts
+	$(MAKE) --no-print-directory replay-surface
 
 generate: ## Regenerate test/resources/replica/ and src/sync/shipped.ts from the server's seeded snapshot
 	scripts/replica-schema.sh
+
+replay-surface: ## Regenerate test/resources/replay-surface.json, the replayed requests in the core package's spec
+	@mkdir -p build
+	node scripts/replay-surface.mjs "$$(scripts/server-source.sh)/server/api/openapi.yaml" >build/replay-surface.json
+	mv build/replay-surface.json test/resources/replay-surface.json
 
 icons: ## Regenerate src/ui/lucide.ts from the Lucide icons src/ui/lucide-icons.json lists
 	scripts/lucide-icons.sh

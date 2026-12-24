@@ -3,9 +3,10 @@
 // later through replaySyncActions. A rejected action is not undone here; the
 // server marks the rows it touched, and catch-up brings them back.
 import {API_BASE, ApiError, createApi, ok, type Api, type Schemas} from '@rabbit-ears/core';
+import type {operations} from '@rabbit-ears/core/schema.gen';
 import {ID, id, uuid, type Db, type Value} from './db';
 import {APPLIED_TABLE, Changes, type Key, type Replica} from './replica';
-import {API_VERSION} from './version';
+import {REPLAY_VERSION} from './version';
 
 /** SyncActionBatch's maxItems. */
 export const BATCH_LIMIT = 100;
@@ -19,6 +20,28 @@ export const CHANGES_QUEUED =
   "SELECT count(*) AS n FROM queue.action WHERE operation_id <> 'reportClientErrors'";
 
 const REPORT = 'reportClientErrors';
+
+/** Every operation act queues: REPLAY_FINGERPRINT covers their requests. */
+export const QUEUED_OPERATIONS = [
+  'addPlaylistEntry',
+  'clearAudience',
+  'createPlaylist',
+  'deleteFavorite',
+  'deletePlaylist',
+  'deletePlaylistProgress',
+  'dismissWatchState',
+  'putFavorite',
+  'putPlaylistProgress',
+  'putWatchState',
+  'putWatchStates',
+  'removePlaylistEntry',
+  'replacePlaylist',
+  'replacePlaylistEntry',
+  'setAudience',
+  'setProfilePreferences',
+] as const satisfies readonly (keyof operations)[];
+
+export type QueuedOperation = (typeof QUEUED_OPERATIONS)[number];
 
 /** A create under a client id answered `conflict` met its own row: the server made it and lost the answer. */
 const CREATES = new Set([
@@ -128,7 +151,7 @@ export class ActionQueue {
    * operation and path, which this one supersedes.
    */
   async act(
-    operationId: string,
+    operationId: QueuedOperation,
     profileId: string,
     touched: Touched[],
     call: (api: Api, atMs: number) => Promise<unknown>,
@@ -243,7 +266,7 @@ export class ActionQueue {
           results = (
             await ok(
               this.o.api.POST('/sync/actions', {
-                body: {apiVersion: API_VERSION, actions: batch},
+                body: {apiVersion: REPLAY_VERSION, actions: batch},
               }),
             )
           ).results;
@@ -302,7 +325,7 @@ export class ActionQueue {
 }
 
 const oversized = (batch: Schemas['SyncAction'][]) =>
-  JSON.stringify({apiVersion: API_VERSION, actions: batch}).length > BODY_LIMIT;
+  JSON.stringify({apiVersion: REPLAY_VERSION, actions: batch}).length > BODY_LIMIT;
 
 async function readBatch(db: Db, limit: number): Promise<Schemas['SyncAction'][]> {
   const rows = await db.all(
