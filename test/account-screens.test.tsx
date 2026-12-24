@@ -486,14 +486,9 @@ test('Credits lists the server’s services with their notice and host, then the
     </ModelContext.Provider>,
   );
   expect(await screen.findByText('Cover Art Archive')).toBeTruthy();
-  // The scroll glyph stands in the left column; the title and the cards in the right.
-  const glyph = within(screen.getByTestId('page-aside')).UNSAFE_getByType(Icon);
-  expect(glyph.props.name).toBe('scroll-text');
-  const main = within(screen.getByTestId('page-main'));
-  expect(main.getByText('Credits')).toBeTruthy();
-  expect(main.getByText('Open-source software')).toBeTruthy();
-  expect(main.getByTestId('credits-sources')).toBeTruthy();
-  expect(main.getByTestId('credits-packages')).toBeTruthy();
+  // One full-screen column, as Troubleshooting and What's new: no left column beside it.
+  expect(screen.getByText('Credits')).toBeTruthy();
+  expect(screen.queryByTestId('page-aside')).toBeNull();
   expect(screen.getByText('Album art')).toBeTruthy();
   expect(screen.getByText('coverartarchive.org')).toBeTruthy();
   expect(screen.getByText('themoviedb.org')).toBeTruthy();
