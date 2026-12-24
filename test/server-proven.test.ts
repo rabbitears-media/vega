@@ -214,7 +214,7 @@ test.each([
   ['another server', uid(43), NotTheServer],
   ['the server', SERVER_ID, ApiError],
 ])(
-  'a snapshot refused at an address whose Health names %s fails as %p',
+  'a snapshot refused at an address whose Health names %s fails accordingly',
   async (_, serverId, failure) => {
     server.on('GET /sync/changes', () => ({body: {mode: 'snapshot', ranges: RANGES}}));
     server.on('GET /health', () => ({body: {version: '0.59.0', serverId}}));
