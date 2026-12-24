@@ -2,7 +2,8 @@
   {
     "date": "2026-12-24",
     "changes": [
-      "The app shows the Rabbit Ears icon on the Fire TV home screen instead of a generic tile."
+      "The app shows the Rabbit Ears icon on the Fire TV home screen instead of a generic tile.",
+      "Watch progress, stars, and playlist and collection progress show and count only for people this profile can see, as in a music library's Popular order."
     ]
   },
   {
