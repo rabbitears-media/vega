@@ -4,6 +4,7 @@
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {ID, id, uuid, type Db, type Row, type Value} from '../sync/db';
 import type {Replica} from '../sync/replica';
+import {ITEM_FILE} from './item-file';
 
 export type Artist = Schemas['MusicArtist'];
 export type Album = Schemas['MusicAlbum'];
@@ -52,6 +53,45 @@ class Sql {
 }
 
 const sortKey = (a: string) => `COALESCE(${a}.sort_title, ${a}.parsed_title) COLLATE NOCASE`;
+
+/** The condition that keeps only songs `s` that are not explicit, when clean. */
+const cleanOnly = (clean: boolean) => (clean ? ' AND s.explicit = 0' : '');
+
+/** The albums of artist `a`, when clean only those with a song that is not explicit. */
+const artistAlbums = (a: string, clean: boolean) =>
+  `(SELECT COUNT(*) FROM item al WHERE al.parent_id = ${a}.id AND al.kind = 'album'` +
+  (clean
+    ? ' AND EXISTS (SELECT 1 FROM item vs WHERE vs.parent_id = al.id AND vs.explicit = 0)'
+    : '') +
+  ')';
+
+/** The songs on artist `a`'s albums and those it performs on others', each once. */
+function artistSongs(a: string, clean: boolean) {
+  const c = cleanOnly(clean);
+  return (
+    `((SELECT COUNT(*) FROM item al JOIN item s ON s.parent_id = al.id WHERE al.parent_id = ${a}.id ` +
+    `AND +s.kind = 'song'${c}) + (SELECT COUNT(*) FROM item s JOIN item al ON al.id = s.parent_id ` +
+    `WHERE s.artist_id = ${a}.id AND +s.kind = 'song' AND al.parent_id IS NOT ${a}.id${c}))`
+  );
+}
+
+const albumSongs = (al: string, clean: boolean) =>
+  `(SELECT COUNT(*) FROM item s WHERE s.parent_id = ${al}.id${cleanOnly(clean)})`;
+
+const albumDuration = (al: string, clean: boolean) =>
+  `(SELECT COALESCE(SUM(f.duration_ms), 0) FROM item s JOIN ${ITEM_FILE} x ON x.item_id = s.id ` +
+  `JOIN media_file f ON f.id = x.media_file_id WHERE s.parent_id = ${al}.id${cleanOnly(clean)})`;
+
+/** Whether album `al` has songs and each has a lossless audio track. */
+const albumLossless = (al: string) =>
+  `(EXISTS (SELECT 1 FROM item s WHERE s.parent_id = ${al}.id) AND NOT EXISTS (SELECT 1 FROM item s ` +
+  `WHERE s.parent_id = ${al}.id AND NOT EXISTS (SELECT 1 FROM ${ITEM_FILE} x JOIN track t ON ` +
+  "t.media_file_id = x.media_file_id WHERE x.item_id = s.id AND t.kind = 'audio' AND " +
+  "(t.codec IN ('flac','alac','wavpack') OR substr(t.codec, 1, 4) = 'pcm_'))))";
+
+/** The clean or full count, by whether profile_audience `k` is a kid's. */
+const byMode = (counted: (clean: boolean) => string) =>
+  `CASE WHEN k.mode THEN ${counted(true)} ELSE ${counted(false)} END`;
 
 /** An ORDER BY list run backwards; a term `… IS NULL` keeps its place, so rows lacking the value stay last. */
 export function reversed(order: string): string {
@@ -337,8 +377,7 @@ async function count(db: Db, from: Sql): Promise<number> {
 
 function artistsFrom(f: Filter, me: string): Sql {
   const q = new Sql().add(
-    'FROM item a JOIN music_artist m ON m.item_id = a.id ' +
-      `JOIN profile_audience k ON k.account_id = ${ID} WHERE a.kind = 'artist' AND `,
+    `FROM item a JOIN profile_audience k ON k.account_id = ${ID} WHERE a.kind = 'artist' AND `,
     me,
   );
   common(q, f, me, 'a', 'a');
@@ -347,7 +386,7 @@ function artistsFrom(f: Filter, me: string): Sql {
 
 function albumsFrom(f: Filter, me: string): Sql {
   const q = new Sql().add(
-    'FROM item al JOIN music_album m ON m.item_id = al.id JOIN item ar ON ar.id = al.parent_id ' +
+    'FROM item al JOIN item ar ON ar.id = al.parent_id ' +
       `JOIN profile_audience k ON k.account_id = ${ID} WHERE al.kind = 'album' `,
     me,
   );
@@ -359,7 +398,7 @@ function albumsFrom(f: Filter, me: string): Sql {
 
 function songsFrom(f: Filter, me: string): Sql {
   const q = new Sql().add(
-    'FROM item s JOIN music_song m ON m.item_id = s.id JOIN item al ON al.id = s.parent_id ' +
+    'FROM item s JOIN item al ON al.id = s.parent_id ' +
       "JOIN item ar ON ar.id = al.parent_id LEFT JOIN item pa ON pa.id = s.artist_id WHERE s.kind = 'song' ",
   );
   if (f.artistId)
@@ -377,8 +416,8 @@ async function artists(db: Db, me: string, f: Filter) {
     )} AS library_id, a.parsed_title, a.sort_title, a.added_at, `,
   );
   art(q, 'a.id', me).add(
-    ' AS poster_url, CASE WHEN k.mode THEN m.clean_album_count ELSE m.album_count END AS album_count, ' +
-      'CASE WHEN k.mode THEN m.clean_song_count ELSE m.song_count END AS song_count ',
+    ` AS poster_url, ${byMode((c) => artistAlbums('a', c))} AS album_count, ` +
+      `${byMode((c) => artistSongs('a', c))} AS song_count `,
   );
   const from = artistsFrom(f, me);
   q.add(from.text, ...from.args);
@@ -402,11 +441,14 @@ async function albums(db: Db, me: string, f: Filter) {
   const q = new Sql().add(
     `SELECT ${uuid('al.id')} AS id, ${uuid('al.library_id')} AS library_id, ${uuid(
       'al.parent_id',
-    )} AS parent_id, ` + 'al.parsed_title, al.parsed_year, al.added_at, m.artist_name, ',
+    )} AS parent_id, ` +
+      'al.parsed_title, al.parsed_year, al.added_at, ar.parsed_title AS artist_name, ',
   );
   art(q, 'al.id', me).add(
-    ' AS poster_url, CASE WHEN k.mode THEN m.clean_song_count ELSE m.song_count END AS song_count, ' +
-      'CASE WHEN k.mode THEN m.clean_duration_ms ELSE m.duration_ms END AS duration_ms, m.lossless ',
+    ` AS poster_url, ${byMode((c) => albumSongs('al', c))} AS song_count, ` +
+      `${byMode((c) => albumDuration('al', c))} AS duration_ms, ${albumLossless(
+        'al',
+      )} AS lossless `,
   );
   const from = albumsFrom(f, me);
   q.add(from.text, ...from.args);
@@ -439,7 +481,7 @@ async function albums(db: Db, me: string, f: Filter) {
   return result as {items: Album[]; nextOffset?: number};
 }
 
-/** With an album and no sort, in disc then track order. "popular" counts the plays of the profiles the replica holds. */
+/** With an album and no sort, in disc then track order. "popular" counts the plays of the profiles the active profile sees. */
 async function songs(db: Db, me: string, f: Filter) {
   const track = `COALESCE(s.disc_number, 1), s.track_number IS NULL, s.track_number, ${sortKey(
     's',
@@ -449,11 +491,18 @@ async function songs(db: Db, me: string, f: Filter) {
     ` AS poster_url, ${uuid('s.id')} AS id, ${uuid('s.library_id')} AS library_id, ` +
       `${uuid(
         's.parent_id',
-      )} AS parent_id, s.parsed_title, s.disc_number, s.track_number, m.album_title, ` +
-      `${uuid('m.album_artist_id')} AS album_artist_id, ${uuid(
-        'm.performer_id',
+      )} AS parent_id, s.parsed_title, s.disc_number, s.track_number, al.parsed_title AS album_title, ` +
+      `${uuid('al.parent_id')} AS album_artist_id, ${uuid(
+        'COALESCE(s.artist_id, al.parent_id)',
       )} AS performer_id, ` +
-      'm.artist_name, m.duration_ms, m.year, m.codec, m.unavailable ',
+      'COALESCE(pa.parsed_title, ar.parsed_title) AS artist_name, ' +
+      `(SELECT f.duration_ms FROM ${ITEM_FILE} x JOIN media_file f ON f.id = x.media_file_id ` +
+      'WHERE x.item_id = s.id ORDER BY f.id LIMIT 1) AS duration_ms, ' +
+      'COALESCE(s.parsed_year, al.parsed_year) AS year, ' +
+      `(SELECT t.codec FROM ${ITEM_FILE} x JOIN track t ON t.media_file_id = x.media_file_id ` +
+      "WHERE x.item_id = s.id AND t.kind = 'audio' ORDER BY x.media_file_id, t.stream_index LIMIT 1) AS codec, " +
+      `(SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM ${ITEM_FILE} ux ` +
+      'JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = s.id) AS unavailable ',
   );
   const from = songsFrom(f, me);
   q.add(from.text, ...from.args);

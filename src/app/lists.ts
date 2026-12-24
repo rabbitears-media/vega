@@ -133,9 +133,11 @@ export const TITLE_COLUMNS = `
        AND s.id = CASE WHEN i.kind = 'season' THEN i.parent_id
                        ELSE COALESCE((SELECT p.parent_id FROM item p WHERE p.id = i.parent_id AND p.kind = 'season'), i.parent_id) END
   ) AS show_title,
-  (SELECT ms.artist_name FROM music_song ms WHERE ms.item_id = i.id) AS artist_name,
-  (SELECT ms.album_title FROM music_song ms WHERE ms.item_id = i.id) AS album_title,
-  (SELECT ma.artist_name FROM music_album ma WHERE ma.item_id = i.id) AS album_artist,
+  (SELECT COALESCE(pa.parsed_title, ar.parsed_title) FROM item al JOIN item ar ON ar.id = al.parent_id
+     LEFT JOIN item pa ON pa.id = i.artist_id WHERE al.id = i.parent_id AND i.kind = 'song') AS artist_name,
+  (SELECT al.parsed_title FROM item al JOIN item ar ON ar.id = al.parent_id
+     WHERE al.id = i.parent_id AND i.kind = 'song') AS album_title,
+  (SELECT ar.parsed_title FROM item ar WHERE ar.id = i.parent_id AND i.kind = 'album') AS album_artist,
   (SELECT p.parsed_title FROM item p WHERE p.id = i.parent_id AND i.kind = 'video') AS channel_title`;
 
 /** What the titles read for a row of a list: its title and its subline. */
