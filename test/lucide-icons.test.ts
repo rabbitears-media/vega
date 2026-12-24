@@ -34,6 +34,8 @@ const NODES: Record<string, Shape[]> = {
     ['circle', {cx: '12', cy: '12', r: '10'}],
     ['path', {d: 'M12 18a6 6 0 0 0 0-12z'}],
   ],
+  // Lucide's own: a ring.
+  circle: [['circle', {cx: '12', cy: '12', r: '10'}]],
   // Every command the mirror must carry across x = 12.
   lines: [
     ['rect', {width: '6', height: '4', x: '2', y: '3'}],
@@ -120,4 +122,26 @@ test('an unknown modifier is refused', () => {
   const run = generate(['mark:bold']);
   expect(run.status).not.toBe(0);
   expect(run.stderr).toMatch(/unknown modifier in mark:bold/);
+});
+
+test('a wedge entry lays over the ring the share a watch step leaves, cleared clockwise from 12', () => {
+  const icons = generated(['circle:wedge-5', 'circle:wedge-50', 'circle:wedge-55', 'circle:wedge-95']);
+  const ring = NODES.circle[0];
+  const wedge = (d: string) => [ring, ['path', {d, ...fill}]];
+  expect(icons['circle-wedge-5']).toEqual(wedge('M12 12 L15.09 2.489 A10 10 0 1 1 12 2 Z'));
+  expect(icons['circle-wedge-50']).toEqual(wedge('M12 12 L12 22 A10 10 0 0 1 12 2 Z'));
+  expect(icons['circle-wedge-55']).toEqual(wedge('M12 12 L8.91 21.511 A10 10 0 0 1 12 2 Z'));
+  expect(icons['circle-wedge-95']).toEqual(wedge('M12 12 L8.91 2.489 A10 10 0 0 1 12 2 Z'));
+});
+
+test('a wedge is 1 to 99 and lies over a circle', () => {
+  for (const [spec, error] of [
+    ['circle:wedge-0', /circle:wedge-0: a wedge is 1 to 99/],
+    ['circle:wedge-100', /circle:wedge-100: a wedge is 1 to 99/],
+    ['lines:wedge-5', /lines:wedge-5: a wedge needs a circle/],
+  ] as const) {
+    const run = generate([spec]);
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toMatch(error);
+  }
 });

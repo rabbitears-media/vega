@@ -1,5 +1,8 @@
 # The shapes of each icon a list entry names, from lucide-static's icon-nodes.json.
-# An entry is `<icon>` or `<icon>:filled` and/or `:mirrored`, generated as `<icon>[-filled][-mirrored]`.
+# An entry is `<icon>`, then optionally `:filled`, then `:mirrored`, then `:wedge-N`, generated as
+# `<icon>[-filled][-mirrored][-wedge-N]`. `:wedge-N`, N from 1 to 99, lays over the icon's first
+# circle a filled wedge of the share a watch step of N leaves: the circle cleared clockwise from
+# 12 o'clock through N percent of a turn.
 # Takes the entries as $entries and the lucide-static version as $want.
 
 def num: . * 10000 | round / 10000;
@@ -65,16 +68,31 @@ def mirror:
      elif $tag == "path" then $a | .d |= mirrorPath
      else error("cannot mirror a \($tag)") end];
 
+# A coordinate as Lucide writes one: at most three decimals, no trailing zeros.
+def coord: . * 1000 | round / 1000 | tostring;
+
+# The filled wedge of circle $c that $step percent cleared clockwise from 12 o'clock leaves.
+def wedge($spec; $step; $c):
+  if $step < 1 or $step > 99 then error("\($spec): a wedge is 1 to 99") else . end
+  | if $c == null then error("\($spec): a wedge needs a circle to lie over") else . end
+  | ($c[1] | [.cx, .cy, .r] | map(tonumber)) as [$cx, $cy, $r]
+  | (2 * (1 | atan * 4) * $step / 100) as $a
+  | ["path", {
+      d: "M\($cx | coord) \($cy | coord) L\($cx + $r * ($a | sin) | coord) \($cy - $r * ($a | cos) | coord) " +
+        "A\($r | coord) \($r | coord) 0 \(if $step < 50 then 1 else 0 end) 1 \($cx | coord) \($cy - $r | coord) Z",
+      fill: "currentColor"}];
+
 . as $nodes
 | $entries
 | map(
-    split(":") as $parts
-    | $parts[0] as $icon
-    | $parts[1:] as $mods
-    | ($mods | all(IN("filled", "mirrored"))) as $known
-    | if $known | not then error("unknown modifier in \($parts | join(":")); use filled or mirrored") else . end
-    | {key: ($parts | join("-")),
-       value: (($nodes[$icon] // error("lucide-static \($want) has no icon \($icon)"))
-         | if $mods | index("filled") then fill($icon) else . end
-         | if $mods | index("mirrored") then map(mirror) else . end)})
+    . as $spec
+    | (capture("^(?<icon>[a-z0-9-]+)(?<filled>:filled)?(?<mirrored>:mirrored)?(:wedge-(?<wedge>[0-9]+))?$")
+        // error("unknown modifier in \($spec); use filled, then mirrored, then wedge-N")) as $m
+    | ($nodes[$m.icon] // error("lucide-static \($want) has no icon \($m.icon)")) as $shapes
+    | {key: ($spec | gsub(":"; "-")),
+       value: ($shapes
+         | if $m.filled then fill($m.icon) else . end
+         | if $m.mirrored then map(mirror) else . end
+         | if $m.wedge then . + [wedge($spec; $m.wedge | tonumber; $shapes | map(select(.[0] == "circle")) | first)]
+           else . end)})
 | from_entries

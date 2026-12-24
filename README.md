@@ -26,10 +26,12 @@ who runs a Rabbit Ears server or is invited to one.
   server's source; `make lint` fails when the two disagree.
 - `Icon` draws the Lucide icons `src/ui/lucide-icons.json` lists, by name,
   from `src/ui/lucide.ts`, which `make icons` writes from the
-  `lucide-static` version the list pins. An entry `<icon>:filled` and/or
-  `:mirrored` generates `<icon>-filled` and so on: every closed shape
-  filled in the icon's color, or the icon flipped across its middle. The
-  list is sorted by generated name; `make lint` fails when the list and
+  `lucide-static` version the list pins. An entry `<icon>`, then
+  optionally `:filled`, `:mirrored` and `:wedge-N`, generates
+  `<icon>-filled` and so on: every closed shape filled in the icon's
+  color, the icon flipped across its middle, or a filled wedge over its
+  first circle of the share a watch step of N leaves. The list is sorted
+  by generated name; `make lint` fails when the list and
   module disagree, the list is unsorted, or an icon is named nowhere in
   `src/` or the core package's types.
 - The Credits screen lists the open-source packages the app ships, from

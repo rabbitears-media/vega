@@ -11,6 +11,25 @@ export type LucideName =
   | 'circle-filled'
   | 'circle-play'
   | 'circle-user-round'
+  | 'circle-wedge-10'
+  | 'circle-wedge-15'
+  | 'circle-wedge-20'
+  | 'circle-wedge-25'
+  | 'circle-wedge-30'
+  | 'circle-wedge-35'
+  | 'circle-wedge-40'
+  | 'circle-wedge-45'
+  | 'circle-wedge-5'
+  | 'circle-wedge-50'
+  | 'circle-wedge-55'
+  | 'circle-wedge-60'
+  | 'circle-wedge-65'
+  | 'circle-wedge-70'
+  | 'circle-wedge-75'
+  | 'circle-wedge-80'
+  | 'circle-wedge-85'
+  | 'circle-wedge-90'
+  | 'circle-wedge-95'
   | 'contrast-filled-mirrored'
   | 'delete'
   | 'disc'
@@ -75,6 +94,82 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
     ['path', {d: 'M17.925 20.056a6 6 0 0 0-11.851.001'}],
     ['circle', {cx: '12', cy: '11', r: '4'}],
     ['circle', {cx: '12', cy: '12', r: '10'}],
+  ],
+  'circle-wedge-10': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L17.878 3.91 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-15': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L20.09 6.122 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-20': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L21.511 8.91 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-25': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L22 12 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-30': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L21.511 15.09 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-35': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L20.09 17.878 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-40': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L17.878 20.09 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-45': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L15.09 21.511 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-5': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L15.09 2.489 A10 10 0 1 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-50': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L12 22 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-55': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L8.91 21.511 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-60': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L6.122 20.09 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-65': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L3.91 17.878 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-70': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L2.489 15.09 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-75': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L2 12 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-80': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L2.489 8.91 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-85': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L3.91 6.122 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-90': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L6.122 3.91 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
+  ],
+  'circle-wedge-95': [
+    ['circle', {cx: '12', cy: '12', r: '10'}],
+    ['path', {d: 'M12 12 L8.91 2.489 A10 10 0 0 1 12 2 Z', fill: 'currentColor'}],
   ],
   'contrast-filled-mirrored': [
     ['circle', {cx: '12', cy: '12', r: '10'}],
