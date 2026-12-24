@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {scalar, uuid} from '../src/sync/db';
-import {ReplicaEmpty, shipped, stored} from '../src/sync/replica';
+import {stored} from '../src/sync/people';
+import {ReplicaEmpty, shipped} from '../src/sync/replica';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {nodeDb} from './support/node-folder';
 

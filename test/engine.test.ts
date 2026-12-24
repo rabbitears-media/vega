@@ -308,6 +308,7 @@ test('the queue’s writes reach the replica at once and the server as a replaye
   });
   const [item] = await replica.read((db) => db.all(`SELECT ${uuid('id')} AS id FROM item LIMIT 1`));
   const profile = uid(201);
+  replica.profile = profile;
   for (const watched of [true, false]) {
     await queue.act(
       'putWatchState',
@@ -320,8 +321,8 @@ test('the queue’s writes reach the replica at once and the server as a replaye
         }),
       (db, at) =>
         db.run(
-          'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
-            `VALUES (${ID}, ${ID}, 0, ?, 0, ?) ON CONFLICT DO UPDATE SET watched = excluded.watched`,
+          'INSERT OR REPLACE INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+            `changed_at) VALUES (${ID}, ${ID}, 0, ?, 0, ?)`,
           [profile, String(item.id), watched ? 1 : 0, at],
         ),
     );

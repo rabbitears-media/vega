@@ -5,8 +5,9 @@
 // asks for one.
 import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {isId, quote, type Db, type Value} from './db';
+import {stored} from './people';
 import {CHANGES_QUEUED} from './queue';
-import {Changes, SCHEMAS, stored, type Replica, type Written} from './replica';
+import {Changes, SCHEMAS, type Replica, type Written} from './replica';
 import {API_VERSION} from './version';
 
 /** A page that names what the replica lacks, or keys of another shape. */

@@ -18,8 +18,8 @@
 - Replica reads bind an id with `ID` and read one with `uuid()` from
   `src/sync/db.ts`: the device's SQLite driver garbles BLOBs and cannot bind
   them, and the unit tests' driver refuses them the same way.
-- Only `src/sync/replica.ts` names the tables behind the people views
-  (`private_*`); a unit test fails on any other reference.
+- Only `src/sync/people.ts` names the tables behind the people views
+  (`unfiltered_*`); a unit test fails on any other reference.
 - Only the owner raises `M.m`, in `manifest.toml`'s `version`; the build
   number is stamped by `make build` and never committed.
 - Store temporal values as UTC instants.

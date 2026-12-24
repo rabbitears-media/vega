@@ -6,10 +6,10 @@
 // One connection serves every read and write, one at a time: a body that
 // reads or writes the replica again from inside read or write never runs.
 //
-// Sync keeps each table of PEOPLE under a private name. The connection reads
-// it through a temp view of its public name that shows the active profile
-// only the people account_visible lets it see.
-import {Db, Folder, ID, quote, scalar} from './db';
+// The replica shows its people only as people.ts filters them for the active
+// profile.
+import {Db, Folder, scalar} from './db';
+import * as people from './people';
 import {SHIPPED_SCHEMA} from './shipped';
 
 export type Group =
@@ -129,56 +129,6 @@ const GROUPS: Record<Group, string[]> = {
   favorites: ['favorite', 'favorite_playlist', 'favorite_collection'],
   progress: ['playlist_progress', 'collection_progress'],
 };
-
-/**
- * What each people table, and each server view of people, shows the active
- * profile: the rows `rows` holds of, with each id of `blank` null, and each of
- * `unseen` UNSEEN, when it names someone the profile may not see.
- */
-interface Shown {
-  rows?: string;
-  blank?: string[];
-  unseen?: string[];
-}
-
-const seen = (...columns: string[]) =>
-  columns.map((c) => `"${c}" IN (SELECT id FROM temp.seen_account)`).join(' AND ');
-
-const EDITORS = ['created_by', 'modified_by'];
-
-export const PEOPLE: Record<string, Shown> = {
-  account: {rows: seen('id'), blank: EDITORS},
-  account_card: {rows: seen('id')},
-  account_visible: {rows: 'profile_id IN (SELECT id FROM temp.active_profile)'},
-  adult_link: {rows: seen('a_id', 'b_id')},
-  friend_card: {rows: seen('id')},
-  friend_request: {rows: seen('from_id')},
-  friend_request_decline: {rows: seen('account_id')},
-  friend_request_in: {rows: seen('to_id', 'from_id')},
-  friendship: {rows: seen('a_id', 'b_id')},
-  household: {rows: 'id IN (SELECT id FROM temp.seen_household)', blank: ['adult_id', ...EDITORS]},
-  household_member: {rows: seen('account_id')},
-  membership: {rows: seen('account_id')},
-  occasion: {blank: EDITORS},
-  playlist: {blank: ['owner_id', ...EDITORS], unseen: ['account_id']},
-  playlist_entry: {blank: EDITORS},
-  playlist_reach: {rows: seen('account_id')},
-  playlist_share: {rows: seen('account_id')},
-  profile_offer: {rows: seen('profile_id'), blank: ['from_id', 'to_id', ...EDITORS]},
-  profile_offer_decline: {rows: seen('account_id')},
-  profile_offer_in: {rows: seen('to_id', 'profile_id', 'from_id')},
-  station: {blank: ['owner_id', ...EDITORS], unseen: ['account_id']},
-};
-
-/** The server's views of PEOPLE, which stay as they are under the views over them. */
-const SERVER_VIEWS = new Set(['membership', 'playlist_reach']);
-
-/** The id schema 1 puts where a never-NULL owner is one the household may not see. */
-const UNSEEN = "x'00000000000070008000000000000000'";
-
-/** The name sync keeps the table it calls table under. */
-export const stored = (table: string) =>
-  table in PEOPLE && !SERVER_VIEWS.has(table) ? `private_${table}` : table;
 
 /** The tables and views SHIPPED_SCHEMA names, each with its columns. */
 export const shipped: Map<string, string[]> = new Map(
@@ -310,9 +260,9 @@ export class Replica {
       try {
         for (const [name, columns] of shipped) {
           const held = new Set(
-            (await db.all("SELECT name FROM pragma_table_info(?, 'main')", [stored(name)])).map(
-              (r) => r.name,
-            ),
+            (
+              await db.all("SELECT name FROM pragma_table_info(?, 'main')", [people.stored(name)])
+            ).map((r) => r.name),
           );
           if (!columns.every((c) => held.has(c))) holds = false;
         }
@@ -342,6 +292,7 @@ export class Replica {
           await file.run('BEGIN IMMEDIATE');
           await file.run('CREATE TABLE sync_state (version INTEGER NOT NULL, cursor TEXT)');
           await file.run('INSERT INTO sync_state VALUES (?, NULL)', [version]);
+          await people.install(file);
           await prepare(file);
           await file.run('COMMIT');
           await file.close();
@@ -484,8 +435,7 @@ export class Replica {
   private async show(db: Db) {
     const profile = this.profile ?? '';
     if (this.shownTo === profile) return;
-    await db.run('DELETE FROM temp.active_profile');
-    if (profile) await db.run(`INSERT INTO temp.active_profile VALUES (${ID})`, [profile]);
+    await people.show(db, this.profile);
     this.shownTo = profile;
   }
 
@@ -502,7 +452,7 @@ export class Replica {
     return db;
   }
 
-  /** The connection to the replica file name, with the queue attached and the people views laid. */
+  /** The connection to the replica file name, with the queue attached and its people filtered. */
   private async store(name: string): Promise<Db> {
     const db = await this.folder.open(name);
     try {
@@ -513,9 +463,8 @@ export class Replica {
       // A literal, not a binding: the device's driver is only known to take one here.
       await db.run(`ATTACH DATABASE '${this.folder.path(QUEUE).replace(/'/g, "''")}' AS queue`);
       await db.run('BEGIN IMMEDIATE');
-      await hide(db);
+      await people.install(db);
       await db.run('COMMIT');
-      for (const statement of await peopleViews(db)) await db.run(statement);
     } catch (e) {
       await db.run('ROLLBACK').catch(() => {});
       await db.close();
@@ -544,97 +493,6 @@ export class Replica {
   private async removeWhere(doomed: (name: string) => boolean) {
     for (const f of await this.folder.list()) if (doomed(f)) await this.folder.remove(f);
   }
-}
-
-async function tableNames(db: Db, types: string): Promise<Set<string>> {
-  const rows = await db.all(`SELECT name FROM main.sqlite_schema WHERE type IN (${types})`);
-  return new Set(rows.map((r) => String(r.name)));
-}
-
-/** Renames each people table a replica keeps under its public name. */
-async function hide(db: Db) {
-  const tables = await tableNames(db, "'table'");
-  for (const table of Object.keys(PEOPLE)) {
-    if (SERVER_VIEWS.has(table)) continue;
-    if (tables.has(table) && !tables.has(stored(table)))
-      await db.run(`ALTER TABLE main.${quote(table)} RENAME TO ${quote(stored(table))}`);
-  }
-}
-
-/**
- * The statements that lay the people views over the private tables, then the
- * triggers that pass writes to them through. A people table the replica lacks
- * is passed over; the profile's own id is always seen, and with no profile
- * only the household's own profiles are.
- */
-async function peopleViews(db: Db): Promise<string[]> {
-  const held = await tableNames(db, "'table', 'view'");
-  const union = (parts: (string | false)[]) => parts.filter(Boolean).join(' UNION ');
-  const out = [
-    'CREATE TEMP TABLE active_profile (id BLOB)',
-    'CREATE TEMP VIEW seen_account AS ' +
-      union([
-        'SELECT id FROM temp.active_profile',
-        held.has('private_account_visible') &&
-          'SELECT v.account_id FROM main.private_account_visible v ' +
-            'JOIN temp.active_profile p ON v.profile_id = p.id',
-        held.has('private_account') &&
-          'SELECT id FROM main.private_account WHERE NOT EXISTS (SELECT 1 FROM temp.active_profile)',
-      ]),
-    'CREATE TEMP VIEW seen_household AS ' +
-      union([
-        'SELECT household_id AS id FROM main.replica_meta',
-        held.has('membership') &&
-          'SELECT m.household_id FROM main.membership m JOIN temp.seen_account s ON s.id = m.account_id',
-        held.has('private_account_card') &&
-          'SELECT c.household_id FROM main.private_account_card c ' +
-            'JOIN temp.seen_account s ON s.id = c.id',
-      ]),
-  ];
-  const triggers: string[] = [];
-  for (const [name, shown] of Object.entries(PEOPLE)) {
-    const source = stored(name);
-    if (!held.has(source)) continue;
-    const columns = (
-      await db.all("SELECT name, pk FROM pragma_table_info(?, 'main')", [source])
-    ).map((r) => ({name: String(r.name), pk: Number(r.pk)}));
-    const select = columns
-      .map(({name: c}) => {
-        const q = quote(c);
-        if (shown.blank?.includes(c)) return `CASE WHEN ${seen(c)} THEN ${q} END AS ${q}`;
-        if (shown.unseen?.includes(c))
-          return `CASE WHEN ${seen(c)} THEN ${q} ELSE ${UNSEEN} END AS ${q}`;
-        return q;
-      })
-      .join(', ');
-    out.push(
-      `CREATE TEMP VIEW ${quote(name)} AS SELECT ${select} FROM main.${quote(source)}` +
-        (shown.rows ? ` WHERE ${shown.rows}` : ''),
-    );
-    if (source === name) continue;
-    // A blanked id the write leaves as it read keeps the id behind it.
-    const all = columns.map((c) => quote(c.name));
-    const match = columns
-      .filter((c) => c.pk > 0)
-      .sort((a, b) => a.pk - b.pk)
-      .map((c) => `${quote(c.name)} = OLD.${quote(c.name)}`)
-      .join(' AND ');
-    const on = (event: string) => `INSTEAD OF ${event} ON ${quote(name)} BEGIN`;
-    triggers.push(
-      `CREATE TEMP TRIGGER "${name}_insert" ${on('INSERT')} ` +
-        `INSERT INTO ${quote(source)} (${all.join(', ')}) ` +
-        `VALUES (${all.map((c) => `NEW.${c}`).join(', ')}); END`,
-      `CREATE TEMP TRIGGER "${name}_update" ${on('UPDATE')} ` +
-        `UPDATE ${quote(source)} SET ` +
-        all
-          .map((c) => `${c} = CASE WHEN NEW.${c} IS OLD.${c} THEN ${c} ELSE NEW.${c} END`)
-          .join(', ') +
-        ` WHERE ${match}; END`,
-      `CREATE TEMP TRIGGER "${name}_delete" ${on('DELETE')} ` +
-        `DELETE FROM ${quote(source)} WHERE ${match}; END`,
-    );
-  }
-  return [...out, ...triggers];
 }
 
 /** The replica's version, when it is sound and in a schema this build reads. */
