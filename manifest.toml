@@ -7,6 +7,7 @@ version = "1.0.0"
 # Floor so local builds pass vpt validate; make build passes the commit count.
 build-number = 1
 id = "enterprises.legitimate.rabbitears"
+icon = "@image/icon.png"
 
 [os.version]
 min = "2.0"
