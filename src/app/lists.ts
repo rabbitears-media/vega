@@ -9,6 +9,7 @@ import {watchStatus, type WatchStatus} from '@rabbit-ears/core/watched';
 import {ID, uuid, type Db} from '../sync/db';
 import type {ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
+import {playOrder} from './play-order';
 
 export type PlaylistKind = Schemas['PlaylistKind'];
 export type EntryKind = Schemas['PlaylistEntryKind'];
@@ -70,11 +71,9 @@ export async function readPlaylists(
          EXISTS (SELECT 1 FROM playlist_share s WHERE s.playlist_id = p.id)
            OR EXISTS (SELECT 1 FROM playlist_household_share s WHERE s.playlist_id = p.id) AS any_share,
          EXISTS (SELECT 1 FROM smart_list l WHERE l.playlist_id = p.id) AS smart,
-         (SELECT COUNT(*) FROM playlist_row r WHERE r.playlist_id = p.id AND ${seen(
-           'r.item_id',
-         )}) AS item_count,
-         (SELECT COALESCE(SUM(r.runtime_ms), 0) FROM playlist_row r
-           WHERE r.playlist_id = p.id AND ${seen('r.item_id')}) AS duration_ms,
+         (SELECT COUNT(*) FROM ${playOrder('p.id')} r WHERE ${seen('r.item_id')}) AS item_count,
+         (SELECT COALESCE(SUM(r.runtime_ms), 0) FROM ${playOrder('p.id')} r
+           WHERE ${seen('r.item_id')}) AS duration_ms,
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id =
            (SELECT t FROM (SELECT f.rank, f.id,
               COALESCE(CASE WHEN ${seen('f.item_id')} THEN f.item_id END,
@@ -240,9 +239,9 @@ export async function readEntries(
              'r.entry_id',
            )} AS entry, COUNT(*) AS n, COALESCE(SUM(r.runtime_ms), 0) AS ms,
              COALESCE(SUM(w.watched), 0) AS watched, COALESCE(MAX(w.position_ms > 0), 0) AS started
-           FROM playlist_row r
+           FROM ${playOrder("unhex(?, '-')")} r
            LEFT JOIN watch_state w ON w.account_id = ${ME} AND w.item_id = r.item_id
-           WHERE r.playlist_id = unhex(?, '-') AND ${seen('r.item_id')}
+           WHERE ${seen('r.item_id')}
            GROUP BY r.entry_id`,
           [profileId, playlistId],
         )
@@ -336,10 +335,10 @@ export async function readPlayOrder(
       `${WITH_ME}
        SELECT ${uuid('r.entry_id')} AS entry_id, ${uuid('r.item_id')} AS item_id,
          ${uuid('r.edition_id')} AS edition_id, r.runtime_ms AS runtime_ms, ${TITLE_COLUMNS}
-       FROM playlist_row r
+       FROM ${playOrder("unhex(?, '-')")} r
        JOIN item i ON i.id = r.item_id
        LEFT JOIN item_shown m ON m.item_id = i.id
-       WHERE r.playlist_id = unhex(?, '-') AND ${seen('r.item_id')}
+       WHERE ${seen('r.item_id')}
        ORDER BY r.seq`,
       [profileId, playlistId],
     ),

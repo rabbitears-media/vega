@@ -1,11 +1,12 @@
-// Item files, occasions, music and Home rows are computed here from the
-// replica's tables. The server's views of them still ship, so each result must
-// equal its view's on the server's snapshot of its test fixture and on fixtures
-// that reach what that snapshot does not.
+// Item files, occasions, music, Home rows and play order are computed here
+// from the replica's tables. The server's views of them still ship, so each
+// result must equal its view's on the server's snapshot of its test fixture
+// and on fixtures that reach what that snapshot does not.
 import {readSettings} from '../src/app/home';
 import {ITEM_FILE} from '../src/app/item-file';
 import {OCCASION_MEMBERS, TITLE_COLUMNS, readOccasionTitles} from '../src/app/lists';
 import {ALL, MusicCatalog} from '../src/app/music';
+import {playOrder} from '../src/app/play-order';
 import {ID, uuid, type Db} from '../src/sync/db';
 import type {Replica} from '../src/sync/replica';
 import {FakeServer} from './support/fake-server';
@@ -45,6 +46,137 @@ test('an item’s files are those item_file holds', async () => {
   const shipped = await files('item_file');
   expect(shipped.length).toBeGreaterThan(5);
   expect(await files(ITEM_FILE)).toEqual(shipped);
+});
+
+const ROW = (r: string) =>
+  `${uuid(`${r}.playlist_id`)} AS playlist, ${r}.seq, ${uuid(`${r}.entry_id`)} AS entry, ` +
+  `${uuid(`${r}.item_id`)} AS item, ${uuid(`${r}.edition_id`)} AS edition, ${r}.runtime_ms`;
+
+async function samePlayOrder(replica: Replica) {
+  let rows = 0;
+  for (const playlist of await column(replica, `SELECT ${uuid('id')} FROM playlist`)) {
+    const shipped = await all(
+      replica,
+      `SELECT ${ROW('r')} FROM playlist_row r WHERE r.playlist_id = ${ID} ORDER BY r.seq`,
+      [playlist],
+    );
+    expect([
+      playlist,
+      await all(replica, `SELECT ${ROW('r')} FROM ${playOrder(ID)} r ORDER BY r.seq`, [playlist]),
+    ]).toEqual([playlist, shipped]);
+    rows += shipped.length;
+  }
+  return rows;
+}
+
+test('a playlist’s play order is the rows playlist_row holds, in its order', async () => {
+  expect(await samePlayOrder(await snapshot())).toBeGreaterThan(20);
+});
+
+test('play order of every kind of entry and edition matches playlist_row', async () => {
+  // A movie of two editions, one tagged; a show of seasons; a season; an album;
+  // an artist guesting on another's album; a channel; and a collection.
+  const replica = await fixture.v1(async (db) => {
+    await account(db, 1, 'Avery');
+    await db.run(`INSERT INTO library VALUES (${sqlId(100)}, 'All', 'movies')`);
+    const item = (
+      n: number,
+      kind: string,
+      title: string,
+      o: {parent?: number; artist?: number} & Record<string, number | undefined> = {},
+    ) =>
+      db.run(
+        'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, added_at, season_number, ' +
+          'episode_number, disc_number, track_number, artist_id, parsed_year) VALUES ' +
+          `(${sqlId(n)}, ${sqlId(100)}, ${
+            o.parent ? sqlId(o.parent) : 'NULL'
+          }, ?, ?, ?, ?, ?, ?, ?, ` +
+          `${o.artist ? sqlId(o.artist) : 'NULL'}, ?)`,
+        [
+          kind,
+          title,
+          n,
+          o.season ?? null,
+          o.episode ?? null,
+          o.disc ?? null,
+          o.track ?? null,
+          o.year ?? null,
+        ],
+      );
+    const file = async (edition: number, itemN: number, tag: string | null, missing = false) => {
+      await db.run(
+        `INSERT INTO edition(id, item_id, tag) VALUES (${sqlId(edition)}, ${sqlId(itemN)}, ?)`,
+        [tag],
+      );
+      await db.run(
+        'INSERT INTO media_file(id, size_bytes, duration_ms, missing_at) ' +
+          `VALUES (${sqlId(edition + 1000)}, ?, ?, ?)`,
+        [edition, edition * 10, missing ? 1 : null],
+      );
+      await db.run(`INSERT INTO edition_file VALUES (${sqlId(edition)}, ${sqlId(edition + 1000)})`);
+    };
+    await item(10, 'movie', 'Film');
+    await file(510, 10, 'Extended');
+    await file(511, 10, null, true);
+    await file(512, 10, null);
+    await item(20, 'show', 'Show');
+    await item(21, 'season', 'S0', {parent: 20, season: 0});
+    await item(22, 'season', 'S1', {parent: 20, season: 1});
+    await item(23, 'episode', 'E2', {parent: 22, episode: 2});
+    await item(24, 'episode', 'E1', {parent: 22, episode: 1});
+    await item(25, 'episode', 'Special', {parent: 21, episode: 1});
+    await file(523, 23, null);
+    await item(30, 'artist', 'Band');
+    await item(31, 'album', 'Old', {parent: 30, year: 1990});
+    await item(32, 'album', 'Undated', {parent: 30});
+    await item(33, 'song', 'b', {parent: 31, disc: 2, track: 1});
+    await item(34, 'song', 'a', {parent: 31, disc: 1});
+    await item(35, 'song', 'c', {parent: 32, track: 1});
+    await item(40, 'artist', 'Other');
+    await item(41, 'album', 'Theirs', {parent: 40, year: 2000});
+    await item(42, 'song', 'Guest', {parent: 41, track: 3, artist: 30});
+    await item(50, 'channel', 'Channel');
+    await item(51, 'video', 'New', {parent: 50});
+    await item(52, 'video', 'Old', {parent: 50});
+    await item(53, 'video', 'Undated', {parent: 50});
+    for (const [n, at] of [
+      [51, 2000],
+      [52, 1000],
+    ])
+      await db.run(
+        `INSERT INTO item_metadata(item_id, source, published_at) VALUES (${sqlId(n)}, 'local', ?)`,
+        [at],
+      );
+    await item(60, 'movie', 'Later', {year: 2005});
+    await item(61, 'movie', 'Earlier', {year: 2001});
+    await item(62, 'movie', 'Undated');
+    await db.run(`INSERT INTO collection(id, name) VALUES (${sqlId(70)}, 'Saga')`);
+    for (const n of [60, 61, 62])
+      await db.run(`INSERT INTO collection_movie VALUES (${sqlId(70)}, ${sqlId(n)})`);
+    await db.run(
+      'INSERT INTO playlist(id, account_id, owner_id, name, kind, created_at, modified_at, station_owned) ' +
+        `VALUES (${sqlId(90)}, ${sqlId(1)}, ${sqlId(1)}, 'All', 'movies', 0, 0, 0)`,
+    );
+    const entries: [number | null, number | null, number | null, number][] = [
+      [10, null, null, 1],
+      [10, null, 510, 2],
+      [20, null, null, 3],
+      [22, null, null, 4],
+      [30, null, null, 5],
+      [31, null, null, 6],
+      [50, null, null, 7],
+      [null, 70, null, 8],
+      [42, null, null, 8],
+    ];
+    for (const [i, [itemN, collection, edition, rank]] of entries.entries())
+      await db.run(
+        'INSERT INTO playlist_entry(id, playlist_id, item_id, collection_id, edition_id, rank) VALUES ' +
+          `(${sqlId(800 + i)}, ${sqlId(90)}, ${itemN ? sqlId(itemN) : 'NULL'}, ` +
+          `${collection ? sqlId(collection) : 'NULL'}, ${edition ? sqlId(edition) : 'NULL'}, ?)`,
+        [String(rank)],
+      );
+  });
+  expect(await samePlayOrder(replica)).toBeGreaterThan(15);
 });
 
 async function sameMusic(replica: Replica) {

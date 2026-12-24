@@ -24,7 +24,9 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const touch = (table: string, ...key: string[]): Touched => ({table, key});
 
 /** edition.DefaultOf: the first untagged edition with a file on disk, else the first with one; NULL when none has a file. */
-const defaultEdition = (item: string) => `(SELECT de.id FROM edition de WHERE de.item_id = ${item}
+export const defaultEdition = (
+  item: string,
+) => `(SELECT de.id FROM edition de WHERE de.item_id = ${item}
   AND EXISTS (SELECT 1 FROM edition_file def WHERE def.edition_id = de.id)
   ORDER BY NOT EXISTS (SELECT 1 FROM edition_file dp JOIN media_file dpf ON dpf.id = dp.media_file_id
     WHERE dp.edition_id = de.id AND dpf.missing_at IS NULL), de.tag IS NOT NULL, de.id LIMIT 1)`;
