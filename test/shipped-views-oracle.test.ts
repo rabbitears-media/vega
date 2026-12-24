@@ -1,7 +1,10 @@
 // Item files, occasions, music, Home rows and play order are computed here
 // from the replica's tables. The server's views of them still ship, so each
 // result must equal its view's on the server's snapshot of its test fixture
-// and on fixtures that reach what that snapshot does not.
+// and on fixtures that reach what that snapshot does not. The app reads none of
+// the views the server deprecated.
+import fs from 'node:fs';
+import path from 'node:path';
 import {readSettings} from '../src/app/home';
 import {ITEM_FILE} from '../src/app/item-file';
 import {OCCASION_MEMBERS, TITLE_COLUMNS, readOccasionTitles} from '../src/app/lists';
@@ -12,6 +15,40 @@ import type {Replica} from '../src/sync/replica';
 import {FakeServer} from './support/fake-server';
 import {Fixture, account, sqlId, uid} from './support/fixture';
 import {musicReplica} from './music-support';
+
+/** The views the server's docs/deprecations.md names, which a later sync schema drops. */
+const DEPRECATED = [
+  'item_shown',
+  'item_genre_shown',
+  'credit_shown',
+  'item_keyword_shown',
+  'metadata_setting',
+  'item_file',
+  'profile_home_row',
+  'occasion_member',
+  'music_artist',
+  'music_album',
+  'music_song',
+  'playlist_row',
+];
+
+test('no model or screen names a view the server deprecated', () => {
+  const sources = (dir: string): string[] =>
+    fs.readdirSync(dir, {withFileTypes: true}).flatMap((e) => {
+      const p = path.join(dir, e.name);
+      return e.isDirectory() ? sources(p) : /\.tsx?$/.test(e.name) ? [p] : [];
+    });
+  const src = path.join(__dirname, '..', 'src');
+  const files = ['app', 'ui', 'player'].flatMap((d) => sources(path.join(src, d)));
+  expect(files.length).toBeGreaterThan(50);
+  const named = new RegExp(`\\b(${DEPRECATED.join('|')})\\b`);
+  expect(
+    files.flatMap((f) => {
+      const m = named.exec(fs.readFileSync(f, 'utf8'));
+      return m ? [`${path.relative(src, f)}: ${m[1]}`] : [];
+    }),
+  ).toEqual([]);
+});
 
 let fixture: Fixture;
 beforeEach(() => (fixture = new Fixture()));
@@ -267,7 +304,7 @@ test('a play-order row names its song’s artist and album, and its album’s ar
          (SELECT album_title FROM music_song WHERE item_id = i.id) AS song_album,
          (SELECT artist_name FROM music_album WHERE item_id = i.id) AS album_artist_shipped
        FROM item i JOIN (SELECT i.id, ${TITLE_COLUMNS} FROM item i
-         LEFT JOIN item_shown m ON m.item_id = i.id) t ON t.id = i.id`,
+         LEFT JOIN shown_metadata m ON m.item_id = i.id) t ON t.id = i.id`,
     );
     expect(rows.filter((r) => r.artist_name !== null).length).toBeGreaterThan(3);
     for (const r of rows)

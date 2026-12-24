@@ -202,3 +202,37 @@ test('adopting a snapshot and changing the profile report everything', async () 
   expect(heard).toHaveLength(7);
   expect(heard.every(([, s]) => s === 'all')).toBe(true);
 });
+
+test('what the metadata settings show reports to the library group', async () => {
+  const {replica, heard} = await opened();
+  const shown = (name: string, columns: string[], ...rows: unknown[][]) => ({name, columns, rows});
+  server.queue(
+    'GET /sync/changes',
+    page(500, {
+      tables: [
+        shown(
+          'shown_metadata',
+          ['item_id', 'provider', 'status', 'title'],
+          [item, '', 'unmatched', 'Antenna'],
+        ),
+        shown('shown_genre', ['item_id', 'genre_id'], [item, uid(90)]),
+        shown('shown_credit', ['credit_id'], [uid(91)]),
+        shown('shown_keyword', ['item_id', 'keyword_id'], [item, 92]),
+      ],
+    }),
+  );
+  await engine(replica).catchUp();
+  expect(heard).toEqual([
+    [
+      'library',
+      {
+        rows: {
+          shown_metadata: [[item]],
+          shown_genre: [[item, uid(90)]],
+          shown_credit: [[uid(91)]],
+          shown_keyword: [[item, 92]],
+        },
+      },
+    ],
+  ]);
+});

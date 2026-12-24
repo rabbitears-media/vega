@@ -26,6 +26,24 @@ async function script(db: Db, sql: string) {
     await db.run(s);
 }
 
+/**
+ * Stores what each item shows under the server's metadata settings, as the
+ * server does on each write: what the shipped views it deprecated still
+ * answer from the rows written.
+ */
+async function storeShown(db: Db) {
+  for (const t of ['shown_metadata', 'shown_genre', 'shown_credit', 'shown_keyword'])
+    await db.run(`DELETE FROM ${t}`);
+  await db.run(
+    'INSERT INTO shown_metadata SELECT item_id, provider, provider_id, status, title, overview, ' +
+      'release_date, runtime_minutes, content_rating, poster_path, backdrop_path, external_id, ' +
+      'poster_from, backdrop_from FROM item_shown',
+  );
+  await db.run('INSERT INTO shown_genre SELECT item_id, genre_id FROM item_genre_shown');
+  await db.run('INSERT INTO shown_credit SELECT id FROM credit_shown');
+  await db.run('INSERT INTO shown_keyword SELECT item_id, keyword_id FROM item_keyword_shown');
+}
+
 export class Fixture {
   readonly folder = nodeFolder();
   private opened: Replica[] = [];
@@ -50,7 +68,7 @@ export class Fixture {
   /**
    * A part file in sync schema 1 at version 1 of household uid(7), holding
    * only `server_info`, or with sample the server's seeded test fixture, and
-   * then rows.
+   * then rows, with what they show stored.
    */
   async v1File(
     rows: (db: Db) => Promise<unknown> = async () => {},
@@ -65,6 +83,7 @@ export class Fixture {
       await db.run("INSERT INTO server_info VALUES (1, 'Home', 'remote', 'only')");
     }
     await rows(db);
+    await storeShown(db);
     await db.close();
     return name;
   }

@@ -34,6 +34,11 @@ export interface Media {
 const ME = "unhex(?1, '-')";
 const SEEN = `IN (SELECT item_id FROM profile_item_open WHERE account_id = ${ME})`;
 const BROWSED = `IN (SELECT item_id FROM profile_item WHERE account_id = ${ME})`;
+/** Whether the server shows remote metadata, which collections and TMDB's people need. */
+const USE_REMOTE = `(SELECT NOT (COALESCE(s.metadata_source, 'local') = 'local'
+  AND COALESCE(s.metadata_mode, 'only') = 'only') FROM (SELECT 1) LEFT JOIN server_info s ON s.id = 1)`;
+/** The credits the server's metadata settings show. */
+const CREDITS = 'credit c JOIN shown_credit sc ON sc.credit_id = c.id';
 
 const art = (column: string) =>
   `(SELECT ${column} FROM profile_art WHERE account_id = ${ME} AND item_id = i.id)`;
@@ -47,22 +52,22 @@ const ITEM_SQL = `
     i.kind, i.parsed_title, i.sort_title, i.parsed_year, i.season_number, i.episode_number, i.added_at,
     i.audience, i.shown_audience, m.item_id IS NOT NULL AS described, m.provider, m.provider_id, m.status,
     m.title, m.overview, m.release_date, m.runtime_minutes, m.content_rating, m.poster_path,
-    m.backdrop_path, m.fetched_at, ${uuid('sh.id')} AS show_id,
+    m.backdrop_path, ${uuid('sh.id')} AS show_id,
     COALESCE(NULLIF(sm.title, ''), sh.parsed_title) AS show_title,
     (SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM ${ITEM_FILE} ux
       JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = i.id) AS unavailable
-  FROM item i LEFT JOIN item_shown m ON m.item_id = i.id
+  FROM item i LEFT JOIN shown_metadata m ON m.item_id = i.id
     LEFT JOIN item sp ON sp.id = i.parent_id AND i.kind = 'episode'
     LEFT JOIN item sh ON sh.id = CASE i.kind WHEN 'season' THEN i.parent_id WHEN 'episode' THEN sp.parent_id END
-    LEFT JOIN item_shown sm ON sm.item_id = sh.id
+    LEFT JOIN shown_metadata sm ON sm.item_id = sh.id
   WHERE i.kind IN ('movie', 'show', 'season', 'episode')`;
 
 const SORT_TITLE = (alias: string) => `CASE WHEN ${alias}.kind IN ('movie', 'show')
-  THEN COALESCE(${alias}.sort_title, (SELECT st.title FROM item_shown st WHERE st.item_id = ${alias}.id),
+  THEN COALESCE(${alias}.sort_title, (SELECT st.title FROM shown_metadata st WHERE st.item_id = ${alias}.id),
     ${alias}.parsed_title) ELSE ${alias}.parsed_title END`;
 
 /** collection.Order: by release date, a bare year before full dates of that year, undated last, then sort title. */
-const RELEASED = `COALESCE((SELECT md.release_date FROM item_shown md WHERE md.item_id = item.id),
+const RELEASED = `COALESCE((SELECT md.release_date FROM shown_metadata md WHERE md.item_id = item.id),
   CAST(item.parsed_year AS TEXT))`;
 const COLLECTION_ORDER = `${RELEASED} IS NULL, ${RELEASED}, ${SORT_TITLE(
   'item',
@@ -129,7 +134,7 @@ export async function readItems(
   if (rows.length) {
     const found = await db.all(
       `SELECT ${uuid('ig.item_id')} AS item_id, ${uuid('g.id')} AS id, g.name, g.tmdb_id
-       FROM genre g JOIN item_genre_shown ig ON ig.genre_id = g.id
+       FROM genre g JOIN shown_genre ig ON ig.genre_id = g.id
        WHERE ig.item_id IN (SELECT unhex(value, '-') FROM json_each(?1)) ORDER BY g.name`,
       [JSON.stringify(rows.map((r) => String(r.id)))],
     );
@@ -203,7 +208,7 @@ async function readCredits(db: Db, profileId: string, id: string): Promise<Credi
   const rows = await db.all(
     `SELECT ${uuid('c.person_id')} AS person_id, p.name, p.profile_path, p.headshot_url, c.kind,
        c.character, c.job, c.department
-     FROM credit_shown c JOIN person p ON p.id = c.person_id
+     FROM ${CREDITS} JOIN person p ON p.id = c.person_id
      WHERE c.item_id = unhex(?1, '-') ORDER BY c.kind, c.position`,
     [id],
   );
@@ -263,7 +268,7 @@ async function readCollections(
          AND w.position_ms > 0) AS in_progress,
        ${cArt('poster_url')} AS poster_url, ${cArt('backdrop_url')} AS backdrop_url
      FROM collection c, (SELECT browse_mode AS mode FROM profile_audience WHERE account_id = ${ME}) a
-     WHERE (SELECT use_remote FROM metadata_setting)
+     WHERE ${USE_REMOTE}
        AND (SELECT COUNT(*) FROM collection_movie n WHERE n.collection_id = c.id) >= 2
        AND (a.mode = 0 OR ${seen} > 0)
        AND (?2 IS NULL OR c.id = unhex(?2, '-'))
@@ -593,9 +598,9 @@ export async function readPerson(
         `SELECT ${uuid(
           'p.id',
         )} AS id, p.name, p.tmdb_id, p.profile_path, p.headshot_url FROM person p
-           CROSS JOIN metadata_setting z JOIN profile_audience a ON a.account_id = ${ME}
-         WHERE p.id = unhex(?2, '-') AND (a.browse_mode = 0 AND (p.tmdb_id IS NULL OR z.use_remote)
-           OR EXISTS (SELECT 1 FROM credit_shown c JOIN profile_item v ON v.item_id = c.item_id
+           JOIN profile_audience a ON a.account_id = ${ME}
+         WHERE p.id = unhex(?2, '-') AND (a.browse_mode = 0 AND (p.tmdb_id IS NULL OR ${USE_REMOTE})
+           OR EXISTS (SELECT 1 FROM ${CREDITS} JOIN profile_item v ON v.item_id = c.item_id
              AND v.account_id = a.account_id WHERE c.person_id = p.id))`,
         [profileId, personId],
       );
@@ -603,7 +608,7 @@ export async function readPerson(
       const items = await readItems(
         db,
         profileId,
-        `EXISTS (SELECT 1 FROM credit_shown c WHERE c.item_id = i.id AND c.person_id = unhex(?2, '-'))
+        `EXISTS (SELECT 1 FROM ${CREDITS} WHERE c.item_id = i.id AND c.person_id = unhex(?2, '-'))
          AND i.id ${BROWSED} ORDER BY ${SORT_TITLE(
           'i',
         )} COLLATE NOCASE, i.season_number, i.episode_number, i.id`,

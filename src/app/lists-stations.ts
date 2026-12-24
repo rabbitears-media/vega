@@ -98,7 +98,7 @@ async function programs(
             WHERE e.id = sp.edition_id AND (SELECT COUNT(*) FROM edition x WHERE x.item_id = i.id) > 1) AS edition_name
        FROM station_program sp
        JOIN item i ON i.id = sp.item_id
-       LEFT JOIN item_shown m ON m.item_id = i.id
+       LEFT JOIN shown_metadata m ON m.item_id = i.id
        LEFT JOIN item sh ON i.kind IN ('season', 'episode') AND sh.id =
          CASE WHEN i.kind = 'season' THEN i.parent_id
               ELSE COALESCE((SELECT p.parent_id FROM item p WHERE p.id = i.parent_id AND p.kind = 'season'), i.parent_id) END

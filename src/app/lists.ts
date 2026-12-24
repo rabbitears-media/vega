@@ -127,7 +127,7 @@ export const TITLE_COLUMNS = `
   m.runtime_minutes AS runtime_minutes, i.season_number AS season, i.episode_number AS episode,
   i.kind AS kind, i.parsed_title AS parsed,
   (SELECT COALESCE(NULLIF(sm.title, ''), s.parsed_title) FROM item s
-     LEFT JOIN item_shown sm ON sm.item_id = s.id
+     LEFT JOIN shown_metadata sm ON sm.item_id = s.id
      WHERE i.kind IN ('season', 'episode')
        AND s.id = CASE WHEN i.kind = 'season' THEN i.parent_id
                        ELSE COALESCE((SELECT p.parent_id FROM item p WHERE p.id = i.parent_id AND p.kind = 'season'), i.parent_id) END
@@ -265,7 +265,7 @@ export async function readEntries(
          (SELECT w.position_ms FROM watch_state w WHERE w.account_id = ${ME} AND w.item_id = e.item_id) AS position_ms
        FROM playlist_entry e
        LEFT JOIN item i ON i.id = e.item_id
-       LEFT JOIN item_shown m ON m.item_id = i.id
+       LEFT JOIN shown_metadata m ON m.item_id = i.id
        WHERE e.playlist_id = unhex(?, '-')
        ORDER BY e.rank, e.id`,
       [profileId, playlistId],
@@ -337,7 +337,7 @@ export async function readPlayOrder(
          ${uuid('r.edition_id')} AS edition_id, r.runtime_ms AS runtime_ms, ${TITLE_COLUMNS}
        FROM ${playOrder("unhex(?, '-')")} r
        JOIN item i ON i.id = r.item_id
-       LEFT JOIN item_shown m ON m.item_id = i.id
+       LEFT JOIN shown_metadata m ON m.item_id = i.id
        WHERE ${seen('r.item_id')}
        ORDER BY r.seq`,
       [profileId, playlistId],
@@ -852,7 +852,7 @@ export const OCCASION_MEMBERS = `SELECT om.id FROM o CROSS JOIN item om
   WHERE om.kind IN ('movie','show')
     AND om.id NOT IN (SELECT ox.item_id FROM occasion_exclusion ox WHERE ox.occasion_id = o.id)
     AND (om.id IN (SELECT oa.item_id FROM occasion_item oa WHERE oa.occasion_id = o.id)
-      OR om.id IN (SELECT ik.item_id FROM item_keyword_shown ik
+      OR om.id IN (SELECT ik.item_id FROM shown_keyword ik
         JOIN occasion_keyword ok ON ok.keyword_id = ik.keyword_id WHERE ok.occasion_id = o.id))`;
 
 /** Every title the profile may browse in the occasion, by title, a page from `offset`. */
@@ -870,7 +870,7 @@ export async function readOccasionTitles(
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id = i.id) AS poster_url,
          w.watched AS watched, w.position_ms AS position_ms, m.runtime_minutes AS runtime_minutes
        FROM item i
-       LEFT JOIN item_shown m ON m.item_id = i.id
+       LEFT JOIN shown_metadata m ON m.item_id = i.id
        LEFT JOIN watch_state w ON w.account_id = ${ME} AND w.item_id = i.id
        WHERE i.id IN (${OCCASION_MEMBERS}) AND ${seen('i.id')}
        ORDER BY COALESCE(NULLIF(i.sort_title, ''), ${NAME}) COLLATE NOCASE, i.id

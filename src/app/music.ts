@@ -119,7 +119,7 @@ function common(q: Sql, f: Filter, me: string, alias: string, album: string) {
   q.add(`${alias}.id IN (SELECT item_id FROM profile_item WHERE account_id = ${ID})`, me);
   if (f.genreId)
     q.add(
-      ` AND EXISTS (SELECT 1 FROM item_genre_shown ig WHERE ig.item_id IN (${alias}.id, ${album}.id) AND ig.genre_id = ${ID})`,
+      ` AND EXISTS (SELECT 1 FROM shown_genre ig WHERE ig.item_id IN (${alias}.id, ${album}.id) AND ig.genre_id = ${ID})`,
       f.genreId,
     );
   if (f.query) q.add(` AND instr(lower(${alias}.parsed_title), lower(?)) > 0`, f.query);
@@ -216,7 +216,7 @@ export class MusicCatalog {
       (
         await db.all(
           `SELECT DISTINCT ${uuid('g.id')} AS id, g.name, g.tmdb_id FROM genre g ` +
-            'JOIN item_genre_shown ig ON ig.genre_id = g.id JOIN item i ON i.id = ig.item_id ' +
+            'JOIN shown_genre ig ON ig.genre_id = g.id JOIN item i ON i.id = ig.item_id ' +
             "JOIN library l ON l.id = i.library_id WHERE l.kind = 'music' AND i.id IN " +
             `(SELECT item_id FROM profile_item WHERE account_id = ${ID}) ORDER BY g.name`,
           [me],
@@ -549,7 +549,7 @@ async function extras(db: Db, items: (Artist | Album)[]) {
   const ids = JSON.stringify(items.map((i) => i.id));
   const byId = new Map(items.map((i) => [i.id, i]));
   for (const r of await db.all(
-    `SELECT ${uuid('item_id')} AS id, overview, status, external_id FROM item_shown ` +
+    `SELECT ${uuid('item_id')} AS id, overview, status, external_id FROM shown_metadata ` +
       "WHERE item_id IN (SELECT unhex(value, '-') FROM json_each(?))",
     [ids],
   )) {
@@ -564,7 +564,7 @@ async function extras(db: Db, items: (Artist | Album)[]) {
     `SELECT ${uuid('ig.item_id')} AS item_id, ${uuid(
       'g.id',
     )} AS id, g.name, g.tmdb_id FROM genre g ` +
-      'JOIN item_genre_shown ig ON ig.genre_id = g.id ' +
+      'JOIN shown_genre ig ON ig.genre_id = g.id ' +
       "WHERE ig.item_id IN (SELECT unhex(value, '-') FROM json_each(?)) ORDER BY g.name",
     [ids],
   ))

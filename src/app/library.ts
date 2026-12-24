@@ -136,7 +136,7 @@ export async function readTitles(
         'i.added_at, i.shown_audience, m.title, m.runtime_minutes, m.release_date, pa.poster_url, ' +
         `i.id NOT IN (${BROWSED}) AS apart, w.watched, w.position_ms, w.last_played_at, ` +
         'f.item_id IS NOT NULL AS favorite FROM item i ' +
-        'LEFT JOIN item_shown m ON m.item_id = i.id ' +
+        'LEFT JOIN shown_metadata m ON m.item_id = i.id ' +
         'LEFT JOIN profile_art pa ON pa.item_id = i.id AND pa.account_id = (SELECT id FROM me) ' +
         'LEFT JOIN watch_state w ON w.item_id = i.id AND w.account_id = (SELECT id FROM me) ' +
         'LEFT JOIN favorite f ON f.item_id = i.id AND f.account_id = (SELECT id FROM me) ' +
@@ -147,7 +147,7 @@ export async function readTitles(
     const genres = new Map<string, string[]>();
     for (const g of await db.all(
       `${head}SELECT ${uuid('ig.item_id')} AS item_id, ${uuid('ig.genre_id')} AS genre_id ` +
-        'FROM item_genre_shown ig JOIN genre g ON g.id = ig.genre_id ' +
+        'FROM shown_genre ig JOIN genre g ON g.id = ig.genre_id ' +
         'WHERE ig.item_id IN (SELECT id FROM scope) ORDER BY g.name',
       args,
     ))

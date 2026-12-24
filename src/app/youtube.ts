@@ -142,8 +142,8 @@ export class YouTubeModel {
           `${uuid('v.parent_id')} AS channel_id, c.parsed_title AS channel_title, ` +
           `v.parsed_title, v.added_at, m.published_at, ` +
           `${art('v.id')} AS poster_url, ${art('c.id')} AS channel_poster_url, ` +
-          `(SELECT ms.overview FROM item_shown ms WHERE ms.item_id = v.id) AS overview, ` +
-          `(SELECT ms.external_id FROM item_shown ms WHERE ms.item_id = v.id) AS external_id, ` +
+          `(SELECT ms.overview FROM shown_metadata ms WHERE ms.item_id = v.id) AS overview, ` +
+          `(SELECT ms.external_id FROM shown_metadata ms WHERE ms.item_id = v.id) AS external_id, ` +
           `(SELECT f.duration_ms FROM ${ITEM_FILE} x JOIN media_file f ON f.id = x.media_file_id ` +
           `WHERE x.item_id = v.id ORDER BY f.id LIMIT 1) AS dur, ` +
           `COALESCE(w.watched, 0) AS watched, COALESCE(w.position_ms, 0) AS position_ms, ` +
@@ -197,8 +197,8 @@ export class YouTubeModel {
       db.all(
         `SELECT ${uuid('c.id')} AS id, ${uuid('c.library_id')} AS library_id, c.parsed_title, ` +
           `c.added_at, c.audience, c.shown_audience, ${art('c.id')} AS poster_url, ` +
-          `(SELECT m.overview FROM item_shown m WHERE m.item_id = c.id) AS overview, ` +
-          `(SELECT m.external_id FROM item_shown m WHERE m.item_id = c.id) AS external_id, ` +
+          `(SELECT m.overview FROM shown_metadata m WHERE m.item_id = c.id) AS overview, ` +
+          `(SELECT m.external_id FROM shown_metadata m WHERE m.item_id = c.id) AS external_id, ` +
           `(SELECT COUNT(*) FROM item v WHERE v.parent_id = c.id) AS video_count, ` +
           `(SELECT COUNT(*) FROM item v WHERE v.parent_id = c.id AND NOT EXISTS ` +
           `(SELECT 1 FROM watch_state w WHERE w.item_id = v.id AND w.account_id = ${ID} AND w.watched = 1)) ` +
