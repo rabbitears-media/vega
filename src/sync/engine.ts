@@ -6,7 +6,6 @@
 import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {isId, quote, type Db, type Value} from './db';
 import {stored} from './people';
-import {standsIn} from './shown';
 import {CHANGES_QUEUED} from './queue';
 import {Changes, SCHEMAS, type Replica, type Written} from './replica';
 import {API_VERSION} from './version';
@@ -157,14 +156,6 @@ export class SyncEngine {
         continue;
       }
       if (page.version === undefined) throw new SyncFailure('a diff without a version');
-      const named = [
-        ...(page.tables ?? []).map((t) => t.name),
-        ...(page.tombstones ?? []).map((t) => t.table),
-      ];
-      if (await this.o.replica.read((db) => standsIn(db, named))) {
-        await this.adopt(held.schema);
-        continue;
-      }
       const version = page.version;
       if (!(await this.o.replica.write((db) => apply(page, version, db)))) return false;
       if (page.cursor === undefined) return true;

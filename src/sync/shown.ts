@@ -3,9 +3,8 @@
 // views that compute the same rows, so a replica of its snapshot gets views
 // of the tables' names over those, and every read runs unchanged.
 //
-// Such a replica takes no change to a shown_* table: a server that begins
-// syncing them sends only the rows it changes since, so the replica is
-// replaced by a snapshot that holds them whole.
+// A server answers a snapshot to every replica after any change of its
+// release, so no diff ever writes to a view standing in for a table.
 import type {Db} from './db';
 
 /** Each shown_* table, as the view an older server ships gives its rows. */
@@ -34,12 +33,4 @@ export async function install(db: Db) {
   for (const [table, {from, select}] of Object.entries(STAND_INS))
     if (!names.has(table) && names.get(from) === 'view')
       await db.run(`CREATE VIEW main.${table} AS SELECT ${select} FROM main.${from}`);
-}
-
-/** Whether any of tables is a shown_* table this replica holds only as a view. */
-export async function standsIn(db: Db, tables: string[]): Promise<boolean> {
-  const named = tables.filter((t) => t in STAND_INS);
-  if (!named.length) return false;
-  const names = await held(db);
-  return named.some((t) => names.get(t) === 'view');
 }

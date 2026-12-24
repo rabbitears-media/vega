@@ -281,39 +281,6 @@ describe('a server older than this build', () => {
     expect(titles.map((t) => t.title)).toEqual(['Retitled']);
   });
 
-  test('upgraded to sync the shown tables has the replica replaced by its snapshot', async () => {
-    const f = fixture('0.58.0');
-    const pinned = fixture();
-    const replica = await f.open();
-    await replica.adopt(f.served());
-    const server = new FakeServer();
-    server.queue(
-      'GET /sync/changes',
-      {
-        body: {
-          mode: 'diff',
-          ranges: RANGES,
-          version: 900,
-          tables: [
-            {name: 'shown_genre', columns: ['item_id', 'genre_id'], rows: [[uid(2), uid(3)]]},
-          ],
-          tombstones: [],
-        },
-      },
-      {body: {mode: 'diff', ranges: RANGES, version: 901, tables: [], tombstones: []}},
-    );
-    const e = engine(pinned, replica, server);
-    await e.catchUp();
-    expect(
-      await replica.read((db) =>
-        db.all("SELECT type FROM sqlite_schema WHERE name = 'shown_genre'"),
-      ),
-    ).toEqual([{type: 'table'}]);
-    expect(await replica.read((db) => db.all('SELECT version FROM sync_state'))).toEqual([
-      {version: 901},
-    ]);
-  });
-
   test('refuses the changes made here, which wait in the queue, and says to update it', async () => {
     const f = fixture('0.58.0');
     const replica = await f.open();
