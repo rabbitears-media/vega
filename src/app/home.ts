@@ -56,16 +56,31 @@ export const rowName = (row: HomeRow): string =>
     ? row.occasion.headline || row.occasion.name
     : rowLabel(row.kind);
 
-/** Every kind of the profile's rows, in its order, as profile_home_row holds them. */
+/**
+ * Every kind of the profile's rows but Continue watching, in its order; a kind
+ * it has no setting for is on, at 100 plus its place among them. None for a
+ * profile the replica does not show.
+ */
 export async function readSettings(replica: Replica, profileId: string): Promise<RowSetting[]> {
-  return replica.read(async (db) =>
-    (
-      await db.all(
-        `SELECT kind, enabled FROM profile_home_row WHERE account_id = ${ID} ORDER BY position`,
-        [profileId],
-      )
-    ).map((r) => ({kind: r.kind as Kind, enabled: Number(r.enabled) === 1})),
-  );
+  return replica.read(async (db) => {
+    const [profile] = await db.all(`SELECT 1 FROM account WHERE id = ${ID}`, [profileId]);
+    if (!profile) return [];
+    const set = new Map(
+      (
+        await db.all(`SELECT kind, position, enabled FROM home_row WHERE account_id = ${ID}`, [
+          profileId,
+        ])
+      ).map((r) => [r.kind, r]),
+    );
+    return KINDS.filter((kind) => kind !== 'continue_watching')
+      .map((kind, rank) => ({
+        kind,
+        position: Number(set.get(kind)?.position ?? 100 + rank),
+        enabled: Number(set.get(kind)?.enabled ?? 1) === 1,
+      }))
+      .sort((a, b) => a.position - b.position)
+      .map(({kind, enabled}) => ({kind, enabled}));
+  });
 }
 
 /**

@@ -1,14 +1,15 @@
-// Item files, occasions and music are computed here from the replica's tables.
-// The server's views of them still ship, so each result must equal its view's
-// on the server's snapshot of its test fixture and on fixtures that reach what
-// that snapshot does not.
+// Item files, occasions, music and Home rows are computed here from the
+// replica's tables. The server's views of them still ship, so each result must
+// equal its view's on the server's snapshot of its test fixture and on fixtures
+// that reach what that snapshot does not.
+import {readSettings} from '../src/app/home';
 import {ITEM_FILE} from '../src/app/item-file';
 import {OCCASION_MEMBERS, TITLE_COLUMNS, readOccasionTitles} from '../src/app/lists';
 import {ALL, MusicCatalog} from '../src/app/music';
-import {ID, uuid} from '../src/sync/db';
+import {ID, uuid, type Db} from '../src/sync/db';
 import type {Replica} from '../src/sync/replica';
 import {FakeServer} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, account, sqlId, uid} from './support/fixture';
 import {musicReplica} from './music-support';
 
 let fixture: Fixture;
@@ -184,4 +185,34 @@ test('an occasion’s titles are those occasion_member holds', async () => {
     }
   }
   expect(members).toBeGreaterThan(3);
+});
+
+const settings = (db: Db, profile: number) =>
+  db.run(
+    `INSERT INTO home_row(account_id, kind, position, enabled) VALUES ` +
+      `(${sqlId(profile)}, 'recently_added', 101, 1), (${sqlId(profile)}, 'on_now', 1, 0), ` +
+      `(${sqlId(profile)}, 'next_up', NULL, NULL)`,
+  );
+
+test('the Home row settings are those profile_home_row holds', async () => {
+  for (const replica of [
+    await snapshot(),
+    await fixture.v1(async (db) => {
+      await account(db, 1, 'Avery');
+      await account(db, 2, 'Blake');
+      await settings(db, 1);
+    }),
+  ]) {
+    for (const profile of [...(await profiles(replica)), uid(4040)]) {
+      replica.profile = profile;
+      const shipped = (
+        await all(
+          replica,
+          `SELECT kind, enabled FROM profile_home_row WHERE account_id = ${ID} ORDER BY position`,
+          [profile],
+        )
+      ).map((r) => ({kind: r.kind, enabled: r.enabled === 1}));
+      expect([profile, await readSettings(replica, profile)]).toEqual([profile, shipped]);
+    }
+  }
 });
