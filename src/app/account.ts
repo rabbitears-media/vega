@@ -169,10 +169,6 @@ export function changeHomeRows(
   return out;
 }
 
-/** The next amount after current, the first after the last. */
-export const nextSkip = (current: SkipSeconds): SkipSeconds =>
-  SKIPS[(SKIPS.indexOf(current) + 1) % SKIPS.length];
-
 /** The languages the library has, listed for a picker; none when the server can't be asked. */
 export async function trackLanguages(api: Api): Promise<Schemas['TrackLanguages'] | undefined> {
   try {
@@ -201,30 +197,15 @@ export type Section =
   | 'troubleshooting'
   | 'whats-new';
 
-export const SECTIONS: Record<Section, {title: string; detail?: string}> = {
-  browsing: {
-    title: 'Browsing',
-    detail: 'What you browse, and which rows Home shows in what order.',
-  },
-  playback: {
-    title: 'Playback',
-    detail: 'Autoplay, and how far a click on the remote jumps.',
-  },
+export const SECTIONS: Record<Section, {title: string}> = {
+  browsing: {title: 'Browsing'},
+  playback: {title: 'Playback'},
   account: {title: 'Account'},
-  household: {
-    title: 'Household',
-    detail: 'The adults and kids of this household.',
-  },
-  device: {title: 'This TV', detail: 'For every profile on this Fire TV.'},
+  household: {title: 'Household'},
+  device: {title: 'This TV'},
   credits: {title: 'Credits'},
-  troubleshooting: {
-    title: 'Troubleshooting',
-    detail: 'This Fire TV’s details for your server’s admin, and ways to start over.',
-  },
-  'whats-new': {
-    title: 'What’s new',
-    detail: 'What each update of Rabbit Ears changed on Fire TV.',
-  },
+  troubleshooting: {title: 'Troubleshooting'},
+  'whats-new': {title: 'What’s new'},
 };
 
 /** The sections in the groups Settings sets apart, each group alphabetical. */

@@ -1,12 +1,11 @@
-// What the account screens share, as Android TV draws them: a page (its title,
-// then its rows, beside an optional left column), a row that fills light under the remote's
-// focus, a profile's face, and a dialog card.
+// What the account screens share, as Android TV draws them: a row that fills
+// light under the remote's focus, a profile's face, and a dialog card.
 import {color} from '@rabbit-ears/core/data';
 import React, {useEffect, type ReactNode} from 'react';
-import {BackHandler, Dimensions, ScrollView, Text, View, type ViewStyle} from 'react-native';
+import {BackHandler, Dimensions, Text, View, type ViewStyle} from 'react-native';
 import {Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
-import {colors, gutter, type, sheet} from '../../theme';
+import {colors, type, sheet} from '../../theme';
 
 /** Calls back on the remote's Back while this screen shows, ahead of the screen under it. */
 export function useBack(back: (() => void) | undefined) {
@@ -24,35 +23,6 @@ export function useBack(back: (() => void) | undefined) {
 export const detailColor = (lit: boolean, rest: string = colors.secondary) =>
   lit ? 'rgba(28,28,30,0.7)' : rest;
 
-export function SettingsPage(p: {
-  title: string;
-  detail?: string;
-  /** A left column beside the page: the avatar and name, or the screen's glyph. */
-  aside?: ReactNode;
-  children?: ReactNode;
-}) {
-  const main = (
-    <>
-      <Text style={styles.title}>{p.title}</Text>
-      {p.detail ? <Text style={styles.detail}>{p.detail}</Text> : null}
-      <ScrollView style={styles.rows} contentContainerStyle={styles.rowsContent}>
-        {p.children}
-      </ScrollView>
-    </>
-  );
-  if (!p.aside) return <View style={styles.page}>{main}</View>;
-  return (
-    <View style={[styles.page, styles.split]}>
-      <View testID="page-aside" style={styles.aside}>
-        {p.aside}
-      </View>
-      <View testID="page-main" style={styles.main}>
-        {main}
-      </View>
-    </View>
-  );
-}
-
 /** A group's heading within a page. */
 export function Heading(p: {text: string}) {
   return <Text style={styles.heading}>{p.text}</Text>;
@@ -66,7 +36,8 @@ export function Separator(p: {testID?: string}) {
 /**
  * A row the remote opens or flips: its name, with what it is set to (`summary`)
  * under it and the current choice (`value`) after it. `on` draws a switch;
- * `selected` a check.
+ * `selected` a check; `more` a chevron, after a disc of `swatch`. An `inert` row
+ * is drawn the same but takes no focus, as in a panel that only previews.
  */
 export function Row(p: {
   title: string;
@@ -83,68 +54,80 @@ export function Row(p: {
   disabled?: boolean;
   /** The last of a card, with no rule under it. */
   last?: boolean;
+  more?: boolean;
+  swatch?: string;
+  /** Before the name, as a member's face. */
+  leading?: ReactNode;
+  inert?: boolean;
   testID?: string;
   hint?: string;
-  onPress: () => void;
+  onPress?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }) {
   const state = p.on === undefined ? p.value : p.on ? 'On' : 'Off';
   const label = [p.title, p.summary, state].filter(Boolean).join(', ');
+  const body = (lit: boolean) => (
+    <>
+      {p.leading}
+      <View style={styles.rowText}>
+        <Text
+          style={[
+            styles.rowTitle,
+            p.danger && styles.danger,
+            p.disabled && styles.dim,
+            lit && styles.onLight,
+          ]}>
+          {p.title}
+        </Text>
+        {p.summary ? (
+          <Text style={[styles.rowDetail, {color: detailColor(lit)}]}>{p.summary}</Text>
+        ) : null}
+        {p.detail ? (
+          <Text style={[styles.rowDetail, {color: detailColor(lit)}]}>{p.detail}</Text>
+        ) : null}
+        {p.callout ? <Text style={styles.callout}>{p.callout}</Text> : null}
+      </View>
+      {p.on !== undefined ? <Switch on={p.on} lit={lit} /> : null}
+      {p.value && p.on === undefined ? (
+        <Text style={[styles.rowValue, {color: detailColor(lit)}]}>{p.value}</Text>
+      ) : null}
+      {p.selected ? (
+        <Icon name="check" size={40} color={lit ? colors.ground : colors.accent} />
+      ) : null}
+      {p.swatch ? <View style={[styles.disc, {backgroundColor: p.swatch}]} /> : null}
+      {p.more ? (
+        <Icon name="chevron-right" size={36} color={lit ? colors.ground : colors.secondary} />
+      ) : null}
+    </>
+  );
   return (
     <View style={styles.rowBox}>
-      <Focusable
-        testID={p.testID}
-        label={label}
-        hint={p.hint ?? p.title}
-        preferred={p.preferred}
-        disabled={p.disabled}
-        onPress={p.onPress}
-        style={styles.row}
-        focusedStyle={styles.rowFocused}>
-        {(lit) => (
-          <>
-            <View style={styles.rowText}>
-              <Text
-                style={[
-                  styles.rowTitle,
-                  p.danger && styles.danger,
-                  p.disabled && styles.dim,
-                  lit && styles.onLight,
-                ]}>
-                {p.title}
-              </Text>
-              {p.summary ? (
-                <Text style={[styles.rowDetail, {color: detailColor(lit)}]}>{p.summary}</Text>
-              ) : null}
-              {p.detail ? (
-                <Text style={[styles.rowDetail, {color: detailColor(lit)}]}>{p.detail}</Text>
-              ) : null}
-              {p.callout ? <Text style={styles.callout}>{p.callout}</Text> : null}
-            </View>
-            {p.on !== undefined ? <Switch on={p.on} lit={lit} /> : null}
-            {p.value && p.on === undefined ? (
-              <Text style={[styles.rowValue, {color: detailColor(lit)}]}>{p.value}</Text>
-            ) : null}
-            {p.selected ? (
-              <Icon name="check" size={40} color={lit ? colors.ground : colors.accent} />
-            ) : null}
-          </>
-        )}
-      </Focusable>
+      {p.inert ? (
+        <View testID={p.testID} style={styles.row}>
+          {body(false)}
+        </View>
+      ) : (
+        <Focusable
+          testID={p.testID}
+          label={label}
+          hint={p.hint ?? p.title}
+          preferred={p.preferred}
+          disabled={p.disabled}
+          onPress={p.onPress}
+          onFocus={p.onFocus}
+          onBlur={p.onBlur}
+          style={styles.row}
+          focusedStyle={styles.rowFocused}>
+          {body}
+        </Focusable>
+      )}
       {p.last ? null : <View style={styles.divider} />}
     </View>
   );
 }
 
-/** A card of rows, each set off from the next by a rule. */
-export function Group(p: {testID?: string; children: ReactNode}) {
-  return (
-    <View testID={p.testID} style={styles.group}>
-      {p.children}
-    </View>
-  );
-}
-
-/** A row of a Group: a glyph in its group's color, the name, and a chevron. `last` has no rule under it. */
+/** A section of Settings: a glyph in its group's color, the name, and a chevron. `last` has no rule under it. */
 export function SectionRow(p: {
   title: string;
   icon: IconName;
@@ -153,6 +136,8 @@ export function SectionRow(p: {
   preferred?: boolean;
   testID?: string;
   onPress: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }) {
   return (
     <Focusable
@@ -161,6 +146,8 @@ export function SectionRow(p: {
       hint={p.title}
       preferred={p.preferred}
       onPress={p.onPress}
+      onFocus={p.onFocus}
+      onBlur={p.onBlur}
       style={styles.sectionRow}
       focusedStyle={styles.rowFocused}>
       {(lit) => (
@@ -202,7 +189,7 @@ function Switch(p: {on: boolean; lit: boolean}) {
  * A block of text the remote can rest on, so a long page scrolls to the next;
  * its content is drawn for the light fill it takes while it holds focus.
  */
-export function Block(p: {children: (lit: boolean) => ReactNode; last?: boolean; testID?: string}) {
+export function Block(p: {children: (lit: boolean) => ReactNode; testID?: string}) {
   return (
     <View style={styles.rowBox}>
       <Focusable
@@ -213,7 +200,7 @@ export function Block(p: {children: (lit: boolean) => ReactNode; last?: boolean;
         onPress={() => {}}>
         {(lit) => <View>{p.children(lit)}</View>}
       </Focusable>
-      {p.last ? null : <View style={styles.divider} />}
+      <View style={styles.divider} />
     </View>
   );
 }
@@ -312,14 +299,6 @@ export function Choice(p: {
 }
 
 export const styles = sheet({
-  page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter, paddingTop: 60},
-  title: {color: colors.text, fontSize: 48, fontWeight: '700'},
-  detail: {color: colors.secondary, fontSize: type.body, marginTop: 12},
-  split: {flexDirection: 'row', gap: 90},
-  aside: {width: 620, alignItems: 'center', gap: 28, paddingTop: 60},
-  main: {flex: 1},
-  rows: {flex: 1, marginTop: 24},
-  rowsContent: {paddingBottom: 60},
   heading: {
     color: colors.accent,
     fontSize: type.body,
@@ -346,7 +325,6 @@ export const styles = sheet({
   rowDetail: {color: colors.secondary, fontSize: type.body},
   callout: {color: '#ff9f0a', fontSize: type.body},
   divider: {height: 2, backgroundColor: 'rgba(255,255,255,0.08)'},
-  group: {backgroundColor: colors.raised, borderRadius: 22, marginBottom: 34},
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -382,6 +360,7 @@ export const styles = sheet({
     paddingHorizontal: 8,
   },
   thumb: {width: 40, height: 40, borderRadius: 20},
+  disc: {width: 40, height: 40, borderRadius: 20},
   thumbOn: {backgroundColor: colors.ground, alignSelf: 'flex-end'},
   thumbOff: {width: 24, height: 24},
   block: {minHeight: 96, paddingVertical: 16, paddingHorizontal: 28, borderRadius: 20},

@@ -1,6 +1,9 @@
 // The account screens drawn for Avery (1), an adult of household 7 with Sam
 // (3), a kid; Fran (9) of another household is only visiting.
 import type {Schemas} from '@rabbit-ears/core';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {Image, ScrollView, StyleSheet, Text} from 'react-native';
@@ -14,6 +17,7 @@ import * as account from '../src/ui/screens/account';
 import entries from '../changelog-vega.json';
 import {Icon} from '../src/ui/icon';
 import {colors} from '../src/ui/theme';
+import {pressBack, trapBack} from './support/back';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, account as insertAccount, poke, uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
@@ -114,15 +118,13 @@ test('Settings lists an adult’s sections in three groups, without a summary, a
   const {model} = await appModel();
   mount(model, <account.Preferences />);
   expect(await screen.findByText('Settings')).toBeTruthy();
-  // The avatar and name stand in a left column; the title and the groups in the right.
-  const aside = within(screen.getByTestId('page-aside'));
-  const main = within(screen.getByTestId('page-main'));
-  expect(aside.getByLabelText('Avery')).toBeTruthy();
-  expect(aside.getByText('Avery')).toBeTruthy();
-  expect(aside.queryByTestId('group-0')).toBeNull();
-  expect(main.getByText('Settings')).toBeTruthy();
-  expect(main.getAllByTestId(/^group-\d$/)).toHaveLength(3);
-  expect(main.queryByText('Avery')).toBeNull();
+  // The avatar beside the title and the profile's name; the groups ruled apart in one panel.
+  const header = within(screen.getByTestId('settings-header'));
+  expect(header.getByLabelText('Avery')).toBeTruthy();
+  expect(header.getByText('Avery')).toBeTruthy();
+  const left = within(screen.getByTestId('panel-left'));
+  expect(left.getAllByTestId(/^group-\d$/)).toHaveLength(3);
+  expect(left.getAllByTestId('group-rule')).toHaveLength(2);
   expect(groupsShown()).toEqual([
     ['browsing', 'playback'],
     ['account', 'household', 'device'],
@@ -193,17 +195,14 @@ test.each([
   mount(model, <account.Preferences />);
   fireEvent.press(await screen.findByTestId('section-account'));
   expect(await screen.findByTestId('account-avatar')).toBeTruthy();
-  const aside = within(screen.getByTestId('page-aside'));
-  const main = within(screen.getByTestId('page-main'));
-  expect(aside.getByText(who.name)).toBeTruthy();
-  expect(aside.getByTestId('account-avatar')).toBeTruthy();
-  expect(main.getByText('Account')).toBeTruthy();
-  expect(main.queryByText(who.name)).toBeNull();
-  expect(!!main.queryByTestId('use-gravatar')).toBe(gravatar);
-  expect(!!main.queryByText('Monogram color')).toBe(picker);
-  expect(within(main.getByTestId('account-card')).queryByTestId('account-avatar')).toBeNull();
-  expect(!!screen.queryByTestId('use-gravatar')).toBe(gravatar);
-  expect(!!screen.queryByText('Monogram color')).toBe(picker);
+  // The trail replaces the header's avatar; the panel opens on the avatar beside the name.
+  expect(within(screen.getByTestId('settings-crumbs')).getByText('Account')).toBeTruthy();
+  expect(screen.queryByTestId('settings-header')).toBeNull();
+  const left = within(screen.getByTestId('panel-left'));
+  expect(left.getByTestId('account-avatar')).toBeTruthy();
+  expect(left.getByText(who.name)).toBeTruthy();
+  expect(!!left.queryByTestId('use-gravatar')).toBe(gravatar);
+  expect(!!left.queryByTestId('monogram-color')).toBe(picker);
   expect(screen.queryByText(/Shows the picture linked/)).toBeNull();
   // On TVs Account holds the avatar's controls alone.
   for (const t of ['Password', 'PIN', 'Delete account']) expect(screen.queryByText(t)).toBeNull();
@@ -243,11 +242,23 @@ test('Account: the Gravatar switch refetches the profile, so the avatar shows it
   expect(calls).toEqual(['refresh']);
 });
 
-test('Account: a kid picks their own color', async () => {
+test('Account: a kid picks their own color from the grid of discs', async () => {
   const {model, replica} = await appModel(profiles[1]);
   mount(model, <account.Preferences />);
   fireEvent.press(await screen.findByTestId('section-account'));
-  fireEvent.press(await screen.findByTestId('color-6B2E5A'));
+  fireEvent.press(await screen.findByTestId('monogram-color'));
+  const grid = await screen.findByTestId('color-grid');
+  // Indigo Teal Rust Violet / Ochre Blue Plum Olive: Right twice and Down reach Plum.
+  fireEvent(grid, 'focus');
+  for (const key of ['right', 'right', 'down'])
+    act(() => remote({eventType: key, eventKeyAction: 0}));
+  expect(screen.getByLabelText('Plum')).toBeTruthy();
+  fireEvent.press(grid);
+  // The grid stays open, Plum ticked and still ringed.
+  expect(await screen.findByLabelText('Plum, selected')).toBeTruthy();
+  expect(within(screen.getByTestId('color-6B2E5A')).UNSAFE_getByType(Icon).props.name).toBe(
+    'check',
+  );
   await waitFor(async () =>
     expect(
       await replica.read((db) => db.all('SELECT color FROM account WHERE name = ?', ['Sam'])),
@@ -275,8 +286,18 @@ test('a Playback setting saves at once, in the replica and in the queue, and the
   expect(await screen.findByText('Autoplay')).toBeTruthy();
   fireEvent.press(screen.getByTestId('autoplay'));
   await waitFor(() => expect(screen.getByLabelText('Autoplay, Off')).toBeTruthy());
+  // Skip forward opens its four amounts; the one chosen saves and stays marked.
   fireEvent.press(screen.getByTestId('skip-forward'));
-  await waitFor(() => expect(screen.getByLabelText('Skip forward, 20 seconds')).toBeTruthy());
+  fireEvent.press(await screen.findByTestId('skip-forward-20'));
+  await waitFor(() => expect(screen.getByLabelText('20 seconds')).toBeTruthy());
+  expect(
+    within(screen.getByTestId('skip-forward-20'))
+      .UNSAFE_getAllByType(Icon)
+      .map((i) => i.props.name),
+  ).toEqual(['check']);
+  fireEvent(screen.getByTestId('skip-forward-20'), 'focus');
+  act(() => remote({eventType: 'left', eventKeyAction: 0}));
+  expect(await screen.findByLabelText('Skip forward, 20 seconds')).toBeTruthy();
   const [row] = await replica.read((db) =>
     db.all('SELECT no_autoplay, skip_forward_seconds FROM account WHERE name = ?', ['Avery']),
   );
@@ -317,6 +338,8 @@ test('the language picker lists the library’s languages and saves the one chos
       ),
     ).toEqual([{audio_language: 'jpn'}]),
   );
+  fireEvent(screen.getByTestId('language-jpn'), 'focus');
+  act(() => remote({eventType: 'left', eventKeyAction: 0}));
   expect(await screen.findByLabelText('Audio language, Japanese')).toBeTruthy();
 });
 
@@ -326,9 +349,15 @@ test('Home rows turn off and move, and Continue watching is not among them', asy
   fireEvent.press(await screen.findByTestId('section-browsing'));
   expect(await screen.findByText('Continue watching is always first.')).toBeTruthy();
   expect(screen.queryByTestId('home-continue_watching')).toBeNull();
+  // A Home row opens its actions: Show on Home, Move up, Move down.
   fireEvent.press(screen.getByTestId('home-next_up'));
-  await waitFor(() => expect(screen.getByLabelText('Next up, Off')).toBeTruthy());
-  fireEvent.press(screen.getByTestId('home-on_now-up'));
+  fireEvent.press(await screen.findByTestId('home-next_up-show'));
+  await waitFor(() => expect(screen.getByLabelText('Show on Home, Off')).toBeTruthy());
+  fireEvent(screen.getByTestId('home-next_up-show'), 'focus');
+  act(() => remote({eventType: 'left', eventKeyAction: 0}));
+  expect(await screen.findByLabelText('Next up, Off')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('home-on_now'));
+  fireEvent.press(await screen.findByTestId('home-on_now-up'));
   await waitFor(async () =>
     expect(
       (
@@ -336,7 +365,10 @@ test('Home rows turn off and move, and Continue watching is not among them', asy
       ).map((r) => r.kind),
     ).toEqual(['on_now', 'next_up', 'occasion', 'recently_added', 'new_videos']),
   );
-  expect(screen.getByTestId('home-next_up-up')).toBeTruthy();
+  // The actions stay open on the row where it now is, which can move up no more.
+  await waitFor(() =>
+    expect(screen.getByTestId('home-on_now-up').props.accessibilityState?.disabled).toBe(true),
+  );
 });
 
 test('This TV remembers the profile and then offers to skip its PIN', async () => {
@@ -361,6 +393,98 @@ test('Household lists the device household’s adults and kids, and not an adult
   expect(screen.getByText('Avery')).toBeTruthy();
   expect(screen.getByText('Sam')).toBeTruthy();
   expect(screen.queryByText('Fran')).toBeNull();
+});
+
+const key = (eventType: string) => act(() => remote({eventType, eventKeyAction: 0}));
+const preferred = (id: string) => screen.getByTestId(id).props.hasTVPreferredFocus;
+
+describe('Settings’ levels', () => {
+  trapBack();
+
+  test('the dimmed panel previews the focused section and takes no focus; Credits has none', async () => {
+    const {model} = await appModel();
+    mount(model, <account.Preferences />);
+    fireEvent(await screen.findByTestId('section-playback'), 'focus');
+    const right = await screen.findByTestId('panel-right');
+    expect(StyleSheet.flatten(right.props.style).opacity).toBe(0.55);
+    expect(within(right).getByTestId('preview-autoplay')).toBeTruthy();
+    expect(within(right).getAllByText('10 seconds')).toHaveLength(2);
+    expect(within(right).queryAllByRole('button')).toHaveLength(0);
+    fireEvent(screen.getByTestId('section-credits'), 'focus');
+    expect(screen.queryByTestId('panel-right')).toBeNull();
+  });
+
+  test('Right moves in, Left and Back move out to where they came from, and Back then leaves', async () => {
+    const {model} = await appModel();
+    mount(model, <account.Preferences />);
+    fireEvent(await screen.findByTestId('section-playback'), 'focus');
+    key('right');
+    expect(await screen.findByTestId('autoplay')).toBeTruthy();
+    expect(screen.getByTestId('settings-crumbs')).toBeTruthy();
+    expect(preferred('autoplay')).toBe(true);
+    // A row's choices preview, dimmed, as it takes focus; a box has none.
+    expect(screen.queryByTestId('panel-right')).toBeNull();
+    fireEvent(screen.getByTestId('skip-back'), 'focus');
+    expect(
+      within(screen.getByTestId('panel-right')).getByTestId('preview-skip-back-10'),
+    ).toBeTruthy();
+    expect(within(screen.getByTestId('choices-heading')).getByText('Skip back')).toBeTruthy();
+    key('right');
+    // Open, the list has focus on its checked choice, under the row's name in the accent.
+    expect(await screen.findByTestId('skip-back-10')).toBeTruthy();
+    expect(preferred('skip-back-10')).toBe(true);
+    const trail = within(screen.getByTestId('settings-crumbs'));
+    expect(trail.getByText('Settings')).toBeTruthy();
+    expect(trail.getByText('Playback')).toBeTruthy();
+    expect(StyleSheet.flatten(trail.getByText('Skip back').props.style).color).toBe(colors.accent);
+    const heading = within(screen.getByTestId('choices-heading'));
+    expect(heading.UNSAFE_getByType(Icon).props.name).toBe('chevron-left');
+    expect(StyleSheet.flatten(screen.getByTestId('panel-right').props.style).opacity).toBe(
+      undefined,
+    );
+    // The rows stay, drawn without focus.
+    expect(screen.getByTestId('preview-skip-back')).toBeTruthy();
+    expect(screen.queryByTestId('skip-back')).toBeNull();
+    pressBack();
+    expect(await screen.findByTestId('skip-back')).toBeTruthy();
+    expect(preferred('skip-back')).toBe(true);
+    fireEvent(screen.getByTestId('skip-back'), 'focus');
+    key('left');
+    expect(await screen.findByTestId('section-playback')).toBeTruthy();
+    expect(preferred('section-playback')).toBe(true);
+    expect(screen.getByTestId('settings-header')).toBeTruthy();
+    pressBack();
+    expect(screen.getByTestId('section-playback')).toBeTruthy();
+  });
+
+  test('Right on Credits opens its screen', async () => {
+    const {model} = await appModel();
+    mount(model, <account.Preferences />);
+    fireEvent(await screen.findByTestId('section-credits'), 'focus');
+    key('right');
+    expect(pushed()).toEqual([{name: 'credits'}]);
+  });
+
+  test('the color grid opens on the current color and Left from its first column moves out', async () => {
+    const {model, replica} = await appModel(profiles[1]);
+    await poke(replica, (db) => db.run("UPDATE account SET color = '#2E5B8A' WHERE name = 'Sam'"));
+    mount(model, <account.Preferences />);
+    fireEvent.press(await screen.findByTestId('section-account'));
+    fireEvent.press(await screen.findByTestId('monogram-color'));
+    const grid = await screen.findByTestId('color-grid');
+    expect(screen.getByLabelText('Blue, selected')).toBeTruthy();
+    fireEvent(grid, 'focus');
+    key('left');
+    expect(screen.getByLabelText('Ochre')).toBeTruthy();
+    // Up from the top row holds.
+    key('up');
+    key('up');
+    expect(screen.getByLabelText('Indigo')).toBeTruthy();
+    key('left');
+    expect(await screen.findByTestId('monogram-color')).toBeTruthy();
+    expect(screen.queryByTestId('color-grid')).toBeNull();
+    expect(preferred('monogram-color')).toBe(true);
+  });
 });
 
 test('What’s new shows the bundled changelog', () => {

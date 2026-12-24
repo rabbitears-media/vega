@@ -1,22 +1,21 @@
-// Settings: a row for each section, in groups, opening its page; a section's
-// page holds its settings. Credits, What's new and Troubleshooting are screens
-// of their own. The profile's settings save at once, in the
-// replica and to the server; the device's own stay on the device.
+// Settings, laid out as Roku's: a panel of the sections and, dimmed beside it,
+// what the focused one holds; Right or Select moves a level in, sliding the
+// panels left (a section's rows, then the choices a row opens), and Left or
+// Back moves a level out, Back from the sections leaving. Credits, What's new
+// and Troubleshooting open screens of their own. The profile's settings save
+// at once, in the replica and to the server; the device's own stay on it.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {TVFocusGuideView, useTVEventHandler} from '@amazon-devices/react-native-kepler';
 import {CONTINUE_WATCHING} from '@rabbit-ears/core/copy';
-import {language} from '@rabbit-ears/core/format';
-import React, {useCallback, useEffect, useMemo, useReducer, useState, type ReactNode} from 'react';
-import {Image, Text, View} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useReducer, useRef, useState} from 'react';
+import {Dimensions, Image, ScrollView, Text, View} from 'react-native';
 import {
   SECTIONS,
   avatarControls,
-  changeHomeRows,
   groups,
   householdPage,
-  languageChoices,
-  nextSkip,
   ProfileMemory,
   readProfile,
-  rowLabel,
   savePreferences,
   trackLanguages,
   type Preferences as Patch,
@@ -24,23 +23,28 @@ import {
   type Section,
 } from '../../../app/account';
 import type {AppModel, Profile} from '../../../app/model';
-import {PALETTE} from '@rabbit-ears/core/data';
-import {Button, Focusable} from '../../focus';
+import {
+  crumbs,
+  enter,
+  focus,
+  gridMove,
+  leave,
+  opensScreen,
+  panels,
+  rowChoices,
+  sectionRows,
+  GRID_COLUMNS,
+  type Choice,
+  type RowsInput,
+  type SettingRow,
+  type SettingsNav,
+} from '../../../app/settings';
+import {Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
-import {colors, sheet, type} from '../../theme';
-import {
-  Face,
-  Group,
-  Heading,
-  Row,
-  SectionRow,
-  SettingsPage,
-  detailColor,
-  styles as parts,
-  useBack,
-} from './parts';
+import {colors, gutter, sheet, type} from '../../theme';
+import {Face, Heading, Row, SectionRow, useBack} from './parts';
 
 const ICONS: Record<Section, IconName> = {
   browsing: 'layout-grid',
@@ -76,29 +80,67 @@ function useSettings(model: AppModel) {
   return {settings, reload};
 }
 
+/** The library's languages, for the language rows' choices; none when the server can't say. */
+function useLanguages(model: AppModel) {
+  const [languages, setLanguages] = useState<RowsInput['languages']>();
+  useEffect(() => {
+    let live = true;
+    trackLanguages(model.api).then((l) => live && setLanguages(l));
+    return () => {
+      live = false;
+    };
+  }, [model]);
+  return languages;
+}
+
 export function Preferences() {
   const model = useModel();
   const nav = useNav();
-  const [section, setSection] = useState<Section>();
-  const [picking, setPicking] = useState<'audio' | 'subtitle'>();
+  const profile = model.profile;
   const {settings, reload} = useSettings(model);
+  const languages = useLanguages(model);
   const [error, setError] = useState<string>();
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const memory = useMemo(() => new ProfileMemory(model.storage), [model]);
-  const profile = model.profile;
   const kid = (settings?.kind ?? profile?.kind) === 'kid';
   const household = householdPage(model.me, profile);
-  const open = (s: Section) =>
-    s === 'whats-new' || s === 'troubleshooting' || s === 'credits'
-      ? nav.push({name: s})
-      : setSection(s);
+  const sections = groups(kid, !!household);
+  const [at, setAt] = useState<SettingsNav>({level: 0, section: sections[0][0]});
+  // Left and Right are this screen's only while one of its rows holds focus: the
+  // key of that row, kept until that same row blurs, as a level's new row may
+  // take focus before the old one's blur arrives.
+  const ours = useRef<string | undefined>(undefined);
 
-  const back = useMemo(
-    () =>
-      picking ? () => setPicking(undefined) : section ? () => setSection(undefined) : undefined,
-    [picking, section],
-  );
+  const input: RowsInput | undefined =
+    profile && settings
+      ? {
+          name: profile.name,
+          settings: {...settings, color: settings.color ?? profile.color},
+          gravatar: !!model.me?.gravatar,
+          remember: memory.remember,
+          skipPin: memory.skipPin,
+          household,
+          languages,
+        }
+      : undefined;
+
+  const back = useMemo(() => {
+    const out = leave(at);
+    return out ? () => setAt(out) : undefined;
+  }, [at]);
   useBack(back);
+
+  const inward = () => {
+    if (at.level === 0 && opensScreen(at.section)) nav.push({name: at.section});
+    else if (input) setAt(enter(at, input));
+  };
+  useTVEventHandler((e) => {
+    if (e.eventKeyAction !== 0 || !ours.current) return;
+    // The color grid moves within itself and leaves on its own Left.
+    if (at.level === 2 && at.row === 'monogram-color') return;
+    if (e.eventType === 'right') inward();
+    else if (e.eventType === 'left' && back) back();
+  });
 
   const save = (patch: Patch) => {
     if (!profile) return;
@@ -109,360 +151,404 @@ export function Preferences() {
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   };
 
-  if (!profile) return null;
-  if (!section)
-    return (
-      <SettingsPage
-        title="Settings"
-        aside={
-          <ProfileAside name={profile.name}>
-            <Face id={profile.id} name={profile.name} color={profile.color} size={280} />
-          </ProfileAside>
-        }>
-        {groups(kid, !!household).map((group, g) => (
-          <Group key={g} testID={`group-${g}`}>
-            {group.map((s, i) => (
-              <SectionRow
-                key={s}
-                testID={`section-${s}`}
-                title={SECTIONS[s].title}
-                icon={ICONS[s]}
-                tint={GROUP_TINTS[g]}
-                last={i === group.length - 1}
-                preferred={g === 0 && i === 0}
-                onPress={() => open(s)}
-              />
-            ))}
-          </Group>
-        ))}
-      </SettingsPage>
-    );
+  const toggle = (row: SettingRow) => {
+    if (row.key === 'remember') memory.remember = !memory.remember;
+    else if (row.key === 'skip-pin') memory.skipPin = !memory.skipPin;
+    else if (row.key === 'hide-kids') return save({hideKidsContent: !row.on});
+    else if (row.key === 'autoplay') return save({autoplay: !row.on});
+    else if (row.key === 'use-gravatar') return save({useGravatar: !row.on});
+    redraw();
+  };
 
-  if (picking && settings)
-    return (
-      <LanguagePicker
+  if (!profile) return null;
+  const view = input ? panels(at, input) : undefined;
+  const held = {
+    onFocus: (key: string) => {
+      ours.current = key;
+    },
+    onBlur: (key: string) => {
+      if (ours.current === key) ours.current = undefined;
+    },
+  };
+
+  const rowsPanel = (section: Section, active: boolean) =>
+    input ? (
+      <Rows
+        rows={sectionRows(section, input)}
+        active={active}
+        preferred={view?.preferred}
+        profile={profile}
+        input={input}
         model={model}
-        kind={picking}
-        current={picking === 'audio' ? settings.audioLanguage : settings.subtitleLanguage}
-        onPick={(code) => {
-          setPicking(undefined);
-          save(picking === 'audio' ? {audioLanguage: code} : {subtitleLanguage: code});
+        onFocus={(key) => {
+          held.onFocus(key);
+          setAt((a) => focus(a, key));
         }}
+        onBlur={held.onBlur}
+        onPress={(row) =>
+          row.kind === 'toggle' ? toggle(row) : setAt(enter({...at, row: row.key}, input))
+        }
       />
-    );
+    ) : null;
+
+  const openRow =
+    input && at.row ? sectionRows(at.section, input).find((r) => r.key === at.row) : undefined;
 
   return (
-    <SettingsPage
-      title={SECTIONS[section].title}
-      detail={SECTIONS[section].detail}
-      aside={
-        section === 'account' && settings ? (
-          <AvatarAside model={model} profile={profile} settings={settings} />
-        ) : undefined
-      }>
-      {section === 'browsing' && settings ? (
-        <>
-          {settings.kind === 'adult' ? (
-            <Row
-              testID="hide-kids"
-              preferred
-              title="Hide kids’ content"
-              on={settings.hideKidsContent}
-              detail="Movies, shows and YouTube channels for kids stay out of your browsing."
-              onPress={() => save({hideKidsContent: !settings.hideKidsContent})}
-            />
-          ) : null}
-          <HomeRows settings={settings} onSave={(homeRows) => save({homeRows})} />
-        </>
-      ) : null}
-      {section === 'playback' && settings ? (
-        <>
-          <Row
-            testID="autoplay"
-            preferred
-            title="Autoplay"
-            on={settings.autoplay}
-            detail="Play what’s up next 10 seconds after a title ends."
-            onPress={() => save({autoplay: !settings.autoplay})}
-          />
-          <Row
-            testID="skip-forward"
-            title="Skip forward"
-            value={`${settings.skipForward} seconds`}
-            detail="How far a click right on the remote jumps."
-            onPress={() => save({skipForwardSeconds: nextSkip(settings.skipForward)})}
-          />
-          <Row
-            testID="skip-back"
-            title="Skip back"
-            value={`${settings.skipBack} seconds`}
-            detail="How far a click left on the remote jumps."
-            onPress={() => save({skipBackSeconds: nextSkip(settings.skipBack)})}
-          />
-          <Row
-            testID="audio-language"
-            title="Audio language"
-            value={settings.audioLanguage ? language(settings.audioLanguage) : 'Default'}
-            detail="Plays this language’s audio when a title has it."
-            onPress={() => setPicking('audio')}
-          />
-          <Row
-            testID="subtitle-language"
-            title="Subtitle language"
-            value={settings.subtitleLanguage ? language(settings.subtitleLanguage) : 'Default'}
-            detail="Shows this language’s subtitles when the audio is in another."
-            onPress={() => setPicking('subtitle')}
-          />
-        </>
-      ) : null}
-      {section === 'account' && settings ? (
-        <AvatarCard model={model} profile={profile} settings={settings} onSave={save} />
-      ) : null}
-      {section === 'device' ? (
-        <>
-          <Row
-            testID="remember"
-            preferred
-            title="Remember profile"
-            on={memory.remember}
-            detail="Open as the last profile used on this Fire TV, without Who’s watching."
-            onPress={() => {
-              memory.remember = !memory.remember;
-              redraw();
-            }}
-          />
-          {memory.remember ? (
-            <Row
-              testID="skip-pin"
-              title="Skip PIN"
-              on={memory.skipPin}
-              detail="Don’t ask for that profile’s PIN when Rabbit Ears opens."
-              onPress={() => {
-                memory.skipPin = !memory.skipPin;
-                redraw();
-              }}
-            />
-          ) : null}
-        </>
-      ) : null}
-      {section === 'household' && household ? (
-        <>
-          <Text style={styles.householdName}>{household.name}</Text>
-          <Text style={styles.note}>Renamed and managed on a phone, a tablet or the web.</Text>
-          <Members title="Adults" members={household.adults} />
-          <Members title="Kids" members={household.kids} />
-        </>
-      ) : null}
+    <View style={styles.page}>
+      {at.level === 0 ? (
+        <View testID="settings-header" style={styles.header}>
+          <Avatar model={model} profile={profile} settings={settings} size={120} />
+          <View>
+            <Text style={styles.title}>Settings</Text>
+            <Text style={styles.profileName}>{profile.name}</Text>
+          </View>
+        </View>
+      ) : (
+        <Crumbs names={input ? crumbs(at, input) : ['Settings']} />
+      )}
+      <View style={styles.panels}>
+        <Panel
+          key={`left-${Math.min(at.level, 1)}-${at.level === 2}`}
+          testID="panel-left"
+          active={view?.active !== 'right'}
+          style={at.level === 0 ? styles.narrow : styles.wide}>
+          {at.level === 0
+            ? sections.map((group, g) => (
+                <View key={g} testID={`group-${g}`}>
+                  {g > 0 ? <View testID="group-rule" style={styles.groupRule} /> : null}
+                  {group.map((s, i) => (
+                    <SectionRow
+                      key={s}
+                      testID={`section-${s}`}
+                      title={SECTIONS[s].title}
+                      icon={ICONS[s]}
+                      tint={GROUP_TINTS[g]}
+                      last={i === group.length - 1}
+                      preferred={view?.preferred === `section-${s}`}
+                      onFocus={() => {
+                        held.onFocus(s);
+                        setAt((a) => focus(a, s));
+                      }}
+                      onBlur={() => held.onBlur(s)}
+                      onPress={() =>
+                        opensScreen(s)
+                          ? nav.push({name: s})
+                          : input && setAt(enter({level: 0, section: s}, input))
+                      }
+                    />
+                  ))}
+                </View>
+              ))
+            : rowsPanel(at.section, view?.active === 'left')}
+        </Panel>
+        {view?.right && input ? (
+          <Panel
+            key={`right-${view.right}-${view.active}`}
+            testID="panel-right"
+            active={view.active === 'right'}
+            dim={view.active !== 'right'}
+            style={styles.fill}>
+            {view.right === 'rows' ? (
+              rowsPanel(at.section, false)
+            ) : (
+              <>
+                <ChoicesHeading label={openRow?.label ?? ''} open={view.active === 'right'} />
+                {at.row === 'monogram-color' ? (
+                  <ColorGrid
+                    choices={rowChoices(at.row, input)}
+                    active={view.active === 'right'}
+                    onChoose={(c) => save(c.patch)}
+                    onOut={() => back?.()}
+                  />
+                ) : (
+                  rowChoices(at.row ?? '', input).map((c, i, all) => (
+                    <Row
+                      key={c.key}
+                      testID={view.active === 'right' ? c.key : `preview-${c.key}`}
+                      inert={view.active !== 'right'}
+                      title={c.label}
+                      selected={c.selected}
+                      on={c.on}
+                      disabled={c.disabled}
+                      last={i === all.length - 1}
+                      preferred={view.preferred === c.key}
+                      onFocus={() => held.onFocus(c.key)}
+                      onBlur={() => held.onBlur(c.key)}
+                      onPress={() => save(c.patch)}
+                    />
+                  ))
+                )}
+              </>
+            )}
+          </Panel>
+        ) : null}
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-    </SettingsPage>
+    </View>
   );
 }
 
-/** The large avatar over the profile's name, in the page's left column. */
-function ProfileAside(p: {name: string; children: ReactNode}) {
+/**
+ * A raised panel of rows. Only the active one holds focusable rows, and Left
+ * and Right never leave it for the platform to carry focus elsewhere; this
+ * screen hears them instead.
+ */
+function Panel(p: {
+  testID: string;
+  active: boolean;
+  dim?: boolean;
+  style: object;
+  children: React.ReactNode;
+}) {
+  const body = <ScrollView contentContainerStyle={styles.panelContent}>{p.children}</ScrollView>;
+  return (
+    <View testID={p.testID} style={[styles.panel, p.style, p.dim && styles.dim]}>
+      {p.active ? (
+        <TVFocusGuideView trapFocusLeft trapFocusRight style={styles.fill}>
+          {body}
+        </TVFocusGuideView>
+      ) : (
+        body
+      )}
+    </View>
+  );
+}
+
+/** A section's rows: focusable while the panel is active, else drawn alone. */
+function Rows(p: {
+  rows: SettingRow[];
+  active: boolean;
+  preferred?: string;
+  profile: Profile;
+  input: RowsInput;
+  model: AppModel;
+  onFocus: (key: string) => void;
+  onBlur: (key: string) => void;
+  onPress: (row: SettingRow) => void;
+}) {
   return (
     <>
-      {p.children}
-      <Text style={styles.profileName}>{p.name}</Text>
+      {p.rows.map((row, i) => {
+        if (row.key === 'account-heading')
+          return (
+            <View key={row.key} style={styles.accountHeading}>
+              <Avatar
+                model={p.model}
+                profile={p.profile}
+                settings={p.input.settings}
+                size={150}
+                testID="account-avatar"
+              />
+              <Text style={styles.accountName}>{row.label}</Text>
+            </View>
+          );
+        if (row.kind === 'heading')
+          return (
+            <View key={row.key}>
+              <Heading text={row.label} />
+              {row.key === 'home-rows' ? (
+                <Text style={styles.note}>{`${CONTINUE_WATCHING} is always first.`}</Text>
+              ) : null}
+            </View>
+          );
+        return (
+          <Row
+            key={row.key}
+            testID={p.active ? row.key : `preview-${row.key}`}
+            inert={!p.active}
+            title={row.label}
+            detail={row.detail}
+            on={row.on}
+            value={row.value}
+            swatch={row.color}
+            more={row.kind === 'choices'}
+            leading={
+              row.member ? (
+                <Face
+                  id={row.member.id}
+                  name={row.member.name}
+                  color={row.member.color}
+                  size={80}
+                />
+              ) : undefined
+            }
+            hint={row.kind === 'info' ? 'Scrolls' : undefined}
+            last={i === p.rows.length - 1}
+            preferred={p.active && p.preferred === row.key}
+            onFocus={() => p.onFocus(row.key)}
+            onBlur={() => p.onBlur(row.key)}
+            onPress={() => (row.kind === 'info' ? undefined : p.onPress(row))}
+          />
+        );
+      })}
     </>
   );
 }
 
 /** The profile's avatar: its Gravatar picture, else its monogram. */
-function AvatarAside(p: {model: AppModel; profile: Profile; settings: ProfileSettings}) {
+function Avatar(p: {
+  model: AppModel;
+  profile: Profile;
+  settings?: ProfileSettings;
+  size: number;
+  testID?: string;
+}) {
   const {profile, settings} = p;
-  const show = avatarControls(!!p.model.me?.gravatar, settings.kind, settings.useGravatar);
-  const picture = !show.colors ? p.model.image(profile.avatarUrl) : undefined;
+  // Drawn at 1920 wide, as sheet() does, and scaled to the window.
+  const k = Dimensions.get('window').width / 1920;
+  const show =
+    settings && avatarControls(!!p.model.me?.gravatar, settings.kind, settings.useGravatar);
+  const picture = show && !show.colors ? p.model.image(profile.avatarUrl) : undefined;
   return (
-    <ProfileAside name={profile.name}>
-      <View testID="account-avatar">
-        {picture ? (
-          <Image source={picture} aria-label={profile.name} style={styles.picture} />
-        ) : (
-          <Face
-            id={profile.id}
-            name={profile.name}
-            color={settings.color ?? profile.color}
-            size={280}
-          />
-        )}
-      </View>
-    </ProfileAside>
+    <View testID={p.testID}>
+      {picture ? (
+        <Image
+          source={picture}
+          aria-label={profile.name}
+          style={{width: p.size * k, height: p.size * k, borderRadius: (p.size * k) / 2}}
+        />
+      ) : (
+        <Face
+          id={profile.id}
+          name={profile.name}
+          color={settings?.color ?? profile.color}
+          size={p.size}
+        />
+      )}
+    </View>
+  );
+}
+
+/** Settings › Section › Row, the last bold in the accent and the rest dim. */
+function Crumbs(p: {names: string[]}) {
+  return (
+    <View testID="settings-crumbs" style={styles.header}>
+      {p.names.map((name, i) => {
+        const last = i === p.names.length - 1;
+        return (
+          <React.Fragment key={i}>
+            <Text style={[styles.crumb, last && styles.crumbLast]}>{name}</Text>
+            {last ? null : <Icon name="chevron-right" size={32} color={colors.dim} />}
+          </React.Fragment>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The open row's name over its choices: dim while previewed, in the accent behind a back chevron once open. */
+function ChoicesHeading(p: {label: string; open: boolean}) {
+  return (
+    <View testID="choices-heading" style={styles.choicesHeading}>
+      {p.open ? <Icon name="chevron-left" size={36} color={colors.accent} /> : null}
+      <Text style={[styles.choicesLabel, p.open && styles.choicesOpen]}>{p.label}</Text>
+    </View>
   );
 }
 
 /**
- * The adult's Gravatar switch while the server offers Gravatar, and the monogram's colors
- * whenever no Gravatar picture stands in for it.
+ * The monogram's colors as discs, four to a row, the current one ticked. The
+ * grid is one stop for the remote: the D-pad moves a ring among the discs as
+ * gridMove says, so Left from the first column leaves rather than the
+ * platform carrying focus off, and Select saves the ringed disc.
  */
-function AvatarCard(p: {
-  model: AppModel;
-  profile: Profile;
-  settings: ProfileSettings;
-  onSave: (patch: Patch) => void;
+function ColorGrid(p: {
+  choices: Choice[];
+  active: boolean;
+  onChoose: (c: Choice) => void;
+  onOut: () => void;
 }) {
-  const {profile, settings} = p;
-  const show = avatarControls(!!p.model.me?.gravatar, settings.kind, settings.useGravatar);
-  const color = settings.color ?? profile.color;
-  return (
-    <Group testID="account-card">
-      {show.gravatar ? (
-        <Row
-          testID="use-gravatar"
-          preferred
-          last={!show.colors}
-          title="Use Gravatar"
-          on={settings.useGravatar}
-          onPress={() => p.onSave({useGravatar: !settings.useGravatar})}
-        />
-      ) : null}
-      {show.colors ? (
-        <View style={styles.colors}>
-          <Text style={styles.colorsTitle}>Monogram color</Text>
-          <View style={styles.swatches}>
-            {PALETTE.map(([hex, name], i) => (
-              <Focusable
-                key={hex}
-                testID={`color-${hex.slice(1)}`}
-                label={name}
-                hint="Monogram color"
-                preferred={!show.gravatar && i === 0}
-                onPress={() => p.onSave({color: hex})}
-                style={[styles.swatch, {backgroundColor: hex}]}
-                focusedStyle={styles.swatchFocused}>
-                {() =>
-                  hex.toLowerCase() === color?.toLowerCase() ? (
-                    <Icon name="check" size={40} color="#fff" />
-                  ) : null
-                }
-              </Focusable>
-            ))}
-          </View>
-        </View>
-      ) : null}
-    </Group>
+  const [at, setAt] = useState(() =>
+    Math.max(
+      0,
+      p.choices.findIndex((c) => c.selected),
+    ),
   );
-}
-
-/** Each of Home's rows: a press turns it on or off, and the arrows beside it move it. */
-function HomeRows(p: {
-  settings: ProfileSettings;
-  onSave: (rows: ProfileSettings['homeRows']) => void;
-}) {
-  const rows = p.settings.homeRows;
-  return (
-    <View>
-      <Heading text="Home rows" />
-      {rows.map((row, i) => (
-        <View key={row.kind} style={styles.homeRow}>
-          <View style={styles.homeToggle}>
-            <Row
-              testID={`home-${row.kind}`}
-              title={rowLabel(row.kind)}
-              on={row.enabled}
-              onPress={() => p.onSave(changeHomeRows(rows, i, 'toggle'))}
-            />
-          </View>
-          <Button
-            testID={`home-${row.kind}-up`}
-            title={`Move ${rowLabel(row.kind)} up`}
-            icon="chevron-up"
-            iconOnly
-            disabled={i === 0}
-            onPress={() => p.onSave(changeHomeRows(rows, i, 'up'))}
-          />
-          <Button
-            testID={`home-${row.kind}-down`}
-            title={`Move ${rowLabel(row.kind)} down`}
-            icon="chevron-down"
-            iconOnly
-            disabled={i === rows.length - 1}
-            onPress={() => p.onSave(changeHomeRows(rows, i, 'down'))}
-          />
-        </View>
-      ))}
-      <Text style={styles.note}>{`${CONTINUE_WATCHING} is always first.`}</Text>
+  const [focused, setFocused] = useState(false);
+  useTVEventHandler((e) => {
+    if (!p.active || !focused || e.eventKeyAction !== 0) return;
+    const key = e.eventType;
+    if (key !== 'up' && key !== 'down' && key !== 'left' && key !== 'right') return;
+    const to = gridMove(at, key, p.choices.length);
+    if (to === 'out') p.onOut();
+    else setAt(to);
+  });
+  const discs = p.choices.map((c, i) => (
+    <View
+      key={c.key}
+      testID={c.key}
+      style={[
+        styles.swatch,
+        {backgroundColor: c.patch.color},
+        p.active && focused && i === at && styles.swatchFocused,
+      ]}>
+      {c.selected ? <Icon name="check" size={48} color="#fff" /> : null}
     </View>
-  );
-}
-
-function Members(p: {
-  title: string;
-  members: {id: string; name: string; color?: string; pending: boolean}[];
-}) {
-  if (!p.members.length) return null;
+  ));
+  const rows: React.ReactNode[] = [];
+  for (let i = 0; i < discs.length; i += GRID_COLUMNS)
+    rows.push(
+      <View key={i} style={styles.swatchRow}>
+        {discs.slice(i, i + GRID_COLUMNS)}
+      </View>,
+    );
+  if (!p.active) return <View style={styles.swatches}>{rows}</View>;
+  const ringed = p.choices[at];
   return (
-    <View>
-      <Heading text={p.title} />
-      {p.members.map((m) => (
-        <Focusable
-          key={m.id}
-          label={m.pending ? `${m.name}, invited` : m.name}
-          hint="Scrolls"
-          onPress={() => {}}
-          style={styles.member}
-          focusedStyle={parts.rowFocused}>
-          {(lit) => (
-            <>
-              <Face id={m.id} name={m.name} color={m.color} size={80} />
-              <View style={styles.memberText}>
-                <Text style={[parts.rowTitle, lit && parts.onLight]}>{m.name}</Text>
-                {m.pending ? (
-                  <Text style={[parts.rowDetail, {color: detailColor(lit)}]}>Invited</Text>
-                ) : null}
-              </View>
-            </>
-          )}
-        </Focusable>
-      ))}
-    </View>
-  );
-}
-
-/** The audio or subtitle language: Default, then the library’s, with the profile’s own kept. */
-function LanguagePicker(p: {
-  model: AppModel;
-  kind: 'audio' | 'subtitle';
-  current?: string;
-  onPick: (code: string) => void;
-}) {
-  const [listed, setListed] = useState<string[]>();
-  const {model, kind} = p;
-  useEffect(() => {
-    let live = true;
-    trackLanguages(model.api).then((l) => live && setListed(l?.[kind]));
-    return () => {
-      live = false;
-    };
-  }, [model, kind]);
-  const codes = languageChoices(listed, p.current);
-  return (
-    <SettingsPage title={kind === 'audio' ? 'Audio language' : 'Subtitle language'}>
-      <Row
-        testID="language-default"
-        title="Default"
-        selected={!p.current}
+    <TVFocusGuideView trapFocusUp trapFocusDown trapFocusLeft trapFocusRight>
+      <Focusable
+        testID="color-grid"
+        label={ringed.selected ? `${ringed.label}, selected` : ringed.label}
+        hint="Monogram color"
         preferred
-        onPress={() => p.onPick('')}
-      />
-      {codes.map((code) => (
-        <Row
-          key={code}
-          testID={`language-${code}`}
-          title={language(code)}
-          selected={code.toLowerCase() === p.current?.toLowerCase()}
-          onPress={() => p.onPick(code)}
-        />
-      ))}
-    </SettingsPage>
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onPress={() => p.onChoose(ringed)}
+        style={styles.swatches}
+        focusedStyle={styles.swatches}>
+        {() => rows}
+      </Focusable>
+    </TVFocusGuideView>
   );
 }
 
 const styles = sheet({
-  picture: {width: 280, height: 280, borderRadius: 140},
-  colors: {gap: 22, paddingTop: 26, paddingBottom: 30, paddingHorizontal: 28},
-  colorsTitle: {color: colors.text, fontSize: type.body, fontWeight: '600'},
-  swatches: {flexDirection: 'row', flexWrap: 'wrap', gap: 26},
+  page: {flex: 1, backgroundColor: colors.ground, paddingHorizontal: gutter, paddingTop: 60},
+  header: {flexDirection: 'row', alignItems: 'center', gap: 28, minHeight: 120},
+  title: {color: colors.text, fontSize: 48, fontWeight: '700'},
+  profileName: {color: colors.dim, fontSize: type.body},
+  crumb: {color: colors.dim, fontSize: type.heading},
+  crumbLast: {color: colors.accent, fontWeight: '700'},
+  panels: {flex: 1, flexDirection: 'row', gap: 56, marginTop: 40, marginBottom: 60},
+  panel: {backgroundColor: colors.raised, borderRadius: 22, overflow: 'hidden'},
+  panelContent: {paddingVertical: 12},
+  narrow: {width: 600},
+  wide: {width: 960},
+  fill: {flex: 1},
+  dim: {opacity: 0.55},
+  groupRule: {height: 2, backgroundColor: 'rgba(255,255,255,0.24)', marginHorizontal: 22},
+  accountHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 28,
+    paddingVertical: 20,
+    paddingHorizontal: 28,
+  },
+  accountName: {color: colors.text, fontSize: type.heading, fontWeight: '600'},
+  note: {color: colors.secondary, fontSize: type.small, marginBottom: 12, marginLeft: 28},
+  choicesHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 28,
+    paddingTop: 20,
+    paddingBottom: 12,
+  },
+  choicesLabel: {color: colors.dim, fontSize: type.body},
+  choicesOpen: {color: colors.accent, fontWeight: '600'},
+  swatches: {gap: 26, paddingVertical: 20, paddingHorizontal: 28},
+  swatchRow: {flexDirection: 'row', gap: 26},
   swatch: {
     width: 96,
     height: 96,
@@ -471,19 +557,5 @@ const styles = sheet({
     justifyContent: 'center',
   },
   swatchFocused: {borderWidth: 6, borderColor: colors.focus, transform: [{scale: 1.15}]},
-  profileName: {color: colors.text, fontSize: type.heading, fontWeight: '600'},
-  householdName: {color: colors.text, fontSize: type.body, fontWeight: '600', marginLeft: 28},
-  note: {color: colors.secondary, fontSize: type.body, marginTop: 16, marginLeft: 28},
-  homeRow: {flexDirection: 'row', alignItems: 'center'},
-  homeToggle: {flex: 1, marginRight: 24},
-  member: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 24,
-    paddingVertical: 12,
-    paddingHorizontal: 28,
-    borderRadius: 20,
-  },
-  memberText: {flex: 1},
-  error: {color: colors.accent, fontSize: type.body, marginTop: 16, marginLeft: 28},
+  error: {color: colors.accent, fontSize: type.body, marginBottom: 24, marginLeft: 28},
 });

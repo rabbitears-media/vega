@@ -9,7 +9,6 @@ import {
   changeHomeRows,
   householdPage,
   languageChoices,
-  nextSkip,
   readProfile,
   savePreferences,
   groups,
@@ -167,8 +166,7 @@ test('Home rows toggle and move, and cannot move past either end', () => {
   expect(list[2].enabled).toBe(false);
 });
 
-test('skip amounts cycle through the server’s four and back, and languages keep the profile’s own', () => {
-  expect([10, 20, 30, 60].map((s) => nextSkip(s as 10))).toEqual([20, 30, 60, 10]);
+test('a language picker keeps the profile’s own', () => {
   expect(languageChoices(['jpn', 'eng'], 'fra')).toEqual(['eng', 'fra', 'jpn']);
   expect(languageChoices(['eng'], 'ENG')).toEqual(['eng']);
   expect(languageChoices(undefined)).toEqual([]);

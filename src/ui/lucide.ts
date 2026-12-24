@@ -7,7 +7,6 @@ export type LucideName =
   | 'chevron-down'
   | 'chevron-left'
   | 'chevron-right'
-  | 'chevron-up'
   | 'circle'
   | 'circle-filled'
   | 'circle-play'
@@ -61,7 +60,6 @@ export const LUCIDE: Record<LucideName, [LucideTag, Record<string, string>][]> =
   'chevron-down': [['path', {d: 'm6 9 6 6 6-6'}]],
   'chevron-left': [['path', {d: 'm15 18-6-6 6-6'}]],
   'chevron-right': [['path', {d: 'm9 18 6-6-6-6'}]],
-  'chevron-up': [['path', {d: 'm18 15-6-6-6 6'}]],
   circle: [['circle', {cx: '12', cy: '12', r: '10'}]],
   'circle-filled': [['circle', {cx: '12', cy: '12', r: '10', fill: 'currentColor'}]],
   'circle-play': [
