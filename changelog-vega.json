@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-24",
+    "changes": [
+      "The app shows the Rabbit Ears icon on the Fire TV home screen instead of a generic tile."
+    ]
+  },
+  {
     "date": "2026-12-23",
     "changes": [
       "Needs Rabbit Ears server 0.58.0 or later.",
