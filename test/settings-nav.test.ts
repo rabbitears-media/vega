@@ -10,6 +10,8 @@ import {
   sectionRows,
   crumbs,
   focus,
+  opened,
+  startAt,
   type RowsInput,
   type SettingsNav,
 } from '../src/app/settings';
@@ -244,4 +246,11 @@ test('the color grid moves in two dimensions, four to a row, and Left from its f
   expect(move(7, 'down')).toBe(9);
   expect(move(9, 'down')).toBe(9);
   expect(gridMove(6, 'down', 8)).toBe(6);
+});
+
+test('Settings starts on its first section, or once on the one whose screen it opened', () => {
+  expect(startAt('browsing')).toEqual({level: 0, section: 'browsing'});
+  opened('troubleshooting');
+  expect(startAt('browsing')).toEqual({level: 0, section: 'troubleshooting'});
+  expect(startAt('browsing')).toEqual({level: 0, section: 'browsing'});
 });

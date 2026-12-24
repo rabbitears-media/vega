@@ -73,6 +73,22 @@ export interface RowsInput {
 export const opensScreen = (s: Section): boolean =>
   s === 'credits' || s === 'troubleshooting' || s === 'whats-new';
 
+// A pushed screen takes Settings down, so the section whose screen it opened
+// waits here until Settings draws again.
+let opening: Section | undefined;
+
+/** Remembers the section whose screen Settings opened, for Back to return to. */
+export const opened = (s: Section) => {
+  opening = s;
+};
+
+/** Settings' first state: on the section whose screen it opened, taken once, else on first. */
+export function startAt(first: Section): SettingsNav {
+  const section = opening ?? first;
+  opening = undefined;
+  return {level: 0, section};
+}
+
 const SKIP_ROWS = {
   'skip-forward': ['skipForward', 'skipForwardSeconds'],
   'skip-back': ['skipBack', 'skipBackSeconds'],

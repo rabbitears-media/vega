@@ -29,10 +29,12 @@ import {
   focus,
   gridMove,
   leave,
+  opened,
   opensScreen,
   panels,
   rowChoices,
   sectionRows,
+  startAt,
   GRID_COLUMNS,
   type Choice,
   type RowsInput,
@@ -105,7 +107,7 @@ export function Preferences() {
   const kid = (settings?.kind ?? profile?.kind) === 'kid';
   const household = householdPage(model.me, profile);
   const sections = groups(kid, !!household);
-  const [at, setAt] = useState<SettingsNav>({level: 0, section: sections[0][0]});
+  const [at, setAt] = useState<SettingsNav>(() => startAt(sections[0][0]));
   // Left and Right are this screen's only while one of its rows holds focus: the
   // key of that row, kept until that same row blurs, as a level's new row may
   // take focus before the old one's blur arrives.
@@ -130,8 +132,12 @@ export function Preferences() {
   }, [at]);
   useBack(back);
 
+  const openScreen = (s: Section) => {
+    opened(s);
+    nav.push({name: s});
+  };
   const inward = () => {
-    if (at.level === 0 && opensScreen(at.section)) nav.push({name: at.section});
+    if (at.level === 0 && opensScreen(at.section)) openScreen(at.section);
     else if (input) setAt(enter(at, input));
   };
   useTVEventHandler((e) => {
@@ -233,7 +239,7 @@ export function Preferences() {
                       onBlur={() => held.onBlur(s)}
                       onPress={() =>
                         opensScreen(s)
-                          ? nav.push({name: s})
+                          ? openScreen(s)
                           : input && setAt(enter({level: 0, section: s}, input))
                       }
                     />

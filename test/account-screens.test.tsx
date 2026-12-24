@@ -465,6 +465,26 @@ describe('Settings’ levels', () => {
     expect(pushed()).toEqual([{name: 'credits'}]);
   });
 
+  // The pushed screen takes Settings down; Back draws it again.
+  test.each(['credits', 'whats-new', 'troubleshooting'])(
+    'Back from %s returns to the sections with it focused',
+    async (section) => {
+      const {model} = await appModel();
+      const shown = mount(model, <account.Preferences />);
+      fireEvent.press(await screen.findByTestId(`section-${section}`));
+      expect(pushed()).toEqual([{name: section}]);
+      shown.unmount();
+      mount(model, <account.Preferences />);
+      expect(await screen.findByTestId('settings-header')).toBeTruthy();
+      await waitFor(() => expect(preferred(`section-${section}`)).toBe(true));
+      expect(preferred('section-browsing')).toBe(false);
+      // Taken once: Settings opened afresh starts on its first section.
+      screen.unmount();
+      mount(model, <account.Preferences />);
+      await waitFor(() => expect(preferred('section-browsing')).toBe(true));
+    },
+  );
+
   test('the color grid opens on the current color and Left from its first column moves out', async () => {
     const {model, replica} = await appModel(profiles[1]);
     await poke(replica, (db) => db.run("UPDATE account SET color = '#2E5B8A' WHERE name = 'Sam'"));
