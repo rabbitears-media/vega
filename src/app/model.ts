@@ -14,6 +14,7 @@ import {
 import type {Reporter} from '@rabbit-ears/core/report';
 import {ProfileMemory, moveDevice} from './account';
 import {PLATFORM} from './link';
+import {ServerCheck} from './reach';
 import type {Folder} from '../sync/db';
 import {SyncSession} from '../sync/session';
 import type {Found} from './server';
@@ -69,6 +70,11 @@ export class AppModel {
   private token: string | undefined;
   private client: Api | undefined;
   private listeners = new Set<() => void>();
+  /** Proves answers by the server's id in the kept Me, which sign-in and each read of /me keep. */
+  private check = new ServerCheck({
+    fetch: (req) => this.send(req),
+    serverId: () => this.me?.serverKey?.serverId,
+  });
 
   constructor(private o: ModelOptions) {}
 
@@ -279,7 +285,7 @@ export class AppModel {
     this.token = token;
     this.client = createApi({
       baseUrl: base + API_BASE,
-      fetch: this.fetch(),
+      fetch: this.o.reporter.wrap(this.check.wrap(base)),
       tokens: {get: () => this.token},
       identity: this.identity,
     });
@@ -288,8 +294,11 @@ export class AppModel {
   private identity = () => ({deviceModel: this.o.deviceModel});
 
   private fetch() {
-    const base = this.o.fetch ?? ((req: Request) => globalThis.fetch(req));
-    return this.o.reporter.wrap(base);
+    return this.o.reporter.wrap((req) => this.send(req));
+  }
+
+  private send(req: Request): Promise<Response> {
+    return this.o.fetch ? this.o.fetch(req) : globalThis.fetch(req);
   }
 
   private async openSession() {
@@ -299,6 +308,7 @@ export class AppModel {
       api: this.api,
       base: this.base!,
       token: this.token!,
+      stands: () => this.check.stands(this.base!),
       signOut: () => this.signOut(),
       notice: (m) => this.tell(m),
       report: (c, e) => this.o.reporter.report(c, e),

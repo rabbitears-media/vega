@@ -15,6 +15,8 @@ interface SessionOptions {
   /** The server's origin. */
   base: string;
   token: string;
+  /** Throws, as a failed connection does, unless whatever answered at base is the server. */
+  stands?(): Promise<void>;
   signOut(): Promise<void>;
   /** What the person should read: a rejected change, the queue lost, the server too new. */
   notice(message: string): void;
@@ -88,6 +90,7 @@ export class SyncSession {
         const status = await o.folder.download(url, name, {Authorization: `Bearer ${o.token}`});
         if (status !== 200) {
           await o.folder.remove(name).catch(() => {});
+          await o.stands?.();
           throw new ApiError(
             'The snapshot failed.',
             status,
