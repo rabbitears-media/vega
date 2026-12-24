@@ -1,5 +1,7 @@
 // Replicas for unit tests: the server's real snapshot of its seeded test
 // fixture, and sync schema 1 with rows written in, as adopted from a snapshot.
+// A fixture is of the server release the core package pins, or of an older
+// one still synced with, whose resources are `replica-<release>/`.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -7,15 +9,17 @@ import type {Db} from '../../src/sync/db';
 import {Changes, Replica, type Key} from '../../src/sync/replica';
 import {nodeDb, nodeFolder} from './node-folder';
 
-const resources = path.join(__dirname, '..', 'resources', 'replica');
+/** The older server releases a fixture can be of. */
+export type Release = '0.58.0';
+
+const resourcesOf = (release?: Release) =>
+  path.join(__dirname, '..', 'resources', release ? `replica-${release}` : 'replica');
 
 /** uid.N(n) as the server's tests write it, as its canonical string. */
 export const uid = (n: number) => `00000000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 
 /** uid.N(n) as a SQL blob literal. */
 export const sqlId = (n: number) => `x'00000000000070008000${n.toString(16).padStart(12, '0')}'`;
-
-const resource = (name: string) => fs.readFileSync(path.join(resources, name), 'utf8');
 
 /** Runs each statement of sql, which ends each with a semicolon at the end of a line. */
 async function script(db: Db, sql: string) {
@@ -29,9 +33,13 @@ async function script(db: Db, sql: string) {
 /**
  * Stores what each item shows under the server's metadata settings, as the
  * server does on each write: what the shipped views it deprecated still
- * answer from the rows written.
+ * answer from the rows written. A release without the tables has none to store.
  */
 async function storeShown(db: Db) {
+  const [held] = await db.all(
+    "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = 'shown_metadata'",
+  );
+  if (!Number(held.n)) return;
   for (const t of ['shown_metadata', 'shown_genre', 'shown_credit', 'shown_keyword'])
     await db.run(`DELETE FROM ${t}`);
   await db.run(
@@ -47,6 +55,15 @@ async function storeShown(db: Db) {
 export class Fixture {
   readonly folder = nodeFolder();
   private opened: Replica[] = [];
+  private resources: string;
+
+  constructor(readonly release?: Release) {
+    this.resources = resourcesOf(release);
+  }
+
+  private resource(name: string) {
+    return fs.readFileSync(path.join(this.resources, name), 'utf8');
+  }
 
   async open(): Promise<Replica> {
     const r = new Replica(this.folder);
@@ -60,7 +77,7 @@ export class Fixture {
     const name = `served-${this.opened.length}-${Math.random()}.part`;
     fs.writeFileSync(
       this.folder.path(name),
-      zlib.gunzipSync(fs.readFileSync(path.join(resources, 'snapshot.sqlite.gz'))),
+      zlib.gunzipSync(fs.readFileSync(path.join(this.resources, 'snapshot.sqlite.gz'))),
     );
     return name;
   }
@@ -76,8 +93,8 @@ export class Fixture {
   ): Promise<string> {
     const name = `v1-${Math.random()}.part`;
     const db = nodeDb(this.folder.path(name));
-    await script(db, resource('v1.sql'));
-    if (sample) await script(db, resource('sample.sql'));
+    await script(db, this.resource('v1.sql'));
+    if (sample) await script(db, this.resource('sample.sql'));
     else {
       await db.run(`INSERT INTO replica_meta VALUES (1, 1, ${sqlId(7)})`);
       await db.run("INSERT INTO server_info VALUES (1, 'Home', 'remote', 'only')");
