@@ -6,6 +6,7 @@
 import {ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {isId, quote, type Db, type Value} from './db';
 import {stored} from './people';
+import {standsIn} from './shown';
 import {CHANGES_QUEUED} from './queue';
 import {Changes, SCHEMAS, type Replica, type Written} from './replica';
 import {API_VERSION} from './version';
@@ -43,9 +44,9 @@ interface Held {
 
 export class SyncEngine {
   /**
-   * The server does not sync with this build: its ranges leave out this API
-   * version or the replica's schema. The replica stays readable; nothing is
-   * sent or read again by this engine.
+   * The server does not sync with this build: its ranges leave out the
+   * replica's schema, or begin after this API version. The replica stays
+   * readable; nothing is sent or read again by this engine.
    */
   unsupported = false;
   ranges: Schemas['SyncRanges'] | undefined;
@@ -156,6 +157,14 @@ export class SyncEngine {
         continue;
       }
       if (page.version === undefined) throw new SyncFailure('a diff without a version');
+      const named = [
+        ...(page.tables ?? []).map((t) => t.name),
+        ...(page.tombstones ?? []).map((t) => t.table),
+      ];
+      if (await this.o.replica.read((db) => standsIn(db, named))) {
+        await this.adopt(held.schema);
+        continue;
+      }
       const version = page.version;
       if (!(await this.o.replica.write((db) => apply(page, version, db)))) return false;
       if (page.cursor === undefined) return true;
@@ -239,13 +248,15 @@ const sleep = (ms: number, signal: AbortSignal) =>
     });
   });
 
+/**
+ * A server older than this build still serves its replica, which reads with
+ * what replica.ts makes up for, though it replays none of this build's actions.
+ */
 function supports(ranges: Schemas['SyncRanges'], schema: number): boolean {
-  const api = numbers(API_VERSION);
   return (
     ranges.schemaMin <= schema &&
     schema <= ranges.schemaMax &&
-    compare(api, numbers(ranges.apiMin)) >= 0 &&
-    compare(numbers(ranges.apiMax), api) >= 0
+    compare(numbers(API_VERSION), numbers(ranges.apiMin)) >= 0
   );
 }
 

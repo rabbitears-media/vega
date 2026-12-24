@@ -77,6 +77,7 @@ export class SyncSession {
         if (f.kind === 'done') return;
         // Once, so the pull reads the ranges that say what to update; ranges that
         // still take this build would only meet the same actions again, with no wait.
+        if (f.kind === 'unsupported' && refused) session.told(true);
         if (f.kind !== 'unsupported' || refused) throw new Error('Actions wait unsent.');
         refused = true;
       },
@@ -146,8 +147,9 @@ export class SyncSession {
   }
 
   private toldUnsupported = false;
-  private told() {
-    if (!this.engine.unsupported || this.toldUnsupported) return;
+  /** Says once what to update, when the engine stopped or, with refused, the server replays none of this build's actions. */
+  private told(refused = false) {
+    if (!(this.engine.unsupported || refused) || this.toldUnsupported) return;
     this.toldUnsupported = true;
     this.o.notice(
       this.engine.serverOlder

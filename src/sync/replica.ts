@@ -10,6 +10,7 @@
 // profile.
 import {Db, Folder, scalar} from './db';
 import * as people from './people';
+import * as standIns from './shown';
 import {SHIPPED_SCHEMA} from './shipped';
 
 export type Group =
@@ -297,6 +298,7 @@ export class Replica {
           await file.run('CREATE TABLE sync_state (version INTEGER NOT NULL, cursor TEXT)');
           await file.run('INSERT INTO sync_state VALUES (?, NULL)', [version]);
           await people.install(file);
+          await standIns.install(file);
           await prepare(file);
           await file.run('COMMIT');
           await file.close();
@@ -468,6 +470,7 @@ export class Replica {
       await db.run(`ATTACH DATABASE '${this.folder.path(QUEUE).replace(/'/g, "''")}' AS queue`);
       await db.run('BEGIN IMMEDIATE');
       await people.install(db);
+      await standIns.install(db);
       await db.run('COMMIT');
     } catch (e) {
       await db.run('ROLLBACK').catch(() => {});
