@@ -85,8 +85,7 @@ export async function readPlaylists(
          (SELECT ${uuid('c.id')} FROM cover c WHERE c.playlist_id = p.id AND (c.item_id IS NULL
             OR EXISTS (SELECT 1 FROM playlist_entry ce WHERE ce.playlist_id = p.id AND ce.item_id = c.item_id)
               AND ${seen('c.item_id')})) AS cover_id,
-         (SELECT o.name FROM account_card o WHERE o.id = p.owner_id AND EXISTS (
-            SELECT 1 FROM account_visible av WHERE av.profile_id = ${ME} AND av.account_id = o.id)) AS owner_name
+         (SELECT o.name FROM account_card o WHERE o.id = p.owner_id) AS owner_name
        FROM playlist p
        WHERE (? IS NULL OR p.id = unhex(?, '-'))
          AND (p.owner_id = ${ME} OR p.id IN (SELECT playlist_id FROM profile_playlist WHERE account_id = ${ME}))
