@@ -13,6 +13,8 @@
 - Never edit `src/sync/shipped.ts` or `test/resources/replica/`; `make
   generate` writes them. The app may assume the API of the core package's
   version, which `API_VERSION` in `src/sync/version.ts` repeats.
+- A server release that changes the sync schema needs `make generate` run
+  against that server.
 - Replica reads bind an id with `ID` and read one with `uuid()` from
   `src/sync/db.ts`: the device's SQLite driver garbles BLOBs and cannot bind
   them, and the unit tests' driver refuses them the same way.
