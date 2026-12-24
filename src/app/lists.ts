@@ -845,6 +845,17 @@ export interface OccasionTitle {
   progress?: number;
 }
 
+/**
+ * The movies and shows of the occasion a one-row `o (id)` holds: those it
+ * names and those of its keywords, less those it excludes.
+ */
+export const OCCASION_MEMBERS = `SELECT om.id FROM o CROSS JOIN item om
+  WHERE om.kind IN ('movie','show')
+    AND om.id NOT IN (SELECT ox.item_id FROM occasion_exclusion ox WHERE ox.occasion_id = o.id)
+    AND (om.id IN (SELECT oa.item_id FROM occasion_item oa WHERE oa.occasion_id = o.id)
+      OR om.id IN (SELECT ik.item_id FROM item_keyword_shown ik
+        JOIN occasion_keyword ok ON ok.keyword_id = ik.keyword_id WHERE ok.occasion_id = o.id))`;
+
 /** Every title the profile may browse in the occasion, by title, a page from `offset`. */
 export async function readOccasionTitles(
   replica: Replica,
@@ -855,15 +866,14 @@ export async function readOccasionTitles(
 ): Promise<OccasionTitle[]> {
   const rows = await replica.read((db) =>
     db.all(
-      `${WITH_ME}
+      `${WITH_ME}, o AS (SELECT id FROM occasion WHERE id = unhex(?, '-'))
        SELECT ${uuid('i.id')} AS id, i.kind, ${NAME} AS title,
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id = i.id) AS poster_url,
          w.watched AS watched, w.position_ms AS position_ms, m.runtime_minutes AS runtime_minutes
        FROM item i
        LEFT JOIN item_shown m ON m.item_id = i.id
        LEFT JOIN watch_state w ON w.account_id = ${ME} AND w.item_id = i.id
-       WHERE i.id IN (SELECT item_id FROM occasion_member WHERE occasion_id = unhex(?, '-'))
-         AND ${seen('i.id')}
+       WHERE i.id IN (${OCCASION_MEMBERS}) AND ${seen('i.id')}
        ORDER BY COALESCE(NULLIF(i.sort_title, ''), ${NAME}) COLLATE NOCASE, i.id
        LIMIT ? OFFSET ?`,
       [profileId, occasionId, limit, offset],

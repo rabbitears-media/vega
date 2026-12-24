@@ -1,14 +1,14 @@
-// Item files and music are computed here from the replica's tables. The
-// server's views of them still ship, so each result must equal its view's on
-// the server's snapshot of its test fixture and on fixtures that reach what
+// Item files, occasions and music are computed here from the replica's tables.
+// The server's views of them still ship, so each result must equal its view's
+// on the server's snapshot of its test fixture and on fixtures that reach what
 // that snapshot does not.
 import {ITEM_FILE} from '../src/app/item-file';
-import {TITLE_COLUMNS} from '../src/app/lists';
+import {OCCASION_MEMBERS, TITLE_COLUMNS, readOccasionTitles} from '../src/app/lists';
 import {ALL, MusicCatalog} from '../src/app/music';
 import {ID, uuid} from '../src/sync/db';
 import type {Replica} from '../src/sync/replica';
 import {FakeServer} from './support/fake-server';
-import {Fixture} from './support/fixture';
+import {Fixture, uid} from './support/fixture';
 import {musicReplica} from './music-support';
 
 let fixture: Fixture;
@@ -145,4 +145,43 @@ test('a play-order row names its song’s artist and album, and its album’s ar
         r.album_artist_shipped,
       ]);
   }
+});
+
+test('an occasion’s titles are those occasion_member holds', async () => {
+  const replica = await snapshot();
+  const occasions = await column(replica, `SELECT ${uuid('id')} FROM occasion`);
+  let members = 0;
+  for (const occasion of [...occasions, uid(4040)]) {
+    const shipped = await column(
+      replica,
+      `SELECT ${uuid('item_id')} FROM occasion_member WHERE occasion_id = ${ID} ORDER BY item_id`,
+      [occasion],
+    );
+    expect([
+      occasion,
+      await column(
+        replica,
+        `WITH o AS (SELECT id FROM occasion WHERE id = ${ID}) SELECT ${uuid(
+          'id',
+        )} FROM (${OCCASION_MEMBERS}) ORDER BY id`,
+        [occasion],
+      ),
+    ]).toEqual([occasion, shipped]);
+    members += shipped.length;
+    for (const profile of await profiles(replica)) {
+      replica.profile = profile;
+      const titles = await readOccasionTitles(replica, profile, occasion, 1000, 0);
+      expect(titles.map((t) => t.id).sort()).toEqual(
+        await column(
+          replica,
+          `SELECT ${uuid(
+            'item_id',
+          )} AS id FROM occasion_member WHERE occasion_id = ${ID} AND item_id IN ` +
+            `(SELECT item_id FROM profile_item WHERE account_id = ${ID}) ORDER BY id`,
+          [occasion, profile],
+        ),
+      );
+    }
+  }
+  expect(members).toBeGreaterThan(3);
 });
