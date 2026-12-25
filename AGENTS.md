@@ -13,6 +13,8 @@
 - Never edit `src/sync/shipped.ts`, `test/resources/replica/` or
   `test/resources/replay-surface.json`; `make generate` writes the first
   two, `make replay-surface` the last, from the core package's spec.
+  `test/resources/possessive.json` is the server's
+  `fixtures/possessive.json`; `make possessive-cases` copies it.
 - The app may assume the API of the core package's version, which
   `API_VERSION` in `src/sync/version.ts` repeats and `make core` sets.
 - Each batch of queued actions claims `REPLAY_VERSION` instead: the oldest
