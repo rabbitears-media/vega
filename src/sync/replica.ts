@@ -10,6 +10,7 @@
 // profile.
 import {Db, Folder, scalar} from './db';
 import * as people from './people';
+import * as segments from './segments';
 import * as standIns from './shown';
 import {SHIPPED_SCHEMA} from './shipped';
 
@@ -297,6 +298,7 @@ export class Replica {
           await file.run('BEGIN IMMEDIATE');
           await file.run('CREATE TABLE sync_state (version INTEGER NOT NULL, cursor TEXT)');
           await file.run('INSERT INTO sync_state VALUES (?, NULL)', [version]);
+          await segments.install(file);
           await people.install(file);
           await standIns.install(file);
           await prepare(file);
@@ -469,6 +471,7 @@ export class Replica {
       // A literal, not a binding: the device's driver is only known to take one here.
       await db.run(`ATTACH DATABASE '${this.folder.path(QUEUE).replace(/'/g, "''")}' AS queue`);
       await db.run('BEGIN IMMEDIATE');
+      await segments.install(db);
       await people.install(db);
       await standIns.install(db);
       await db.run('COMMIT');

@@ -1,5 +1,5 @@
 {
-  "version": "0.59.0",
+  "version": "0.60.0",
   "operations": {
     "addPlaylistEntries": {
       "method": "POST",
@@ -2560,6 +2560,14 @@
                   "pattern": "^#[0-9A-F]{6}$",
                   "type": "string"
                 },
+                "creditsSkip": {
+                  "enum": [
+                    "button",
+                    "auto",
+                    "off"
+                  ],
+                  "type": "string"
+                },
                 "hideKidsContent": {
                   "type": "boolean"
                 },
@@ -2588,6 +2596,14 @@
                   },
                   "maxItems": 5,
                   "type": "array"
+                },
+                "introSkip": {
+                  "enum": [
+                    "button",
+                    "auto",
+                    "off"
+                  ],
+                  "type": "string"
                 },
                 "skipBackSeconds": {
                   "enum": [
