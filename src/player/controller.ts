@@ -15,6 +15,7 @@ import {
   type Quality,
   type Stream,
 } from '@rabbit-ears/core/quality';
+import {skipMode, Skips, skipTo, type Segment} from '@rabbit-ears/core/segments';
 import {
   caption,
   programOverMs,
@@ -98,6 +99,8 @@ interface SharedTogether {
 }
 
 const REPORT_MS = 10_000;
+/** How often the player looks for a segment at the playhead. */
+const SEGMENT_MS = 250;
 /** setTimeout's longest wait; a later instant is read again when the station is next tuned. */
 const MAX_TIMER = 2 ** 31 - 1;
 
@@ -127,12 +130,18 @@ export class PlayerController {
   notice: string | undefined;
   /** The handoff question, as "Playing on Living Room at 41:12". */
   asking: string | undefined;
+  /** The segment whose Skip control shows: Skip Intro or Skip Credits. */
+  segment: Segment | undefined;
 
   private session: PlaybackSession | undefined;
   private start: Start;
   private cues: Cue[] = [];
   private cueLoads = 0;
   private reporter: ReturnType<typeof setInterval> | undefined;
+  /** One playback's segments, read with its file; a restart is the same playback. */
+  private skips: Skips | undefined;
+  private segmentClock: ReturnType<typeof setInterval> | undefined;
+  private fileDurationMs: number | undefined;
   private wake: ReturnType<typeof setTimeout> | undefined;
   private onNow: OnAir | undefined;
   private sync: Sync | undefined;
@@ -212,10 +221,23 @@ export class PlayerController {
   seek(ms: number) {
     if (this.live || !this.stream) return;
     const out = this.o.output;
-    out.seek(Math.max(0, Math.min(ms, out.durationMs() ?? ms)));
+    const to = Math.max(0, Math.min(ms, out.durationMs() ?? ms));
+    // A segment the viewer seeks into shows its Skip control, and auto leaves it.
+    this.skips?.seeked(to);
+    out.seek(to);
     out.play();
     this.sync?.local();
+    this.atSegment();
     this.changed();
+  }
+
+  /** The Skip control: a seek like the viewer's, which Watch together's members follow. */
+  skipSegment(s = this.segment) {
+    if (!s) return;
+    const d = this.o.output.durationMs() ?? this.fileDurationMs ?? Infinity;
+    this.o.output.seek(skipTo(s, d, !!this.together));
+    this.sync?.local();
+    this.showSegment(undefined);
   }
 
   async selectSubtitles(choice: SubtitleChoice) {
@@ -247,6 +269,8 @@ export class PlayerController {
     this.upNext = undefined;
     this.next = undefined;
     this.cues = [];
+    this.skips = undefined;
+    this.segment = undefined;
     this.phase = 'starting';
     this.changed();
     try {
@@ -283,6 +307,7 @@ export class PlayerController {
     this.stopped = true;
     this.phase = 'closed';
     clearTimeout(this.wake);
+    clearInterval(this.segmentClock);
     this.offLive?.();
     this.answered?.(undefined);
     const shared = this.o.shared;
@@ -314,6 +339,7 @@ export class PlayerController {
     // A Watch together waits held for its shared state to start it.
     await this.load(stream, !!this.together);
     this.reporter ??= setInterval(() => this.bg(this.tick()), REPORT_MS);
+    this.segmentClock ??= setInterval(() => this.atSegment(), SEGMENT_MS);
     if (this.together) this.follow();
     this.bg(this.loadTracks(stream));
   }
@@ -352,6 +378,30 @@ export class PlayerController {
     ).catch(() => undefined);
     this.subtitleTracks = (file?.tracks ?? []).filter((t) => t.kind === 'subtitle' && !t.forced);
     this.chapters = chapterList(file?.chapters ?? []);
+    this.fileDurationMs = file?.durationMs;
+    // Read as the player meets each, so a change of mode applies at once.
+    this.skips ??= new Skips(
+      file?.segments ?? [],
+      (kind) => skipMode(this.o.profile, kind),
+      () => !!this.together,
+    );
+    this.changed();
+  }
+
+  /** The Skip control while the playhead is in a segment, or auto's skip. */
+  private atSegment() {
+    const out = this.o.output;
+    // Until the player has the media its position is not the stream's.
+    if (!this.skips || this.stopped || this.live || this.phase !== 'playing' || !this.loaded)
+      return;
+    const {show, skip} = this.skips.at(out.positionMs(), out.durationMs() ?? this.fileDurationMs);
+    if (skip) this.skipSegment(skip);
+    else this.showSegment(show);
+  }
+
+  private showSegment(s: Segment | undefined) {
+    if (s?.id === this.segment?.id) return;
+    this.segment = s;
     this.changed();
   }
 
@@ -467,6 +517,7 @@ export class PlayerController {
   }
 
   private async ended() {
+    this.showSegment(undefined);
     if (this.session?.station) {
       await this.endSession();
       if (this.stopped) return;
@@ -492,6 +543,8 @@ export class PlayerController {
   private async endSession(at = this.phase === 'playing' ? this.o.output.positionMs() : undefined) {
     clearInterval(this.reporter);
     this.reporter = undefined;
+    clearInterval(this.segmentClock);
+    this.segmentClock = undefined;
     const s = this.session;
     this.session = undefined;
     if (!s?.stream) return;
@@ -721,6 +774,8 @@ export class PlayerController {
   private async moved(sessionId: string) {
     clearInterval(this.reporter);
     this.reporter = undefined;
+    clearInterval(this.segmentClock);
+    this.segmentClock = undefined;
     this.session = undefined;
     const to = await ok(
       this.o.api.GET('/playback/sessions/{sessionId}', {params: {path: {sessionId}}}),

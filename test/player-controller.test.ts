@@ -919,3 +919,220 @@ test('a Watch Together’s bar is the player’s own, never a guess', async () =
   await opened;
   await c.close();
 });
+
+// Skip Intro and Skip Credits ---------------------------------------------
+
+const INTRO = {id: uid(801), kind: 'intro', startMs: 0, endMs: 60_000, source: 'audio'};
+// Ending 2 s before the file's 3_600_000.
+const CREDITS = {
+  id: uid(802),
+  kind: 'credits',
+  startMs: 3_500_000,
+  endMs: 3_598_000,
+  source: 'audio',
+};
+const MIDDLE = {
+  id: uid(803),
+  kind: 'credits',
+  startMs: 1_000_000,
+  endMs: 1_100_000,
+  source: 'chapter',
+};
+
+/** The player on a file with segments, by the profile's modes, its clock faked. */
+async function segmented(
+  segments: object[] | undefined,
+  profile: Record<string, unknown> = {},
+  more: Partial<ConstructorParameters<typeof PlayerController>[0]> = {},
+  params: Params = {},
+) {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const s = setup(params, profile, more);
+  s.server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: [], segments}}));
+  s.server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  s.server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'movie', title: 'Movie 12'},
+  }));
+  await s.c.open();
+  await settle();
+  return s;
+}
+
+/** The playhead moves to ms and the player looks, as it does a few times a second. */
+const playTo = async (s: {output: FakeOutput}, ms: number) => {
+  s.output.position = ms;
+  jest.advanceTimersByTime(250);
+  await settle();
+};
+
+test('in a segment the player offers its Skip control, which skips to its end', async () => {
+  const s = await segmented([INTRO, MIDDLE, CREDITS]);
+  const {output, c} = s;
+  await playTo(s, 5_000);
+  expect(c.segment).toMatchObject({kind: 'intro'});
+  c.skipSegment();
+  expect(output.seeks.at(-1)).toBe(60_000);
+  expect(c.segment).toBeUndefined();
+  await playTo(s, 1_050_000);
+  expect(c.segment).toMatchObject({kind: 'credits'});
+  c.skipSegment();
+  expect(output.seeks.at(-1)).toBe(1_100_000);
+  await playTo(s, 1_100_000);
+  expect(c.segment).toBeUndefined();
+  await c.close();
+});
+
+test('skipping credits that run to the end ends playback, so Up next follows', async () => {
+  const s = await segmented([CREDITS]);
+  const {output, c} = s;
+  await playTo(s, 3_550_000);
+  expect(c.segment).toMatchObject({kind: 'credits'});
+  c.skipSegment();
+  expect(output.seeks.at(-1)).toBe(3_600_000);
+  output.emit('ended');
+  await settle();
+  expect(c.phase).toBe('up-next');
+  expect(c.upNext?.title).toBe('Movie 12');
+  // What plays next is a playback of its own, with its own file's segments.
+  s.server.on(`GET /items/${uid(12)}`, () => ({body: item(12)}));
+  s.server.on(`GET /profiles/${uid(1)}/up-next/${uid(12)}`, () => ({status: 204}));
+  s.server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: [], segments: [INTRO]}}));
+  await c.playNext();
+  await settle();
+  await playTo(s, 5_000);
+  expect(c.segment).toMatchObject({kind: 'intro'});
+  await c.close();
+});
+
+test('credits left to run take their Skip control away as playback ends', async () => {
+  const s = await segmented([CREDITS]);
+  await playTo(s, 3_590_000);
+  expect(s.c.segment).toMatchObject({kind: 'credits'});
+  s.output.emit('ended');
+  await settle();
+  expect(s.c.segment).toBeUndefined();
+  await s.c.close();
+});
+
+test('auto skips a segment once by itself; one the viewer seeks into shows its Skip control', async () => {
+  const s = await segmented([INTRO, MIDDLE, CREDITS], {introSkip: 'auto', creditsSkip: 'auto'});
+  const {output, c} = s;
+  // Play starts in the intro.
+  await playTo(s, 0);
+  expect(output.seeks).toEqual([60_000]);
+  expect(c.segment).toBeUndefined();
+  c.seek(20_000);
+  expect(c.segment).toMatchObject({kind: 'intro'});
+  await playTo(s, 21_000);
+  expect(output.seeks).toEqual([60_000, 20_000]);
+  // Credits it plays into are skipped, once.
+  await playTo(s, 1_000_500);
+  expect(output.seeks.at(-1)).toBe(1_100_000);
+  output.position = 1_050_000;
+  await playTo(s, 1_050_000);
+  expect(output.seeks.at(-1)).toBe(1_100_000);
+  expect(c.segment).toMatchObject({kind: 'credits'});
+  // Credits the viewer seeks into before play reaches them are theirs too.
+  c.seek(3_550_000);
+  await playTo(s, 3_551_000);
+  expect(output.seeks.at(-1)).toBe(3_550_000);
+  expect(c.segment).toMatchObject({id: CREDITS.id});
+  await c.close();
+});
+
+test('off shows nothing and skips nothing, each kind by its own setting', async () => {
+  const s = await segmented([INTRO, MIDDLE], {introSkip: 'off'});
+  await playTo(s, 5_000);
+  expect(s.c.segment).toBeUndefined();
+  await playTo(s, 1_050_000);
+  expect(s.c.segment).toMatchObject({kind: 'credits'});
+  expect(s.output.seeks).toEqual([]);
+  await s.c.close();
+});
+
+test('a file without segments, as while the server setting is off, offers no skip', async () => {
+  const s = await segmented(undefined, {introSkip: 'auto'});
+  await playTo(s, 5_000);
+  expect(s.c.segment).toBeUndefined();
+  expect(s.output.seeks).toEqual([]);
+  await s.c.close();
+});
+
+test('a profile’s change of mode applies to the playback under way', async () => {
+  const profile: Record<string, unknown> = {};
+  const s = await segmented([INTRO], profile);
+  await playTo(s, 5_000);
+  expect(s.c.segment).toMatchObject({kind: 'intro'});
+  // As savePreferences changes the model's profile.
+  const p = (s.c as unknown as {o: {profile: Record<string, unknown>}}).o.profile;
+  p.introSkip = 'off';
+  await playTo(s, 6_000);
+  expect(s.c.segment).toBeUndefined();
+  await s.c.close();
+});
+
+test('in a Watch Together auto shows the Skip control instead, and a skip moves everyone', async () => {
+  const wt = {
+    id: uid(90),
+    itemId: uid(11),
+    status: 'started',
+    started: true,
+    members: [],
+    playing: true,
+    positionMs: 0,
+    effectivePositionMs: 0,
+    version: 3,
+    serverTimeMs: Date.now(),
+    effectiveAtMs: Date.now(),
+  };
+  const sent: string[] = [];
+  const shared = {
+    current: wt as never,
+    ending: undefined,
+    attach: () => ({local: () => sent.push('local'), ready() {}, stop() {}} as never),
+    detach() {},
+    leave: async () => {},
+    endForAll: async () => {},
+    subscribe: () => () => {},
+  };
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const s = setup({together: uid(90)}, {creditsSkip: 'auto'}, {shared});
+  s.server.on(`GET /watch-together/${uid(90)}`, () => ({body: wt}));
+  s.server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: [], segments: [CREDITS]}}));
+  s.server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  await s.c.open();
+  await settle();
+  await playTo(s, 3_550_000);
+  expect(s.output.seeks).toEqual([]);
+  expect(s.c.segment).toMatchObject({kind: 'credits'});
+  sent.length = 0;
+  s.c.skipSegment();
+  // A second short of the end, so each member's player reaches the end itself.
+  expect(s.output.seeks).toEqual([3_599_000]);
+  expect(sent).toEqual(['local']);
+  await s.c.close();
+});
+
+test('a restart is the same playback: its stream reads nothing as it loads, and auto skips nothing again', async () => {
+  const s = await segmented([INTRO], {introSkip: 'auto'});
+  const {server, output, c} = s;
+  await playTo(s, 0);
+  expect(output.seeks).toEqual([60_000]);
+  await playTo(s, 90_000);
+  server.on(`PUT /playback/sessions/${uid(201)}/network`, () => ({
+    body: {action: 'restart', stream: stream(201, {positionMs: 90_000})},
+  }));
+  const release = holdLoad(output);
+  const picked = c.selectQuality(1);
+  await settle();
+  // The new stream reads 0, in the intro, until it has moved to where it starts.
+  jest.advanceTimersByTime(1000);
+  await settle();
+  expect(c.segment).toBeUndefined();
+  release();
+  await picked;
+  await playTo(s, 30_000);
+  expect(output.seeks).toEqual([60_000]);
+  expect(c.segment).toMatchObject({kind: 'intro'});
+  await c.close();
+});
