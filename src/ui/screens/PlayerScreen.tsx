@@ -5,6 +5,7 @@
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
 import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
+import {SKIP_LABEL} from '@rabbit-ears/core/segments';
 import React, {useCallback, useEffect, useReducer, useRef, useState} from 'react';
 import {BackHandler, Text, View} from 'react-native';
 import {savePreferences} from '../../app/account';
@@ -25,6 +26,8 @@ import {
   QualityButton,
   Scrim,
   SeekBar,
+  SkipControl,
+  SkipGap,
   StationPause,
   Tag,
   qualityHeading,
@@ -74,6 +77,8 @@ export function PlayerScreen({params}: {params: Params}) {
   const held = useRef<{key: string; timer: ReturnType<typeof setTimeout>}>(undefined);
   const [autoplay, setAutoplay] = useState(model.profile?.autoplay !== false);
   const onBar = useRef(true);
+  /** The Skip control holds focus. */
+  const onSkip = useRef(false);
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -196,11 +201,19 @@ export function PlayerScreen({params}: {params: Params}) {
   }, []);
 
   const profile = model.profile;
+  const controls = shown || popup || strip || target !== undefined || output.paused();
+  // A scrub, the chapter strip, a menu, Up next and the leave question have the screen.
+  const segment =
+    c.phase === 'playing' && target === undefined && !strip && !popup && !c.upNext && !leaving
+      ? c.segment
+      : undefined;
   useTVEventHandler((e: HWEvent) => {
     if (e.eventKeyAction === 1) {
       if (held.current?.key === e.eventType) release();
       return;
     }
+    // Over hidden controls Select skips, leaving them hidden.
+    if (e.eventType === 'select' && onSkip.current && !controls) return;
     poke();
     if (popup || leaving || c.upNext || c.error || strip) return;
     const behind = (profile?.skipBackSeconds ?? 10) * 1000;
@@ -228,7 +241,6 @@ export function PlayerScreen({params}: {params: Params}) {
   const position = c.positionMs;
   const cue = c.cue(position);
   const stream = c.stream;
-  const controls = shown || popup || strip || target !== undefined || output.paused();
   useReady(
     c.phase === 'playing' && c.rolling && (output.paused() ? 'player paused' : 'player playing'),
   );
@@ -331,6 +343,7 @@ export function PlayerScreen({params}: {params: Params}) {
                 )}
               </View>
             ) : null}
+            {segment ? <SkipGap /> : null}
             <SeekBar
               positionMs={position}
               durationMs={c.durationMs}
@@ -363,6 +376,15 @@ export function PlayerScreen({params}: {params: Params}) {
             ) : null}
           </View>
         </View>
+      ) : null}
+      {segment ? (
+        <SkipControl
+          title={SKIP_LABEL[segment.kind]}
+          preferred={!controls}
+          onPress={() => c.skipSegment()}
+          onFocus={() => (onSkip.current = true)}
+          onBlur={() => (onSkip.current = false)}
+        />
       ) : null}
       {c.together?.hold ? <WaitingCard devices={c.together.hold.devices} /> : null}
       {shared?.pausedNotice ?? shared?.leftNotice ? (
