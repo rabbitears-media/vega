@@ -43,7 +43,7 @@ function host(replica: Replica, extra: Partial<PrefsHost> = {}): PrefsHost {
 const stored = (replica: Replica) =>
   replica.read((db) =>
     db.all(
-      'SELECT hide_kids_content, no_autoplay, skip_forward_seconds, audio_language FROM account',
+      'SELECT hide_kids_content, no_autoplay, skip_forward_seconds, audio_language, intro_skip, credits_skip FROM account',
     ),
   );
 
@@ -55,9 +55,18 @@ test('a saved preference is in the replica at once and queued as the call that m
     hideKidsContent: true,
     skipForwardSeconds: 30,
     audioLanguage: 'jpn',
+    introSkip: 'auto',
+    creditsSkip: 'off',
   });
   expect(await stored(replica)).toEqual([
-    {hide_kids_content: 1, no_autoplay: 1, skip_forward_seconds: 30, audio_language: 'jpn'},
+    {
+      hide_kids_content: 1,
+      no_autoplay: 1,
+      skip_forward_seconds: 30,
+      audio_language: 'jpn',
+      intro_skip: 'auto',
+      credits_skip: 'off',
+    },
   ]);
   const [action] = await replica.read((db) =>
     db.all('SELECT operation_id, method, path, body FROM queue.action'),
@@ -72,6 +81,8 @@ test('a saved preference is in the replica at once and queued as the call that m
     hideKidsContent: true,
     skipForwardSeconds: 30,
     audioLanguage: 'jpn',
+    introSkip: 'auto',
+    creditsSkip: 'off',
   });
   expect(server.sent).toEqual([]);
   const read = await readProfile(h, avery);
@@ -81,7 +92,17 @@ test('a saved preference is in the replica at once and queued as the call that m
     skipForward: 30,
     skipBack: 10,
     audioLanguage: 'jpn',
+    introSkip: 'auto',
+    creditsSkip: 'off',
   });
+});
+
+test('a profile that never chose what intros and credits do shows the Skip button for both', async () => {
+  const replica = await fixture.v1(async (db) => account(db, 1, 'Avery'));
+  const never = {id: uid(1), name: 'Avery', kind: 'adult'} as Profile;
+  const both = {introSkip: 'button', creditsSkip: 'button'};
+  expect(await readProfile(host(replica), never)).toMatchObject(both);
+  expect(await readProfile({api: server.api()}, never)).toMatchObject(both);
 });
 
 test('an empty language blanks it, and Home rows keep the order saved', async () => {

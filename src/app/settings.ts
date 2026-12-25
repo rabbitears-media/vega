@@ -4,6 +4,7 @@
 // what the focused item opens, and takes focus when a row's choices open.
 import {language} from '@rabbit-ears/core/format';
 import {PALETTE} from '@rabbit-ears/core/data';
+import {SKIP_LABEL} from '@rabbit-ears/core/segments';
 import {
   SECTIONS,
   SKIPS,
@@ -15,6 +16,7 @@ import {
   type Preferences,
   type ProfileSettings,
   type Section,
+  type SkipMode,
 } from './account';
 import type {Profile} from './model';
 
@@ -64,6 +66,8 @@ export interface RowsInput {
   gravatar: boolean;
   remember: boolean;
   skipPin: boolean;
+  /** The server finds intros and credits, so Playback has Intros and Credits. */
+  skipSegments: boolean;
   household?: HouseholdPage;
   /** The library's languages; none until they load or when the server can't say. */
   languages?: {audio: string[]; subtitle: string[]};
@@ -100,6 +104,21 @@ const LANGUAGE_ROWS = {
 } as const;
 
 const named = (code?: string) => (code ? language(code) : 'Default');
+
+const SEGMENT_ROWS = {
+  'intro-skip': ['intro', 'introSkip'],
+  'credits-skip': ['credits', 'creditsSkip'],
+} as const;
+
+/** A segment kind's modes, each named as its choice reads. */
+const segmentModes = (kind: keyof typeof SKIP_LABEL): [SkipMode, string][] => [
+  ['button', `Show ${SKIP_LABEL[kind]}`],
+  ['auto', 'Skip automatically'],
+  ['off', 'Off'],
+];
+
+const modeName = (kind: keyof typeof SKIP_LABEL, mode: SkipMode) =>
+  segmentModes(kind).find(([m]) => m === mode)?.[1];
 
 /** A section's rows, as the existing rules offer them. */
 export function sectionRows(section: Section, i: RowsInput): SettingRow[] {
@@ -149,6 +168,25 @@ export function sectionRows(section: Section, i: RowsInput): SettingRow[] {
           detail: 'How far a click left on the remote jumps.',
           value: `${s.skipBack} seconds`,
         },
+        ...(i.skipSegments
+          ? [
+              {
+                key: 'intro-skip',
+                kind: 'choices' as const,
+                label: 'Intros',
+                detail: 'What the player does in a title’s intro, once the server has found it.',
+                value: modeName('intro', s.introSkip),
+              },
+              {
+                key: 'credits-skip',
+                kind: 'choices' as const,
+                label: 'Credits',
+                detail:
+                  'What the player does in the credits; skipping credits that run to the end goes on to what’s up next.',
+                value: modeName('credits', s.creditsSkip),
+              },
+            ]
+          : []),
         {
           key: 'audio-language',
           kind: 'choices',
@@ -241,6 +279,15 @@ export function rowChoices(row: string, i: RowsInput): Choice[] {
       label: `${n} seconds`,
       selected: n === s[current],
       patch: {[field]: n},
+    }));
+  }
+  if (row in SEGMENT_ROWS) {
+    const [kind, field] = SEGMENT_ROWS[row as keyof typeof SEGMENT_ROWS];
+    return segmentModes(kind).map(([mode, label]) => ({
+      key: `${row}-${mode}`,
+      label,
+      selected: mode === s[field],
+      patch: {[field]: mode},
     }));
   }
   if (row in LANGUAGE_ROWS) {
