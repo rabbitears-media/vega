@@ -34,6 +34,14 @@ test('it names the household this Fire TV is in, and signing in as someone else 
   expect(model.signOut).toHaveBeenCalled();
 });
 
+test('a name ending in s takes ’ alone, in the household line and on the PIN pad', () => {
+  const james = {id: uid(2), name: 'James', kind: 'adult', hasPin: true} as Profile;
+  mount({profiles: [james]}, 'The Riveras');
+  expect(screen.getByText('This Fire TV is in The Riveras’ household.')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('profile-James'));
+  expect(screen.getByText('Enter James’ PIN')).toBeTruthy();
+});
+
 test('a device without a household name says “your”', () => {
   mount({}, null);
   expect(screen.getByText('This Fire TV is in your household.')).toBeTruthy();
