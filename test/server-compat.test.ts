@@ -25,6 +25,7 @@ jest.setTimeout(60000);
 
 const RELEASES: (Release | undefined)[] = [undefined, '0.58.0'];
 const OLD_RANGES = {...RANGES, apiMax: '0.58.0'};
+const REPLAY_RANGES = {...RANGES, apiMax: REPLAY_VERSION};
 /** A server older than REPLAY_VERSION, which replays no batch this build sends. */
 const OLDER_RANGES = {...RANGES, apiMax: '0.57.0'};
 
@@ -213,6 +214,11 @@ describe('the server’s own snapshot', () => {
     ]);
     const titles = await readTitles(again, uid(0x65), {kind: 'movie'});
     expect(titles.length).toBeGreaterThan(0);
+    // What it lacks for Skip Intro reads as a server with the setting off sends it.
+    expect(
+      await again.read((db) => db.all('SELECT DISTINCT intro_skip, credits_skip FROM account')),
+    ).toEqual([{intro_skip: null, credits_skip: null}]);
+    expect(await again.read((db) => db.all('SELECT * FROM media_segment'))).toEqual([]);
   });
 
   test('of each release in turn replaces the other, and both read', async () => {
@@ -284,7 +290,7 @@ describe('a server older than this build', () => {
   });
 
   test('as new as the replay version, takes the changes made here and goes on syncing', async () => {
-    const f = fixture('0.58.0');
+    const f = fixture();
     const replica = await f.open();
     await replica.adopt(f.served());
     await poke(replica, (db) =>
@@ -299,22 +305,18 @@ describe('a server older than this build', () => {
     server.on('GET /sync/changes', () => ({
       body: {
         mode: 'diff',
-        ranges: OLD_RANGES,
+        ranges: REPLAY_RANGES,
         version: 900,
         tables: [
-          {
-            name: 'item_metadata',
-            columns: ['item_id', 'source', 'status', 'title'],
-            rows: [[uid(2), 'remote', 'matched', 'Retitled']],
-          },
+          {name: 'library', columns: ['id', 'name', 'kind'], rows: [[uid(1), 'Films', 'movies']]},
         ],
         tombstones: [],
       },
     }));
-    // As server 0.58.0 answers: a batch of an API it knows is run, any other refused.
+    // As a server of the replay version answers: a batch of an API it knows is run, any other refused.
     server.on('POST /sync/actions', (_url, body) => {
       const batch = body as {apiVersion: string; actions: {id: string}[]};
-      const known = batch.apiVersion === OLD_RANGES.apiMax;
+      const known = batch.apiVersion === REPLAY_RANGES.apiMax;
       return {
         body: {
           results: batch.actions.map((a) =>
@@ -337,11 +339,13 @@ describe('a server older than this build', () => {
     });
     await session.engine.catchUp();
     const left = await session.replica.read((db) => db.all('SELECT uuid FROM queue.action'));
-    const titles = await readTitles(session.replica, uid(0x65), {ids: [uid(2)]});
+    const movies = await session.replica.read((db) =>
+      db.all("SELECT name FROM library WHERE kind = 'movies'"),
+    );
     await session.end(false);
     expect(left).toEqual([]);
     expect(notices).toEqual([]);
-    expect(titles.map((t) => t.title)).toEqual(['Retitled']);
+    expect(movies).toEqual([{name: 'Films'}]);
   });
 
   test('older than the replay version, refuses the changes made here, which wait in the queue, and says to update it', async () => {
