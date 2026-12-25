@@ -23,7 +23,7 @@
             "message": "Form a name's possessive with possessive() from src/ui/possessive.ts."
           },
           {
-            "selector": "JSXExpressionContainer + JSXText[value=/^[’']s\\b/]",
+            "selector": "JSXExpressionContainer + JSXText[value=/^\\s*[’']s\\b/]",
             "message": "Form a name's possessive with possessive() from src/ui/possessive.ts."
           },
           {
