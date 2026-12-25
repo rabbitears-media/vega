@@ -578,19 +578,19 @@ test('household choice asks which household, their own first, and sends the one 
   render(
     <account.HouseholdChoiceScreen
       households={[
-        {id: uid(7), name: 'Avery'},
-        {id: uid(8), name: 'Jones'},
+        {id: uid(7), name: 'Avery’s house'},
+        {id: uid(8), name: 'The Joneses'},
       ]}
       choose={choose}
     />,
   );
   expect(screen.getByText('Which household is this Fire TV in?')).toBeTruthy();
-  expect(screen.getByLabelText('Avery’s household, yours')).toBeTruthy();
-  expect(screen.getByLabelText('Jones’ household, visiting')).toBeTruthy();
-  expect(screen.getByText('Avery’s household')).toBeTruthy();
-  expect(screen.getByText('Jones’ household')).toBeTruthy();
+  expect(screen.getByLabelText('Avery’s house, yours')).toBeTruthy();
+  expect(screen.getByLabelText('The Joneses, visiting')).toBeTruthy();
+  expect(screen.getByText('Avery’s house')).toBeTruthy();
+  expect(screen.getByText('The Joneses')).toBeTruthy();
   fireEvent.press(screen.getByTestId(`household-${uid(8)}`));
-  expect(choose).toHaveBeenCalledWith({id: uid(8), name: 'Jones'});
+  expect(choose).toHaveBeenCalledWith({id: uid(8), name: 'The Joneses'});
 });
 
 test('a household choice that fails stays on screen with the reason, ready to try again', async () => {

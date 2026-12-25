@@ -6,7 +6,7 @@ import type {Profile} from '../../app/model';
 import {Button, Focusable, FocusRow} from '../focus';
 import {Icon} from '../icon';
 import {useModel} from '../model-context';
-import {possessive} from '../possessive';
+import {householdLabel, possessive} from '../possessive';
 import {colors, type, sheet} from '../theme';
 import {useReady} from '../ready';
 import {Brand} from './Page';
@@ -59,7 +59,7 @@ export function WhoScreen() {
         </View>
       </View>
     );
-  const household = model.me?.household?.name;
+  const me = model.me;
   return (
     <View style={styles.page}>
       <View style={styles.brand}>
@@ -99,7 +99,9 @@ export function WhoScreen() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.household}>
           <Text style={styles.householdText}>
-            {`This Fire TV is in ${household ? possessive(household) : 'your'} household.`}
+            {`This Fire TV is in ${
+              me ? householdLabel(me.household, me.account.name) : 'your household'
+            }.`}
           </Text>
           <Button title="Sign in as someone else" onPress={() => model.signOut()} />
         </View>

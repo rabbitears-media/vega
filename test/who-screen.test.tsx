@@ -10,11 +10,17 @@ import {uid} from './support/fixture';
 const avery = {id: uid(1), name: 'Avery', kind: 'adult', hasPin: true} as Profile;
 const sam = {id: uid(3), name: 'Sam', kind: 'kid', hasPin: false} as Profile;
 
-function mount(extra: Partial<AppModel> = {}, household: string | null = 'Rivera') {
+const helgas = {id: uid(7), name: 'The Helgas', adultId: avery.id};
+
+/** me: the kept Me, its household and the signed-in account; null when none is kept. */
+function mount(
+  extra: Partial<AppModel> = {},
+  me: {household?: typeof helgas; account: Profile} | null = {household: helgas, account: avery},
+) {
   const model = {
     subscribe: () => () => {},
     profiles: [avery, sam],
-    me: household ? {household: {id: uid(7), name: household}} : undefined,
+    me: me ?? undefined,
     choose: jest.fn(async () => {}),
     signOut: jest.fn(async () => {}),
     ...extra,
@@ -29,20 +35,20 @@ function mount(extra: Partial<AppModel> = {}, household: string | null = 'Rivera
 
 test('it names the household this Fire TV is in, and signing in as someone else signs out', () => {
   const model = mount();
-  expect(screen.getByText('This Fire TV is in Rivera’s household.')).toBeTruthy();
+  expect(screen.getByText('This Fire TV is in The Helgas.')).toBeTruthy();
   fireEvent.press(screen.getByText('Sign in as someone else'));
   expect(model.signOut).toHaveBeenCalled();
 });
 
-test('a name ending in s takes ’ alone, in the household line and on the PIN pad', () => {
+test('a household not known is named by the owner, a name ending in s taking ’ alone, as on the PIN pad', () => {
   const james = {id: uid(2), name: 'James', kind: 'adult', hasPin: true} as Profile;
-  mount({profiles: [james]}, 'The Riveras');
-  expect(screen.getByText('This Fire TV is in The Riveras’ household.')).toBeTruthy();
+  mount({profiles: [james]}, {account: james});
+  expect(screen.getByText('This Fire TV is in James’ household.')).toBeTruthy();
   fireEvent.press(screen.getByTestId('profile-James'));
   expect(screen.getByText('Enter James’ PIN')).toBeTruthy();
 });
 
-test('a device without a household name says “your”', () => {
+test('a device that keeps no Me says “your”', () => {
   mount({}, null);
   expect(screen.getByText('This Fire TV is in your household.')).toBeTruthy();
 });
