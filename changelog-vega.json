@@ -3,7 +3,10 @@
     "date": "2026-12-25",
     "changes": [
       "A name ending in s takes the apostrophe alone, as in James’ PIN, where the app said James’s.",
-      "Who’s watching names the household by its own name, as in “This Fire TV is in The Helgas.”, and choosing a household at sign-in lists each by its name. When the household is not known, it names the owner’s household."
+      "Who’s watching names the household by its own name, as in “This Fire TV is in The Helgas.”, and choosing a household at sign-in lists each by its name. When the household is not known, it names the owner’s household.",
+      "The player offers Skip Intro and Skip Credits during a title’s intro and credits once your server has found them, over the end of the seek bar even with the controls hidden, where Select skips. Skipping credits that run to the end goes on to what’s up next.",
+      "While your server finds them, Settings’ Playback sets what intros and credits do, each on its own and for kids too: show the Skip button, skip automatically, or off. Skipping automatically skips each once, and one you scrub into shows the button instead; in Watch Together it shows the button, and a skip moves everyone.",
+      "With a server older than 0.60.0 everything still lists and plays, but changes made on this TV, such as marking a title watched, wait until the server is updated."
     ]
   },
   {
