@@ -6,3 +6,7 @@
 export const possessive = (name: string) =>
   // eslint-disable-next-line no-restricted-syntax -- the one place a possessive is formed
   !name || /[’']$/.test(name) ? name : /[sS]$/.test(name) ? `${name}’` : `${name}’s`;
+
+/** How a sentence names a household: its own name, else its owner's possessive and "household". */
+export const householdLabel = (household: {name: string} | undefined, owner: string) =>
+  household?.name ?? `${possessive(owner)} household`;
