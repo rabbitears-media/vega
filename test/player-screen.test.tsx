@@ -283,3 +283,70 @@ test('a title playing on another device asks first, and Move here plays it here 
     server.sent.find((x) => x.path === '/playback/sessions' && x.method === 'POST')?.body,
   ).toMatchObject({positionMs: 2_472_000});
 });
+
+test('in a segment Skip Intro or Skip Credits shows over the bar’s end, takes focus over hidden controls, and skips', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({
+    body: {
+      tracks: [],
+      segments: [
+        {id: uid(801), kind: 'intro', startMs: 0, endMs: 60_000, source: 'audio'},
+        {id: uid(802), kind: 'credits', startMs: 3_500_000, endMs: 3_598_000, source: 'audio'},
+      ],
+    },
+  }));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  const view = render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Push />
+        <Stack />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  const out = outputs[0];
+  out.position = 5_000;
+  await act(() => new Promise((r) => setTimeout(r, 300)));
+  // With the controls up, the seek bar keeps focus and Up reaches the control.
+  const skip = () => screen.getByLabelText('Skip Intro');
+  expect(skip().props.hasTVPreferredFocus).toBe(false);
+  // A scrub has the screen to itself.
+  act(() => remote.send!({eventType: 'right', eventKeyAction: 0}));
+  act(() => remote.send!({eventType: 'right', eventKeyAction: 1}));
+  expect(screen.queryByLabelText('Skip Intro')).toBeNull();
+  // Played from there, still in the intro, it shows again at once.
+  fireEvent.press(screen.getByTestId('seek-bar'));
+  expect(out.seeks.at(-1)).toBe(15_000);
+  expect(skip()).toBeTruthy();
+  fireEvent.press(skip());
+  expect(out.seeks.at(-1)).toBe(60_000);
+  expect(screen.queryByLabelText('Skip Intro')).toBeNull();
+
+  // Over hidden controls it takes focus, and Select skips without showing them.
+  out.position = 3_550_000;
+  await act(() => new Promise((r) => setTimeout(r, 5_300)));
+  expect(screen.getByLabelText('Skip Credits').props.hasTVPreferredFocus).toBe(true);
+  expect(screen.getByTestId('seek-bar').props.hasTVPreferredFocus).toBe(false);
+  fireEvent(screen.getByLabelText('Skip Credits'), 'focus');
+  send('select');
+  fireEvent.press(screen.getByLabelText('Skip Credits'));
+  expect(out.seeks.at(-1)).toBe(3_600_000);
+  expect(screen.getByTestId('seek-bar').props.hasTVPreferredFocus).toBe(false);
+  view.unmount();
+  await act(settle);
+}, 30000);

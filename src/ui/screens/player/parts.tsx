@@ -215,16 +215,20 @@ interface Row {
 /** A round button on the controls, lit while it holds focus, telling the screen it does. */
 function Pill(p: {
   label: string;
+  preferred?: boolean;
   onPress: () => void;
   onFocus: () => void;
+  onBlur?: () => void;
   children: (focused: boolean) => ReactNode;
 }) {
   return (
     <Focusable
       label={p.label}
       hint={p.label}
+      preferred={p.preferred}
       onPress={p.onPress}
       onFocus={p.onFocus}
+      onBlur={p.onBlur}
       style={styles.control}
       focusedStyle={styles.controlFocused}>
       {p.children}
@@ -256,6 +260,35 @@ export function ControlButton(p: {
     </Pill>
   );
 }
+
+/**
+ * Skip Intro or Skip Credits, over the seek bar's right end, the controls shown or not; the
+ * stack leaves SKIP_GAP for it under the buttons.
+ */
+export function SkipControl(p: {
+  title: string;
+  /** Takes focus as it turns true: while the controls are hidden. */
+  preferred: boolean;
+  onPress: () => void;
+  onFocus: () => void;
+  onBlur: () => void;
+}) {
+  return (
+    <View style={styles.skipBox} pointerEvents="box-none">
+      <Pill
+        label={p.title}
+        preferred={p.preferred}
+        onPress={p.onPress}
+        onFocus={p.onFocus}
+        onBlur={p.onBlur}>
+        {(focused) => <PillText focused={focused}>{p.title}</PillText>}
+      </Pill>
+    </View>
+  );
+}
+
+/** The room the Skip control takes between the buttons and the seek bar. */
+export const SkipGap = () => <View style={styles.skipGap} />;
 
 /** A station can't pause: its pause shows, dimmed and out of the focus row. */
 export function StationPause() {
@@ -578,6 +611,9 @@ export const styles = sheet({
   cueHigh: {bottom: 330},
   cueLow: {bottom: 90},
   hidden: {opacity: 0},
+  // Above the stack's 60 of padding and the seek bar's 70, with 20 between.
+  skipBox: {position: 'absolute', right: 80, bottom: 150},
+  skipGap: {height: 84},
   cue: {
     position: 'absolute',
     left: gutter,
