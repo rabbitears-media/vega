@@ -18,7 +18,7 @@ SHOTS        ?= build/screenshots
 OPEN_SOURCE  := generated/open-source.json
 
 .DEFAULT_GOAL := help
-.PHONY: help deps core generate replay-surface icons open-source build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
+.PHONY: help deps core generate replay-surface possessive-cases icons open-source build run sim sims-up sims-down screenshot screenshots-tv test test-unit style lint drift format deploy release clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -30,7 +30,7 @@ core: ## Depend on the core package of server release VERSION (make core VERSION
 	@[ -n "$(VERSION)" ] || { echo "usage: make core VERSION=<server version>" >&2; exit 64; }
 	$(NPM) install --no-audit --no-fund --save-exact "@rabbit-ears/core@$(CORE_URL)"
 	sed -i '' "s/^export const API_VERSION = .*/export const API_VERSION = '$(VERSION)';/" src/sync/version.ts
-	$(MAKE) --no-print-directory replay-surface
+	$(MAKE) --no-print-directory replay-surface possessive-cases
 
 generate: ## Regenerate test/resources/replica/ and src/sync/shipped.ts from the server's seeded snapshot
 	scripts/replica-schema.sh
@@ -39,6 +39,12 @@ replay-surface: ## Regenerate test/resources/replay-surface.json, the replayed r
 	@mkdir -p build
 	node scripts/replay-surface.mjs "$$(scripts/server-source.sh)/server/api/openapi.yaml" >build/replay-surface.json
 	mv build/replay-surface.json test/resources/replay-surface.json
+
+# A server release older than the cases keeps the copy there is.
+possessive-cases: ## Copy test/resources/possessive.json, the possessive cases every client passes, from the core package's server release
+	@src="$$(scripts/server-source.sh)" && [ -d "$$src" ] || exit 1; \
+	if [ -f "$$src/fixtures/possessive.json" ]; then cp "$$src/fixtures/possessive.json" test/resources/possessive.json; \
+	else echo "kept test/resources/possessive.json: $$src has no fixtures/possessive.json" >&2; fi
 
 icons: ## Regenerate src/ui/lucide.ts from the Lucide icons src/ui/lucide-icons.json lists
 	scripts/lucide-icons.sh
