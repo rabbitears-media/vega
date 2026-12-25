@@ -6,6 +6,7 @@ import type {Profile} from '../../app/model';
 import {Button, Focusable, FocusRow} from '../focus';
 import {Icon} from '../icon';
 import {useModel} from '../model-context';
+import {possessive} from '../possessive';
 import {colors, type, sheet} from '../theme';
 import {useReady} from '../ready';
 import {Brand} from './Page';
@@ -49,7 +50,7 @@ export function WhoScreen() {
       <View style={styles.scrim}>
         <View style={styles.card}>
           <Face id={pinFor.id} name={pinFor.name} color={pinFor.color} size={120} />
-          <Text style={styles.pinTitle}>{`Enter ${pinFor.name}’s PIN`}</Text>
+          <Text style={styles.pinTitle}>{`Enter ${possessive(pinFor.name)} PIN`}</Text>
           <PinPad onDone={(pin) => choose(pinFor, pin)} />
           <Text style={[styles.hint, error ? {color: colors.accent} : null]}>
             {error ?? 'Forgot it? An adult in your household can reset it.'}
@@ -98,7 +99,7 @@ export function WhoScreen() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.household}>
           <Text style={styles.householdText}>
-            {`This Fire TV is in ${household ? `${household}’s` : 'your'} household.`}
+            {`This Fire TV is in ${household ? possessive(household) : 'your'} household.`}
           </Text>
           <Button title="Sign in as someone else" onPress={() => model.signOut()} />
         </View>

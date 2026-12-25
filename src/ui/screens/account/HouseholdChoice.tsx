@@ -5,6 +5,7 @@ import React, {useState} from 'react';
 import {Text, View} from 'react-native';
 import {Focusable} from '../../focus';
 import {Icon} from '../../icon';
+import {possessive} from '../../possessive';
 import {colors, gutter, type, sheet} from '../../theme';
 import {detailColor} from './parts';
 
@@ -34,7 +35,7 @@ export function HouseholdChoiceScreen(p: {
           <Focusable
             key={h.id}
             testID={`household-${h.id}`}
-            label={`${h.name}’s household, ${i === 0 ? 'yours' : 'visiting'}`}
+            label={`${possessive(h.name)} household, ${i === 0 ? 'yours' : 'visiting'}`}
             hint="Puts this Fire TV in it"
             preferred={i === 0}
             disabled={busy}
@@ -45,11 +46,9 @@ export function HouseholdChoiceScreen(p: {
               <>
                 <Icon name="house" size={44} color={focused ? colors.ground : colors.text} />
                 <View style={styles.text}>
-                  <Text
-                    style={[
-                      styles.name,
-                      focused && styles.onLight,
-                    ]}>{`${h.name}’s household`}</Text>
+                  <Text style={[styles.name, focused && styles.onLight]}>
+                    {possessive(h.name)} household
+                  </Text>
                   <Text style={[styles.sub, {color: detailColor(focused, colors.dim)}]}>
                     {i === 0 ? 'Yours' : 'Visiting'}
                   </Text>
