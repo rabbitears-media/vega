@@ -121,6 +121,7 @@ export function Preferences() {
           gravatar: !!model.me?.gravatar,
           remember: memory.remember,
           skipPin: memory.skipPin,
+          skipSegments: !!model.me?.skipSegments,
           household,
           languages,
         }

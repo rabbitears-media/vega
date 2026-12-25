@@ -24,6 +24,8 @@ const settings: ProfileSettings = {
   autoplay: true,
   skipForward: 20,
   skipBack: 10,
+  introSkip: 'auto',
+  creditsSkip: 'button',
   audioLanguage: 'jpn',
   homeRows: [
     {kind: 'next_up', enabled: true},
@@ -38,6 +40,7 @@ const input: RowsInput = {
   gravatar: true,
   remember: false,
   skipPin: false,
+  skipSegments: false,
   languages: {audio: ['eng', 'jpn'], subtitle: []},
 };
 
@@ -69,6 +72,55 @@ test('each section lists its rows; Credits, What’s new and Troubleshooting lis
   expect(keys(sectionRows('device', {...input, remember: true}))).toEqual(['remember', 'skip-pin']);
   for (const s of ['credits', 'troubleshooting', 'whats-new'] as const)
     expect(sectionRows(s, input)).toEqual([]);
+});
+
+test('Intros and Credits follow Skip back only while the server finds intros and credits', () => {
+  const rows = sectionRows('playback', {...input, skipSegments: true});
+  expect(keys(rows)).toEqual([
+    'autoplay',
+    'skip-forward',
+    'skip-back',
+    'intro-skip',
+    'credits-skip',
+    'audio-language',
+    'subtitle-language',
+  ]);
+  expect(rows.find((r) => r.key === 'intro-skip')).toMatchObject({
+    kind: 'choices',
+    label: 'Intros',
+    detail: 'What the player does in a title’s intro, once the server has found it.',
+    value: 'Skip automatically',
+  });
+  expect(rows.find((r) => r.key === 'credits-skip')).toMatchObject({
+    kind: 'choices',
+    label: 'Credits',
+    detail:
+      'What the player does in the credits; skipping credits that run to the end goes on to what’s up next.',
+    value: 'Show Skip Credits',
+  });
+  const kid = {...input, skipSegments: true, settings: {...settings, kind: 'kid' as const}};
+  expect(keys(sectionRows('playback', kid))).toContain('credits-skip');
+});
+
+test('Intros and Credits each offer its Skip button, skipping automatically and off', () => {
+  const intro = rowChoices('intro-skip', {...input, skipSegments: true});
+  expect(intro.map((c) => [c.label, !!c.selected])).toEqual([
+    ['Show Skip Intro', false],
+    ['Skip automatically', true],
+    ['Off', false],
+  ]);
+  expect(intro.map((c) => c.patch)).toEqual([
+    {introSkip: 'button'},
+    {introSkip: 'auto'},
+    {introSkip: 'off'},
+  ]);
+  const credits = rowChoices('credits-skip', {...input, skipSegments: true});
+  expect(credits.map((c) => [c.label, !!c.selected])).toEqual([
+    ['Show Skip Credits', true],
+    ['Skip automatically', false],
+    ['Off', false],
+  ]);
+  expect(credits[2].patch).toEqual({creditsSkip: 'off'});
 });
 
 test('a row says its current value, a box its state', () => {

@@ -311,6 +311,35 @@ test('a Playback setting saves at once, in the replica and in the queue, and the
   ]);
 });
 
+test('Intros and Credits show only while the server finds them, for a kid too, and save at once', async () => {
+  const off = await appModel();
+  const first = mount(off.model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-playback'));
+  expect(await screen.findByText('Autoplay')).toBeTruthy();
+  expect(screen.queryByText('Intros')).toBeNull();
+  expect(screen.queryByText('Credits')).toBeNull();
+  first.unmount();
+
+  const {model, replica} = await appModel(profiles[1]);
+  model.me!.skipSegments = true;
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-playback'));
+  expect(await screen.findByLabelText('Intros, Show Skip Intro')).toBeTruthy();
+  expect(screen.getByLabelText('Credits, Show Skip Credits')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('intro-skip'));
+  fireEvent.press(await screen.findByTestId('intro-skip-auto'));
+  await waitFor(async () =>
+    expect(
+      await replica.read((db) =>
+        db.all('SELECT intro_skip, credits_skip FROM account WHERE name = ?', ['Sam']),
+      ),
+    ).toEqual([{intro_skip: 'auto', credits_skip: null}]),
+  );
+  fireEvent(screen.getByTestId('intro-skip-auto'), 'focus');
+  act(() => remote({eventType: 'left', eventKeyAction: 0}));
+  expect(await screen.findByLabelText('Intros, Skip automatically')).toBeTruthy();
+});
+
 test('a refused save is shown under the settings', async () => {
   const {model} = await appModel(avery, {session: undefined});
   server.on(`PUT /profiles/${uid(1)}/preferences`, () => ({

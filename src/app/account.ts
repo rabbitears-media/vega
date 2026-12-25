@@ -3,6 +3,7 @@
 // changelog and moving the device between households.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {day, type Entry} from '@rabbit-ears/core/changelog';
+import {skipMode} from '@rabbit-ears/core/segments';
 import {ID, id} from '../sync/db';
 import {CHANGES_QUEUED} from '../sync/queue';
 import {ReplicaEmpty} from '../sync/replica';
@@ -15,6 +16,7 @@ type HomeRowSetting = Schemas['HomeRowSetting'];
 import type {Profile, Storage} from './model';
 
 export type SkipSeconds = Schemas['SkipSeconds'];
+export type SkipMode = Schemas['SkipMode'];
 export type Preferences = Schemas['ProfilePreferences'];
 
 export const SKIPS: SkipSeconds[] = [10, 20, 30, 60];
@@ -28,6 +30,9 @@ export interface ProfileSettings {
   autoplay: boolean;
   skipForward: SkipSeconds;
   skipBack: SkipSeconds;
+  /** What the player does in an intro, and in the credits. */
+  introSkip: SkipMode;
+  creditsSkip: SkipMode;
   audioLanguage?: string;
   subtitleLanguage?: string;
   /** Every row after Continue watching, in the profile's order. */
@@ -54,6 +59,8 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
     autoplay: kept.autoplay !== false,
     skipForward: kept.skipForwardSeconds ?? 10,
     skipBack: kept.skipBackSeconds ?? 10,
+    introSkip: skipMode(kept, 'intro'),
+    creditsSkip: skipMode(kept, 'credits'),
     audioLanguage: kept.audioLanguage,
     subtitleLanguage: kept.subtitleLanguage,
     homeRows: homeRowsOf(kept.homeRows ?? []),
@@ -63,7 +70,7 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
     const rows = await replica.read((db) =>
       db.all(
         'SELECT kind, color, no_gravatar, hide_kids_content, no_autoplay, skip_forward_seconds, skip_back_seconds, ' +
-          `audio_language, subtitle_language FROM account WHERE id = ${ID}`,
+          `intro_skip, credits_skip, audio_language, subtitle_language FROM account WHERE id = ${ID}`,
         [profile.id],
       ),
     );
@@ -77,6 +84,9 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
       autoplay: Number(r.no_autoplay) !== 1,
       skipForward: Number(r.skip_forward_seconds ?? 10) as SkipSeconds,
       skipBack: Number(r.skip_back_seconds ?? 10) as SkipSeconds,
+      // Null in a replica of a server before 0.60.0.
+      introSkip: skipMode({introSkip: (r.intro_skip ?? undefined) as SkipMode}, 'intro'),
+      creditsSkip: skipMode({creditsSkip: (r.credits_skip ?? undefined) as SkipMode}, 'credits'),
       audioLanguage: r.audio_language ? String(r.audio_language) : undefined,
       subtitleLanguage: r.subtitle_language ? String(r.subtitle_language) : undefined,
       homeRows: homeRowsOf(await readSettings(replica, profile.id)),
@@ -149,6 +159,8 @@ const COLUMNS: [keyof Preferences, string, (v: unknown) => string | number | nul
   ['autoplay', 'no_autoplay', (v) => Number(!v)],
   ['skipForwardSeconds', 'skip_forward_seconds', Number],
   ['skipBackSeconds', 'skip_back_seconds', Number],
+  ['introSkip', 'intro_skip', String],
+  ['creditsSkip', 'credits_skip', String],
   ['audioLanguage', 'audio_language', (v) => String(v) || null],
   ['subtitleLanguage', 'subtitle_language', (v) => String(v) || null],
 ];
