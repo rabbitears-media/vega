@@ -2,40 +2,40 @@
   {
     "date": "2026-12-28",
     "changes": [
-      "When this app and your server are releases that can’t work together, opening the app says which one to update and names both versions, with Try again and Sign out, and signing in or linking says the same. Before, the app could go on as if the server were out of reach, or show an error it didn’t explain.",
-      "When your server and this app can’t sync, the notice names both versions, and says to update this app when the server is the newer one.",
-      "A page in front of your server that refuses with its own sign-in, such as a proxy’s, no longer signs this TV out; the app treats the server as out of reach."
+      "When this app and your server can’t work together, the app says which to update.",
+      "When your server and this app can’t sync, the notice names both versions.",
+      "A proxy’s sign-in page in front of your server no longer signs this TV out."
     ]
   },
   {
     "date": "2026-12-25",
     "changes": [
-      "A name ending in s takes the apostrophe alone, as in James’ PIN, where the app said James’s.",
-      "Who’s watching names the household by its own name, as in “This Fire TV is in The Helgas.”, and choosing a household at sign-in lists each by its name. When the household is not known, it names the owner’s household.",
-      "The player offers Skip Intro and Skip Credits during a title’s intro and credits once your server has found them, over the end of the seek bar even with the controls hidden, where Select skips. Skipping credits that run to the end goes on to what’s up next.",
-      "While your server finds them, Settings’ Playback sets what intros and credits do, each on its own and for kids too: show the Skip button, skip automatically, or off. Skipping automatically skips each once, and one you scrub into shows the button instead; in Watch Together it shows the button, and a skip moves everyone.",
-      "With a server older than 0.60.0 everything still lists and plays, but changes made on this TV, such as marking a title watched, wait until the server is updated."
+      "A name ending in s takes the apostrophe alone, as in James’ PIN.",
+      "Who’s watching and sign-in name each household by its own name.",
+      "The player offers Skip Intro and Skip Credits once your server has found them.",
+      "In Settings’ Playback, intros and credits can show Skip or skip on their own.",
+      "With a server older than 0.60.0, changes made on this TV wait for its update."
     ]
   },
   {
     "date": "2026-12-24",
     "changes": [
-      "The app shows the Rabbit Ears icon on the Fire TV home screen instead of a generic tile.",
-      "Works with Rabbit Ears server 0.58.0 too: everything lists and plays, and a change made on this TV, such as marking a title watched, reaches the server.",
-      "The watched mark shows how much is watched: a full dot when unwatched, then a ring with a slice for what is left, in steps of 5%, and no mark on a tile once watched. A show, season, collection, channel or playlist counts the titles you may see. The Watched button on a detail page draws the same mark, and the empty ring once watched, in the color of an unset star.",
-      "Movie, TV and YouTube playlists have the watched mark on their tiles and the Watched button on their pages, and a show in an occasion is marked by its episodes.",
-      "Watch progress, stars, and playlist and collection progress show and count only for people this profile can see, as in a music library's Popular order.",
-      "When something other than your server answers at its address, such as a tunnel's error page while the server is down or a Wi-Fi sign-in page, the app treats the server as out of reach: it keeps you signed in, keeps your library and the changes made on this TV, and tries again."
+      "The Fire TV home screen shows the Rabbit Ears icon instead of a generic tile.",
+      "Works with Rabbit Ears server 0.58.0 too, including changes made on this TV.",
+      "The watched mark shows how much of a title is left to watch.",
+      "Movie, TV and YouTube playlists show the watched mark and a Watched button.",
+      "Watch progress and stars count only people this profile can see.",
+      "When a page other than your server answers, the app keeps you signed in."
     ]
   },
   {
     "date": "2026-12-23",
     "changes": [
       "Needs Rabbit Ears server 0.58.0 or later.",
-      "Preferences is now Settings, with its sections in groups (Browsing and Playback; Account, Household and This TV; Credits, Troubleshooting and What’s new) and an icon on each row.",
-      "Settings shows the focused section’s settings dimmed beside the sections; Right or Select opens them, then the choices a setting opens, such as the skip amounts, languages, a Home row’s Show on Home, Move up and Move down, or the Monogram colors as a grid. Left or Back goes back a step.",
-      "Settings has an Account section for your avatar. Turn on Use Gravatar, when your server offers it, to show your Gravatar picture; otherwise pick your Monogram color. Kids pick their own color there too.",
-      "Credits in Settings thanks the services your server uses and lists the open-source software Rabbit Ears is built on, each opening to its license."
+      "Preferences is now Settings, its sections in groups with an icon on each row.",
+      "Settings shows the focused section’s settings beside the list; Right opens them.",
+      "Settings has an Account section to show your Gravatar or pick a Monogram color.",
+      "Credits in Settings lists the services and open-source software in use."
     ]
   },
   {
@@ -47,31 +47,30 @@
   {
     "date": "2026-12-21",
     "changes": [
-      "Your avatar opens a profile menu with Switch profile, Preferences and Sign out, as on the other TV apps; Preferences no longer lists Switch profile and Sign out.",
-      "The remote's Play/Pause button plays a focused title, episode, season, show, video, collection, video playlist or playlist row: it resumes what has progress and plays anything else from the start. Select still opens it.",
-      "Play/Pause on a focused song, album, artist or music playlist plays it, as its Play does on the other TV apps: a song and on through its album or list, as Select does, an album or playlist from the top, or every song of the artist.",
-      "Play/Pause or Select on a focused station tile that is on the air tunes in; Select on one off the air opens it. In a station's player, Play/Pause shows the controls, with Pause dimmed because a station can't pause.",
-      "Each tab keeps what it showed for as long as the app is open, so switching tabs or going back no longer loads it again.",
-      "Select on a row of a playlist or collection opens its page instead of playing it, as on the other TV apps; a song still plays, and selecting a song in Search now plays it.",
-      "Play/Pause on a video playlist's row plays the playlist from that row: from its title in progress, resumed, or else from its first title not yet watched.",
-      "A kid's Preferences now has Browsing, What's new and Troubleshooting beside Playback, without Hide kids' content or the clear and reset actions.",
-      "Play/Pause on a collection's movie resumes it as a playlist's row does, from the server's watch state, so a movie playing on another device can be picked up from there.",
-      "A channel's Play, and Play/Pause on a focused channel, resumes its newest video in progress and reads Resume, else plays its newest video.",
-      "An artist's Play plays the albums oldest first.",
-      "What plays from Search plays alone: no Next, no Up next and no next episode after it.",
-      "Play on a show or season starts the episode after the one you watched last, even if you've seen that one before, and picks a special only when there's nothing else."
+      "The remote's Play/Pause plays a focused title, resuming what has progress.",
+      "Play on a show or season starts the episode after the one you watched last.",
+      "Play/Pause on a focused song, album, artist or music playlist plays it.",
+      "Your avatar opens a profile menu with Switch profile, Preferences and Sign out.",
+      "Each tab keeps what it showed while the app is open, so it no longer reloads.",
+      "Select on a playlist or collection row opens its page; a song still plays.",
+      "What plays from Search plays alone, with no Next or Up next after it.",
+      "Play/Pause or Select on a station that is on the air tunes in.",
+      "A channel's Play resumes its newest video in progress, else plays its newest.",
+      "Play/Pause on a video playlist's row plays the playlist from that row.",
+      "A kid's Preferences now has Browsing, What's new and Troubleshooting.",
+      "An artist's Play plays the albums oldest first."
     ]
   },
   {
     "date": "2026-12-20",
     "changes": [
-      "The remote's Play/Pause button presses a focused Play, Resume, Watch now or Play together button and Next up's Play now, and plays a focused title under Also in progress or Next up on Home."
+      "The remote's Play/Pause presses a focused Play button or plays a title on Home."
     ]
   },
   {
     "date": "2026-12-19",
     "changes": [
-      "Selecting a text field, such as the server address, sign-in, search or a new playlist's name, opens the Fire TV keyboard."
+      "Selecting a text field, such as search or sign-in, opens the Fire TV keyboard."
     ]
   },
   {
@@ -80,28 +79,27 @@
       "The In progress filter is gone from Movies and TV.",
       "A video lists Next and Previous above More from its channel.",
       "Moving up into a detail page's header shows the whole header.",
-      "A tab comes back to the view it last showed, and selecting the tab you are on returns it to its first view.",
+      "A tab returns to its last view; selecting it again returns to its first view.",
       "The mini player shows on every screen while music plays, not only on the tabs.",
       "The season page centers its poster, titles and buttons in the left column.",
-      "Troubleshooting sets Clear cached data and Reset in red below a separator, and a focused row is no longer cut off at its left edge."
+      "Troubleshooting shows Clear cached data and Reset in red below a separator."
     ]
   },
   {
     "date": "2026-12-17",
     "changes": [
       "Needs Rabbit Ears server 0.55.0 or later.",
-      "A change made just before switching profile is no longer lost.",
-      "Sync starts again on its own after the Fire TV sleeps or loses its network.",
-      "Sync and live updates keep trying after a server error instead of stopping until the app restarts.",
-      "When the server is too old for this app, the app asks you to update the server, even with changes waiting to sync.",
-      "Home no longer shows yesterday's rows after the app opens.",
-      "A title that fails to play now tries its fallback instead of showing an error.",
-      "Channel pages update after watching a video without reloading every video.",
-      "The seek bar shows where the video starts and its length while the player loads, not 0:00.",
-      "Every screen now looks like the other Rabbit Ears TV apps: a floating tab bar, icons, rounded art and the same colors.",
+      "Every screen now looks like the other Rabbit Ears TV apps.",
       "Home leads with what you are watching, with Resume and Details.",
-      "The Now playing chip shows on every tab.",
-      "The Watch together lobby names you You."
+      "A title that fails to play now tries its fallback instead of showing an error.",
+      "Sync starts again on its own after the Fire TV sleeps or loses its network.",
+      "Sync and live updates keep trying after a server error.",
+      "A change made just before switching profile is no longer lost.",
+      "When the server is too old for this app, the app asks you to update the server.",
+      "Home no longer shows yesterday's rows after the app opens.",
+      "Channel pages update after watching a video without reloading every video.",
+      "The seek bar shows the start and length while the player loads, not 0:00.",
+      "The Now playing chip shows on every tab."
     ]
   },
   {
