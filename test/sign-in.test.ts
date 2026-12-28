@@ -53,7 +53,13 @@ test('a link shows its code and QR, and signs in once approved', async () => {
     expiresAt: '2026-12-14T00:10:00Z',
     pollToken: 't/1',
   };
-  const signIn = {token: 'secret', me: {} as never};
+  const me = {
+    device: {id: uid(9), name: 'Fire TV'},
+    account: {id: uid(1), name: 'Avery'},
+    activeProfileId: uid(1),
+    profiles: [],
+  };
+  const signIn = {token: 'secret', me: me as never};
   server.queue('POST /device-links', {status: 201, body: created});
   server.queue(
     `GET /device-links/${uid(5)}`,
@@ -68,6 +74,7 @@ test('a link shows its code and QR, and signs in once approved', async () => {
       base: BASE,
       deviceName: 'Fire TV',
       sleep: async () => {},
+      mismatch: async () => undefined,
       onState: (s) => {
         states.push(s);
         if (s.kind === 'approved') done();

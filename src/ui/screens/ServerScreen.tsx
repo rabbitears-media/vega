@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {Text} from 'react-native';
+import {mismatchDetail, mismatchTitle} from '../../app/mismatch';
 import {findServer} from '../../app/server';
 import {Button, Field, FocusRow} from '../focus';
 import {useModel} from '../model-context';
@@ -65,6 +66,23 @@ export function UnencryptedScreen() {
       <FocusRow style={pageStyles.row}>
         <Button title="Use it anyway" onPress={() => model.accept(phase.found)} />
         <Button title="Choose another server" preferred onPress={() => model.signOut()} />
+      </FocusRow>
+    </Page>
+  );
+}
+
+/** The server answered the launch with what this build can't use: which side to update. */
+export function MismatchScreen() {
+  const model = useModel();
+  const phase = model.phase;
+  useReady(phase.kind === 'mismatched' && 'mismatched');
+  if (phase.kind !== 'mismatched') return null;
+  return (
+    <Page title={mismatchTitle(phase.mismatch)} large>
+      <Text style={pageStyles.body}>{mismatchDetail(phase.mismatch)}</Text>
+      <FocusRow style={pageStyles.row}>
+        <Button title="Try again" preferred onPress={() => model.retry()} />
+        <Button title="Sign out" onPress={() => model.signOut()} />
       </FocusRow>
     </Page>
   );
