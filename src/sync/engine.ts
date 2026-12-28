@@ -96,9 +96,9 @@ export class SyncEngine {
 
   /**
    * Catches up, then again on each ring of the server's doorbell, until
-   * stopped or unsupported. Only a refusal saying the server no longer knows
-   * the device stops it, signing the device out. Any other failure, a refusal
-   * among them, is tried again after a wait that doubles up to LONGEST_WAIT,
+   * stopped or unsupported. Only the server's own unauthorized, in its error
+   * format, stops it, signing the device out. Any other failure, a refusal or
+   * a proxy's 401 among them, is tried again after a wait that doubles up to LONGEST_WAIT,
    * cut short by wake; `device_locked` comes of a pass begun at Who's
    * watching until a profile is picked.
    */
@@ -113,7 +113,7 @@ export class SyncEngine {
         while (!this.stopped && !rang) rang = await this.rang();
       } catch (e) {
         if (this.stopped) return;
-        if (e instanceof ApiError && (e.code === 'unauthorized' || e.status === 401)) {
+        if (e instanceof ApiError && e.code === 'unauthorized') {
           await this.o.signOut();
           return;
         }

@@ -257,6 +257,62 @@ test('follow tries again after any refusal but the one of the device', async () 
   expect(signedOut).toBe(true);
 });
 
+/** A 401 not in the server's own format, as a proxy's sign-in page answers. */
+const PROXY_401 = {status: 401, body: {message: 'Sign in to the proxy'}};
+
+test('follow signs out only on the server’s own unauthorized, not a proxy’s 401', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  let signedOut = false;
+  server.queue('GET /sync/changes', PROXY_401, diff(600), {
+    status: 401,
+    body: {code: 'unauthorized', message: 'no'},
+  });
+  server.queue('GET /sync/version', {body: {changed: true, ranges: RANGES}});
+  await engine(
+    replica,
+    async () => {},
+    async () => {
+      signedOut = true;
+    },
+  ).follow();
+  expect(server.paths()).toEqual([
+    '/sync/changes',
+    '/sync/changes',
+    '/sync/version',
+    '/sync/changes',
+  ]);
+  expect(signedOut).toBe(true);
+});
+
+test('a snapshot refused with a 401, whose answer can’t say whose it is, does not sign out', async () => {
+  let signedOut = false;
+  server.queue(
+    'GET /sync/changes',
+    {body: {mode: 'snapshot', ranges: RANGES}},
+    {
+      status: 401,
+      body: {code: 'unauthorized', message: 'no'},
+    },
+  );
+  const session = await SyncSession.open({
+    folder: {...fixture.folder, download: async () => 401},
+    api: server.api(),
+    base: BASE,
+    token: 'token',
+    signOut: async () => {
+      signedOut = true;
+    },
+    notice: () => {},
+    report: () => {},
+  });
+  await expect(session.engine.catchUp()).rejects.toMatchObject({status: 401, code: undefined});
+  expect(signedOut).toBe(false);
+  await session.engine.follow();
+  expect(signedOut).toBe(true);
+  await session.end(false);
+});
+
 test('a doorbell unanswered for 35 s is let go as not rung, leaving no timer', async () => {
   jest.useFakeTimers({doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']});
   try {
@@ -383,11 +439,10 @@ test('the queue’s writes reach the replica at once and the server as a replaye
 test('a batch the server stops short of stays queued, and a refusal of the device is told', async () => {
   const replica = await fixture.open();
   await replica.adopt(fixture.served());
-  server.queue(
-    'POST /sync/actions',
-    {body: {results: []}},
-    {status: 401, body: {code: 'unauthorized', message: 'no'}},
-  );
+  server.queue('POST /sync/actions', {body: {results: []}}, PROXY_401, {
+    status: 401,
+    body: {code: 'unauthorized', message: 'no'},
+  });
   const queue = new ActionQueue({
     replica,
     api: server.api(),
@@ -404,6 +459,8 @@ test('a batch the server stops short of stays queued, and a refusal of the devic
       }),
     async () => {},
   );
+  expect(await queue.flush()).toEqual({kind: 'offline'});
+  // A proxy's 401 is no refusal of the device: the batch waits as for no answer.
   expect(await queue.flush()).toEqual({kind: 'offline'});
   expect((await queue.flush()).kind).toBe('refused');
   expect(await replica.read((db) => db.all('SELECT count(*) AS n FROM queue.action'))).toEqual([
