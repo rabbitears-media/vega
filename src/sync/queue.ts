@@ -300,8 +300,8 @@ export class ActionQueue {
           await this.remove([batch[answered.length].seq]);
         }
       } catch (e) {
-        if (e instanceof ApiError && (e.code === 'unauthorized' || e.status === 401))
-          return {kind: 'refused', error: e};
+        // Only the server's own code refuses the device; a proxy's 401 is no answer.
+        if (e instanceof ApiError && e.code === 'unauthorized') return {kind: 'refused', error: e};
         return {kind: 'offline'};
       }
     }

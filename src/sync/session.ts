@@ -92,12 +92,9 @@ export class SyncSession {
         if (status !== 200) {
           await o.folder.remove(name).catch(() => {});
           await o.stands?.();
-          throw new ApiError(
-            'The snapshot failed.',
-            status,
-            [],
-            status === 401 ? 'unauthorized' : undefined,
-          );
+          // A download gives no body to tell the server's own unauthorized from a proxy's 401;
+          // the next page the server answers says it.
+          throw new ApiError('The snapshot failed.', status);
         }
       },
     });
