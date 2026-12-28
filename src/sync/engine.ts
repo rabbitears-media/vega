@@ -8,7 +8,7 @@ import {isId, quote, type Db, type Value} from './db';
 import {stored} from './people';
 import {CHANGES_QUEUED} from './queue';
 import {Changes, SCHEMAS, type Replica, type Written} from './replica';
-import {API_VERSION} from './version';
+import {precedes, REPLAY_VERSION} from './version';
 
 /** A page that names what the replica lacks, or keys of another shape. */
 class SyncFailure extends Error {}
@@ -44,7 +44,7 @@ interface Held {
 export class SyncEngine {
   /**
    * The server does not sync with this build: its ranges leave out the
-   * replica's schema, or begin after this API version. The replica stays
+   * replica's schema, or begin after REPLAY_VERSION, the version its batches claim. The replica stays
    * readable; nothing is sent or read again by this engine.
    */
   unsupported = false;
@@ -58,9 +58,12 @@ export class SyncEngine {
 
   constructor(private o: EngineOptions) {}
 
-  /** The server's newest API, as its ranges last said, is older than this build's. */
+  /**
+   * The server's newest API, as its ranges last said, is older than
+   * REPLAY_VERSION: it refuses the queue, and is the one to update.
+   */
   get serverOlder(): boolean {
-    return !!this.ranges && compare(numbers(API_VERSION), numbers(this.ranges.apiMax)) > 0;
+    return !!this.ranges && precedes(this.ranges.apiMax, REPLAY_VERSION);
   }
 
   /** One pass: flush, then pull until caught up. Calls made while a pass runs wait for that pass. */
@@ -247,16 +250,8 @@ function supports(ranges: Schemas['SyncRanges'], schema: number): boolean {
   return (
     ranges.schemaMin <= schema &&
     schema <= ranges.schemaMax &&
-    compare(numbers(API_VERSION), numbers(ranges.apiMin)) >= 0
+    !precedes(REPLAY_VERSION, ranges.apiMin)
   );
-}
-
-const numbers = (v: string) => v.split('.').map((p) => parseInt(p, 10) || 0);
-
-/** Part by part; a version that ends where another goes on is the lower. */
-function compare(a: number[], b: number[]): number {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
-  return a.length - b.length;
 }
 
 /**

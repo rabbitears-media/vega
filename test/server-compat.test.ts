@@ -391,7 +391,9 @@ describe('a server older than this build', () => {
     expect(left).toEqual([{uuid: 'a'}]);
     expect(titles.length).toBeGreaterThan(0);
     expect(session.engine.unsupported).toBe(false);
-    expect(notices).toEqual(['Update the Rabbit Ears server to keep this device in sync.']);
+    expect(notices).toEqual([
+      `Update the Rabbit Ears server to keep this device in sync. The server runs Rabbit Ears 0.57.0; this app needs ${REPLAY_VERSION} or later.`,
+    ]);
     const batches = server.sent.filter((s) => s.path === '/sync/actions');
     expect(batches.map((b) => (b.body as {apiVersion: string}).apiVersion)).toEqual([
       REPLAY_VERSION,

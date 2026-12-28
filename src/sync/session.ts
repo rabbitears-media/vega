@@ -5,6 +5,7 @@ import type {Folder} from './db';
 import {SyncEngine} from './engine';
 import {ActionQueue} from './queue';
 import {Replica} from './replica';
+import {API_VERSION, REPLAY_VERSION} from './version';
 
 /** The longest a sign-out or a profile switch waits for the queue to reach the server. */
 const LAST_FLUSH = 3000;
@@ -154,10 +155,19 @@ export class SyncSession {
   private told(refused = false) {
     if (!(this.engine.unsupported || refused) || this.toldUnsupported) return;
     this.toldUnsupported = true;
+    const server = this.engine.ranges?.apiMax;
+    if (this.engine.serverOlder)
+      return this.o.notice(
+        'Update the Rabbit Ears server to keep this device in sync.' +
+          (server
+            ? ` The server runs Rabbit Ears ${server}; this app needs ${REPLAY_VERSION} or later.`
+            : ''),
+      );
     this.o.notice(
-      this.engine.serverOlder
-        ? 'Update the Rabbit Ears server to keep this device in sync.'
-        : 'Update Rabbit Ears to keep this device in sync.',
+      'Update this app to keep this device in sync.' +
+        (server
+          ? ` The server runs Rabbit Ears ${server}; this app was built for ${API_VERSION}.`
+          : ''),
     );
   }
 }

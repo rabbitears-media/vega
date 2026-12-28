@@ -5,6 +5,7 @@ import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {SyncSession} from '../src/sync/session';
+import {API_VERSION, REPLAY_VERSION} from '../src/sync/version';
 import {BASE, FakeServer, RANGES} from './support/fake-server';
 import {Fixture, uid, poke} from './support/fixture';
 
@@ -131,9 +132,33 @@ test('mode unsupported stops syncing and writes nothing', async () => {
   expect(server.paths()).toEqual(['/sync/changes']);
 });
 
+test('a server that replays no batch claiming REPLAY_VERSION stops syncing', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  server.on('GET /sync/changes', () =>
+    diff(1, {ranges: {...RANGES, apiMin: `${REPLAY_VERSION}.1`}}),
+  );
+  const past = engine(replica);
+  await past.catchUp();
+  expect(past.unsupported).toBe(true);
+  server.on('GET /sync/changes', () => diff(1, {ranges: {...RANGES, apiMin: REPLAY_VERSION}}));
+  const at = engine(replica);
+  await at.catchUp();
+  expect(at.unsupported).toBe(false);
+  expect(at.serverOlder).toBe(false);
+});
+
 test.each([
-  ['older than this build', {apiMax: '0.1.0'}, 'Update the Rabbit Ears server'],
-  ['past this build', {apiMin: '9.0.0', apiMax: '9.9.0'}, 'Update Rabbit Ears'],
+  [
+    'older than this build',
+    {apiMax: '0.1.0'},
+    `Update the Rabbit Ears server to keep this device in sync. The server runs Rabbit Ears 0.1.0; this app needs ${REPLAY_VERSION} or later.`,
+  ],
+  [
+    'past this build',
+    {apiMin: '9.0.0', apiMax: '9.9.0'},
+    `Update this app to keep this device in sync. The server runs Rabbit Ears 9.9.0; this app was built for ${API_VERSION}.`,
+  ],
 ])(
   'a server %s that refuses a queued change says what to update',
   async (_name, ranges, update) => {
@@ -163,7 +188,7 @@ test.each([
     });
     await session.engine.catchUp().catch(() => {});
     await session.end(false);
-    expect(notices).toEqual([`${update} to keep this device in sync.`]);
+    expect(notices).toEqual([update]);
   },
 );
 
