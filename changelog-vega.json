@@ -3,7 +3,6 @@
     "date": "2026-12-28",
     "changes": [
       "When this app and your server can’t work together, the app says which to update.",
-      "When your server and this app can’t sync, the notice names both versions.",
       "A proxy’s sign-in page in front of your server no longer signs this TV out."
     ]
   },
