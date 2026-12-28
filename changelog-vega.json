@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-28",
+    "changes": [
+      "When this app and your server are releases that can’t work together, opening the app says which one to update and names both versions, with Try again and Sign out, and signing in or linking says the same. Before, the app could go on as if the server were out of reach, or show an error it didn’t explain.",
+      "When your server and this app can’t sync, the notice names both versions, and says to update this app when the server is the newer one.",
+      "A page in front of your server that refuses with its own sign-in, such as a proxy’s, no longer signs this TV out; the app treats the server as out of reach."
+    ]
+  },
+  {
     "date": "2026-12-25",
     "changes": [
       "A name ending in s takes the apostrophe alone, as in James’ PIN, where the app said James’s.",
