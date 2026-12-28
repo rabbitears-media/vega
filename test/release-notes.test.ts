@@ -61,6 +61,17 @@ test('release notes list only what the changelog gained since the last tag', () 
   );
 });
 
+test('release notes do not list a reworded change again', () => {
+  changelog([{date: '2026-01-01', changes: ['a', 'b']}]);
+  commit('v0.1.1');
+  changelog([
+    {date: '2026-01-02', changes: ['c']},
+    {date: '2026-01-01', changes: ['d', 'A', 'B']},
+  ]);
+  commit('v0.1.2');
+  expect(run('release-notes.sh', 'v0.1.2').stdout).toBe('- c\n- d\n\nSince v0.1.1.\n');
+});
+
 test("a tag must be M.m from manifest.toml's version and the commit count", () => {
   writeFileSync(
     join(dir, 'manifest.toml'),
