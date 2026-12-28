@@ -17,9 +17,15 @@ const storage: Storage = {
   set: (k, v) => (v === undefined ? kept.delete(k) : kept.set(k, v)),
 };
 const found = {base: BASE, encrypted: true, health: {version: '0.51.0'}} as never;
-const avery = {id: uid(1), name: 'Avery', kind: 'adult', hasPin: false};
-const kit = {id: uid(2), name: 'Kit', kind: 'kid', hasPin: true};
-const me = (o: object = {}) => ({activeProfileId: uid(1), profiles: [avery, kit], ...o});
+const avery = {id: uid(1), name: 'Avery', kind: 'adult', hasPin: false, pending: false};
+const kit = {id: uid(2), name: 'Kit', kind: 'kid', hasPin: true, pending: false};
+const me = (o: object = {}) => ({
+  device: {id: uid(9), name: 'Fire TV'},
+  account: {id: uid(1), name: 'Avery'},
+  activeProfileId: uid(1),
+  profiles: [avery, kit],
+  ...o,
+});
 
 function model() {
   const m = new AppModel({

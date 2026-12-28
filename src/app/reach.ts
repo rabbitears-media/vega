@@ -3,7 +3,7 @@
 // to the app such an answer is no answer, as when the network is down. An
 // answer is the server's when the caller can use it, or once Health at that
 // address answers the server's id.
-import {API_BASE, createApi, ok} from '@rabbit-ears/core';
+import {API_BASE, createApi, ok, type Schemas} from '@rabbit-ears/core';
 
 type Fetch = (req: Request) => Promise<Response>;
 
@@ -67,11 +67,21 @@ export class ServerCheck {
 }
 
 async function answers(fetch: Fetch, base: string, id: string): Promise<boolean> {
+  try {
+    const health = await patientHealth(fetch, base);
+    return health.serverId?.toLowerCase() === id.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+/** Health at base, given PATIENCE to answer; its failure is the call's, or an Error once PATIENCE runs out. */
+export async function patientHealth(fetch: Fetch, base: string): Promise<Schemas['Health']> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const api = createApi({baseUrl: base + API_BASE, fetch});
-    const health = await Promise.race([
+    return await Promise.race([
       ok(api.GET('/health', {signal: abort.signal})),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
@@ -80,9 +90,6 @@ async function answers(fetch: Fetch, base: string, id: string): Promise<boolean>
         }, PATIENCE);
       }),
     ]);
-    return health.serverId?.toLowerCase() === id.toLowerCase();
-  } catch {
-    return false;
   } finally {
     clearTimeout(timer);
   }

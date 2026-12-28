@@ -14,6 +14,14 @@ import {
 import type {Reporter} from '@rabbit-ears/core/report';
 import {ProfileMemory, moveDevice} from './account';
 import {PLATFORM} from './link';
+import {
+  checked,
+  refusedOwn,
+  serverMismatch,
+  usableMe,
+  usableSignIn,
+  type Mismatch,
+} from './mismatch';
 import {ServerCheck} from './reach';
 import type {Folder} from '../sync/db';
 import {SyncSession} from '../sync/session';
@@ -35,7 +43,9 @@ export type Phase =
   /** A password sign-in of an adult in several households: which one this device is in. */
   | {kind: 'household'; households: Schemas['HouseholdChoice'][]}
   | {kind: 'who'}
-  | {kind: 'browsing'};
+  | {kind: 'browsing'}
+  /** The server answered the launch with what this build can't use; the sign-in is kept. */
+  | {kind: 'mismatched'; mismatch: Mismatch};
 
 export type Profile = Schemas['Account'];
 
@@ -157,12 +167,29 @@ export class AppModel {
   }
 
   async signInWithPassword(found: Found, email: string, password: string) {
-    const result = await ok(
-      this.anonymous(found).POST('/auth/sign-in', {
-        body: {email, password, deviceName: this.o.deviceModel, platform: PLATFORM},
-      }),
+    const result = await checked(
+      () =>
+        ok(
+          this.anonymous(found).POST('/auth/sign-in', {
+            body: {email, password, deviceName: this.o.deviceModel, platform: PLATFORM},
+          }),
+        ),
+      usableSignIn,
+      () => this.mismatch(found.base),
     );
     await this.signedIn(found, result);
+  }
+
+  /** The mismatch the server at base names now, by its Health; none when Health gives no answer. */
+  mismatch(base: string): Promise<Mismatch | undefined> {
+    return serverMismatch(this.fetch(), base);
+  }
+
+  /** Asks the server again from a mismatch, going on as a launch does once its Me can be used. */
+  async retry() {
+    this.go({kind: 'starting'});
+    await this.refreshMe();
+    if (this.phase.kind === 'starting') await this.who();
   }
 
   /** Keeps the device's token and household, and opens Who's watching. */
@@ -315,15 +342,32 @@ export class AppModel {
     });
   }
 
-  /** The household as the server has it now; out of reach, as kept. */
+  /**
+   * The household as the server has it now; out of reach, as kept. Only the
+   * server's own unauthorized signs out; a proxy's 401 does not. A Me that
+   * can't be used, or the server's own refusal, is a mismatch when the
+   * server's Health names one, else as out of reach.
+   */
   private async refreshMe() {
+    let me: unknown;
     try {
-      this.keepMe(await ok(this.api.GET('/me')));
+      me = await ok(this.api.GET('/me'));
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'unauthorized') return this.signOut();
+      if (!refusedOwn(e) && !(e instanceof SyntaxError)) return;
+    }
+    if (!usableMe(me)) {
+      const mismatch = await this.mismatch(this.base!);
+      if (mismatch) this.go({kind: 'mismatched', mismatch});
+      return;
+    }
+    this.keepMe(me);
+    try {
       const health = await ok(this.api.GET('/health'));
       this.o.reporter.version = health.version;
       this.o.storage.set(KEYS.zone, health.timeZone);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) await this.signOut();
+    } catch {
+      // Kept as it was.
     }
   }
 

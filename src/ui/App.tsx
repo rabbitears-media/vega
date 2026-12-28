@@ -5,7 +5,7 @@ import {Text, View} from 'react-native';
 import type {AppModel} from '../app/model';
 import {ModelContext, useModel} from './model-context';
 import {HouseholdChoiceScreen} from './screens/account/HouseholdChoice';
-import {ServerScreen, UnencryptedScreen} from './screens/ServerScreen';
+import {MismatchScreen, ServerScreen, UnencryptedScreen} from './screens/ServerScreen';
 import {SignInScreen} from './screens/SignInScreen';
 import {WhoScreen} from './screens/WhoScreen';
 import {Shell} from './Shell';
@@ -47,6 +47,8 @@ function Phase() {
         return <WhoScreen />;
       case 'browsing':
         return <Shell />;
+      case 'mismatched':
+        return <MismatchScreen />;
     }
   }, [phase, model]);
 }
