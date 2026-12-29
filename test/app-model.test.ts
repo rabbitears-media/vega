@@ -4,6 +4,7 @@
 import {Reporter} from '@rabbit-ears/core/report';
 import {ProfileMemory} from '../src/app/account';
 import {AppModel, type Storage} from '../src/app/model';
+import {APP_VERSION} from '../src/app/version';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 
@@ -72,6 +73,18 @@ test('an adult in several households picks this device’s before Who’s watchi
   const one = model();
   await one.signedIn(found, {token: 't', me: me() as never, households: [households[0]]});
   expect(one.phase).toEqual({kind: 'who'});
+});
+
+test('errors go to the server named with this app’s version, not the server’s', async () => {
+  server.on('POST /client-errors', () => ({status: 204}));
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  m.fail('test', new Error('Broken.'));
+  await m.refreshProfile();
+  await new Promise((r) => setImmediate(r));
+  const sent = server.sent.find((s) => s.path === '/client-errors');
+  expect(sent?.body).toMatchObject({appVersion: APP_VERSION, entries: [{context: 'test'}]});
+  expect(APP_VERSION).not.toBe('0.51.0');
 });
 
 test('choosing a profile is remembered, and a launch that remembers continues as it', async () => {

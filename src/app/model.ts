@@ -26,6 +26,7 @@ import {ServerCheck} from './reach';
 import type {Folder} from '../sync/db';
 import {SyncSession} from '../sync/session';
 import type {Found} from './server';
+import {APP_VERSION} from './version';
 
 /** Strings kept across launches. */
 export interface Storage {
@@ -86,7 +87,9 @@ export class AppModel {
     serverId: () => this.me?.serverKey?.serverId,
   });
 
-  constructor(private o: ModelOptions) {}
+  constructor(private o: ModelOptions) {
+    o.reporter.version = APP_VERSION;
+  }
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -196,7 +199,6 @@ export class AppModel {
   async signedIn(found: Found, result: Schemas['SignInResult']) {
     this.o.storage.set(KEYS.base, found.base);
     this.o.storage.set(KEYS.token, result.token);
-    this.o.reporter.version = found.health.version;
     this.o.storage.set(KEYS.zone, found.health.timeZone);
     this.connect(found.base, result.token);
     this.keepMe(result.me);
@@ -364,7 +366,6 @@ export class AppModel {
     this.keepMe(me);
     try {
       const health = await ok(this.api.GET('/health'));
-      this.o.reporter.version = health.version;
       this.o.storage.set(KEYS.zone, health.timeZone);
     } catch {
       // Kept as it was.

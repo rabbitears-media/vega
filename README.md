@@ -48,7 +48,8 @@ who runs a Rabbit Ears server or is invited to one.
   screenshot` captures the Virtual Device's screen.
 - The version is `M.m.N`: `M.m` from `manifest.toml`'s `version`, which only
   the owner raises, and `N`, the commit count, which `make build` passes as
-  the build number and never commits.
+  the build number and never commits. `make build` and `make lint` write it
+  to `generated/version.json`, the version the app reports to the server.
 - `make deploy` tags `origin/main` `v<M.m.N>` once CI is green there. The
   tag's release job builds and attaches
   `rabbit-ears-vega-<tag>-armv7.vpkg`, the package the Amazon Appstore
