@@ -7,6 +7,7 @@ import {ID, uuid, type Value} from '../sync/db';
 import type {Replica} from '../sync/replica';
 import type {ActionQueue} from '../sync/queue';
 import {ITEM_FILE} from './item-file';
+import {AUDIENCES, known} from './known';
 import {readWatchStates, setAudience, setFavorite, setWatched} from './watch';
 
 export type Video = Schemas['YouTubeVideo'];
@@ -236,8 +237,8 @@ export class YouTubeModel {
         }),
         ...(r.last !== null && {lastVideoOn: day(r.last)}),
         ...(text(r.external_id) && {externalId: text(r.external_id)}),
-        ...(text(r.audience) && {audience: text(r.audience) as Audience}),
-        shownAudience: (text(r.shown_audience) ?? 'adults') as Audience,
+        ...(known(AUDIENCES, r.audience) && {audience: known(AUDIENCES, r.audience)}),
+        shownAudience: known(AUDIENCES, r.shown_audience) ?? 'adults',
         addedAt: instant(r.added_at),
         ...(text(r.poster_url) && {posterUrl: text(r.poster_url)}),
       }),

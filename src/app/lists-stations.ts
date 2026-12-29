@@ -12,6 +12,7 @@ import {
 } from '@rabbit-ears/core/stations';
 import {ID, uuid} from '../sync/db';
 import type {Replica} from '../sync/replica';
+import {PLAYLIST_KINDS, known} from './known';
 import {TITLE_COLUMNS, WITH_ME, seen, type PlaylistKind} from './lists';
 import {wallClock} from './zone';
 
@@ -222,8 +223,10 @@ export async function readStations(
       })),
     );
   });
+  // A station of a playlist kind a newer server adds is one this build can't tune in.
+  const shown = rows.filter(({s}) => known(PLAYLIST_KINDS, s.kind));
   return Promise.all(
-    rows.map(async ({s, days, times}): Promise<Station> => {
+    shown.map(async ({s, days, times}): Promise<Station> => {
       const open = isOpen(
         days.map((d) => Number(d.weekday)),
         times.map((t) => ({from: Number(t.from_minute), to: Number(t.to_minute)})),

@@ -9,6 +9,7 @@ import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watche
 import {ID, uuid, type Db} from '../sync/db';
 import type {ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
+import {ENTRY_KINDS, PLAYLIST_KINDS, known} from './known';
 import {playOrder} from './play-order';
 import {stepRuntime} from './watch';
 
@@ -98,27 +99,32 @@ export async function readPlaylists(
       [profileId, playlistId ?? null, playlistId ?? null, kind ?? null, kind ?? null],
     ),
   );
-  return rows.map((r) => {
+  // A playlist of a kind a newer server adds is one this build can't show or play.
+  return rows.flatMap((r): PlaylistSummary[] => {
+    const listKind = known(PLAYLIST_KINDS, r.kind);
+    if (!listKind) return [];
     const owned = r.access === 'owner';
     const [total, ms, watched, started] = JSON.parse(String(r.totals)) as number[];
-    return {
-      id: String(r.id),
-      name: String(r.name),
-      kind: r.kind as PlaylistKind,
-      access: r.access as Schemas['PlaylistAccess'],
-      shared: !owned || Number(r.any_share) === 1,
-      smart: Number(r.smart) === 1,
-      ...(!owned && r.owner_name !== null && {ownerName: String(r.owner_name)}),
-      itemCount: total,
-      durationMs: ms,
-      ...(r.kind !== 'music' && {
-        step: containerStep({total, watched, started: started === 1}),
-      }),
-      ...(r.poster_url !== null && {posterUrl: String(r.poster_url)}),
-      ...(r.cover_id !== null && {
-        imageUrl: `${API_BASE}/profiles/${profileId}/playlists/${r.id}/image?v=${r.cover_id}`,
-      }),
-    };
+    return [
+      {
+        id: String(r.id),
+        name: String(r.name),
+        kind: listKind,
+        access: r.access as Schemas['PlaylistAccess'],
+        shared: !owned || Number(r.any_share) === 1,
+        smart: Number(r.smart) === 1,
+        ...(!owned && r.owner_name !== null && {ownerName: String(r.owner_name)}),
+        itemCount: total,
+        durationMs: ms,
+        ...(r.kind !== 'music' && {
+          step: containerStep({total, watched, started: started === 1}),
+        }),
+        ...(r.poster_url !== null && {posterUrl: String(r.poster_url)}),
+        ...(r.cover_id !== null && {
+          imageUrl: `${API_BASE}/profiles/${profileId}/playlists/${r.id}/image?v=${r.cover_id}`,
+        }),
+      },
+    ];
   });
 }
 
@@ -290,9 +296,10 @@ export async function readEntries(
       const n = Number(total?.n ?? 0);
       const ms = Number(total?.ms ?? 0);
       const collection = r.collection_id !== null;
-      const kind: EntryKind = collection ? 'collection' : (r.kind as EntryKind);
-      // An entry whose title or collection the replica no longer holds is gone with the server's cascade.
-      if (!collection && r.kind === null) return [];
+      // An entry whose title or collection the replica no longer holds is gone with the server's
+      // cascade; one of a kind a newer server adds is left out.
+      const kind = collection ? 'collection' : known(ENTRY_KINDS, r.kind);
+      if (!kind) return [];
       const runtime = Number(r.runtime_minutes ?? 0) * 60000;
       const position = Number(r.position_ms ?? 0);
       // As the server's entryStep: a title's own, a container's over its rows, 100 for no row.
@@ -360,15 +367,22 @@ export async function readPlayOrder(
       [profileId, playlistId],
     ),
   );
-  return rows.map((r) => ({
-    entryId: String(r.entry_id),
-    itemId: String(r.item_id),
-    kind: r.kind as EntryKind,
-    ...(r.edition_id !== null && {editionId: String(r.edition_id)}),
-    ...(r.runtime_ms !== null && {durationMs: Number(r.runtime_ms)}),
-    title: rowTitle(r),
-    detail: detailOf(r.kind as EntryKind, r, 1, Number(r.runtime_ms ?? 0)),
-  }));
+  // A title of a kind a newer server adds is one this build can't play.
+  return rows.flatMap((r): PlayRow[] => {
+    const kind = known(ENTRY_KINDS, r.kind);
+    if (!kind) return [];
+    return [
+      {
+        entryId: String(r.entry_id),
+        itemId: String(r.item_id),
+        kind,
+        ...(r.edition_id !== null && {editionId: String(r.edition_id)}),
+        ...(r.runtime_ms !== null && {durationMs: Number(r.runtime_ms)}),
+        title: rowTitle(r),
+        detail: detailOf(kind, r, 1, Number(r.runtime_ms ?? 0)),
+      },
+    ];
+  });
 }
 
 /** The profile's place in a playlist: the current row and what Play does. */

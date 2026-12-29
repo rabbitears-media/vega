@@ -5,6 +5,7 @@ import {join, plural, runtime} from '@rabbit-ears/core/format';
 import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
+import {AUDIENCES as AUDIENCES_KNOWN, known} from './known';
 import {stepRuntime} from './watch';
 import {withAncestors} from './watch-changes';
 
@@ -200,7 +201,7 @@ export async function readTitles(
         addedAt: Number(r.added_at),
         poster: r.poster_url === null ? undefined : String(r.poster_url),
         genres: genres.get(id) ?? [],
-        audience: r.shown_audience === null ? undefined : (String(r.shown_audience) as Audience),
+        audience: known(AUDIENCES_KNOWN, r.shown_audience),
         apart: Number(r.apart) === 1,
         favorite: Number(r.favorite) === 1,
       };

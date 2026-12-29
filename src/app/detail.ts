@@ -11,6 +11,7 @@ import {mbps, resolutionLabel} from '@rabbit-ears/core/quality';
 import {uuid, type Db} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
 import {ITEM_FILE} from './item-file';
+import {AUDIENCES, known} from './known';
 import {patchStates, readFavorites, readWatchStates, type WatchState} from './watch';
 
 export type Item = Schemas['Item'];
@@ -100,9 +101,9 @@ function toItem(r: Record<string, unknown>, genres: Schemas['Genre'][]): Item {
     ...(r.poster_url !== null && {posterUrl: String(r.poster_url)}),
     ...(r.backdrop_url !== null && {backdropUrl: String(r.backdrop_url)}),
     ...(r.sort_title !== null && {sortTitle: String(r.sort_title)}),
-    ...(r.audience !== null && {audience: String(r.audience) as Item['audience']}),
-    ...(r.shown_audience !== null && {
-      shownAudience: String(r.shown_audience) as Item['shownAudience'],
+    ...(known(AUDIENCES, r.audience) && {audience: known(AUDIENCES, r.audience)}),
+    ...(known(AUDIENCES, r.shown_audience) && {
+      shownAudience: known(AUDIENCES, r.shown_audience),
     }),
     ...(Number(r.unavailable) === 1 && {unavailable: true}),
   };
