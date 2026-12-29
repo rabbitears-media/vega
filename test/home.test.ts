@@ -86,6 +86,24 @@ test('the server’s rows show in the profile’s order, with the replica’s it
   expect(server.sent[0].query.get('date')).toBe('2026-03-01');
 });
 
+test('a row of a kind a newer server adds is left out, with or without a replica', async () => {
+  const newer = {rows: [...HOME.rows, {kind: 'trending', entries: [{item: item(11, 'Antenna')}]}]};
+  server.on(`GET /profiles/${uid(1)}/home`, () => ({body: newer}));
+  const home = await model();
+  expect(await home.load()).toBe(true);
+  expect(shown(home.rows).map((r) => r[0])).toEqual(['continue_watching', 'recently_added']);
+
+  const none = new Fixture();
+  const empty = await model(none.open());
+  expect(await empty.load()).toBe(true);
+  expect(shown(empty.rows).map((r) => r[0])).toEqual([
+    'continue_watching',
+    'next_up',
+    'recently_added',
+  ]);
+  await none.remove();
+});
+
 test('a server out of reach shows the answer kept from the last load', async () => {
   const replica = household();
   server.queue(`GET /profiles/${uid(1)}/home`, {body: HOME});

@@ -334,13 +334,15 @@ export class HomeModel {
   }
 
   /**
-   * home in the replica's order of rows without those turned off, each entry
-   * whose item or video the replica no longer has dropped, a row left empty
-   * with it, and the replica's watch state where newer. Before the first
-   * snapshot, home as it is.
+   * home in the replica's order of rows without those turned off or of a kind
+   * this build doesn't know, each entry whose item or video the replica no
+   * longer has dropped, a row left empty with it, and the replica's watch
+   * state where newer. Before the first snapshot, home's known rows as they are.
    */
   private async local(home: Schemas['Home']): Promise<HomeRow[]> {
-    const ids = [...new Set(home.rows.flatMap((r) => r.entries.map(entryId)))].filter(
+    // A kind a newer server adds is one this build can't name or draw.
+    const knownRows = home.rows.filter((r) => KINDS.includes(r.kind));
+    const ids = [...new Set(knownRows.flatMap((r) => r.entries.map(entryId)))].filter(
       (x): x is string => !!x,
     );
     const list = JSON.stringify(ids);
@@ -364,10 +366,10 @@ export class HomeModel {
       });
       settings = await readSettings(this.o.replica, this.o.profileId);
     } catch (e) {
-      if (e instanceof ReplicaEmpty) return home.rows;
+      if (e instanceof ReplicaEmpty) return knownRows;
       throw e;
     }
-    return arranged(home.rows, settings)
+    return arranged(knownRows, settings)
       .map((row) => ({
         ...row,
         entries: row.entries.flatMap((entry) => {
