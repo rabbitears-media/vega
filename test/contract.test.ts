@@ -7,6 +7,7 @@ import {Reporter} from '@rabbit-ears/core/report';
 import {qualityMenu, pillText} from '@rabbit-ears/core/quality';
 import {readProfile, rowLabel, savePreferences} from '../src/app/account';
 import {DetailModel} from '../src/app/detail';
+import {hasFeature} from '../src/app/features';
 import {HomeModel, rowName} from '../src/app/home';
 import {readTitles} from '../src/app/library';
 import {usableMe} from '../src/app/mismatch';
@@ -166,6 +167,7 @@ describe.each(SETS)('the recorded answers of server %s', (set) => {
   test('Health finds the server', async () => {
     const found = await findServer('server.test', server.fetch);
     expect(found.health).toMatchObject({status: 'ok', version: server.version});
+    expect(hasFeature(found.health, 'future-feature')).toBe(set === 'future');
   });
 
   test('Me can be used', () => {
