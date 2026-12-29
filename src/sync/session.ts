@@ -16,6 +16,8 @@ interface SessionOptions {
   /** The server's origin. */
   base: string;
   token: string;
+  /** Sent with the snapshot's download besides the token. */
+  headers?: Record<string, string>;
   /** Throws, as a failed connection does, unless whatever answered at base is the server. */
   stands?(): Promise<void>;
   signOut(): Promise<void>;
@@ -88,7 +90,10 @@ export class SyncSession {
       snapshot: async (schema, name) => {
         const url = serverUrl(o.base, `${API_BASE}/sync/snapshot?schema=${schema}`);
         if (!url) throw new Error(`The server address ${o.base} is not one to sign in at.`);
-        const status = await o.folder.download(url, name, {Authorization: `Bearer ${o.token}`});
+        const status = await o.folder.download(url, name, {
+          ...o.headers,
+          Authorization: `Bearer ${o.token}`,
+        });
         if (status !== 200) {
           await o.folder.remove(name).catch(() => {});
           await o.stands?.();

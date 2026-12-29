@@ -4,8 +4,10 @@
 import {Reporter} from '@rabbit-ears/core/report';
 import {ProfileMemory} from '../src/app/account';
 import {AppModel, type Storage} from '../src/app/model';
-import {APP_VERSION} from '../src/app/version';
-import {BASE, FakeServer} from './support/fake-server';
+import {findServer} from '../src/app/server';
+import {APP_VERSION, CLIENT_NAME} from '../src/app/version';
+import {API_VERSION} from '../src/sync/version';
+import {BASE, FakeServer, RANGES} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 
 let fixture: Fixture;
@@ -85,6 +87,50 @@ test('errors go to the server named with this app’s version, not the server’
   const sent = server.sent.find((s) => s.path === '/client-errors');
   expect(sent?.body).toMatchObject({appVersion: APP_VERSION, entries: [{context: 'test'}]});
   expect(APP_VERSION).not.toBe('0.51.0');
+});
+
+test('every request names this client, the server release it is built for and its own version', async () => {
+  const heard: Headers[] = [];
+  const downloads: Record<string, string>[] = [];
+  const m = new AppModel({
+    storage,
+    folder: {
+      ...fixture.folder,
+      download: async (_url, _name, headers) => {
+        downloads.push(headers ?? {});
+        return 503;
+      },
+    },
+    reporter: new Reporter(),
+    fetch: (req) => {
+      heard.push(req.headers);
+      return server.fetch(req);
+    },
+    deviceModel: 'Fire TV',
+  });
+  made.push(m);
+  server.on('GET /sync/changes', () => ({body: {mode: 'snapshot', ranges: RANGES}}));
+  server.on('POST /auth/sign-in', () => ({body: {token: 'new', me: me()}}));
+  server.on('GET /health', () => ({body: {status: 'ok', version: '0.51.0'}}));
+  await findServer('server.test:80', m.send);
+  await m.mismatch(BASE);
+  await m.signInWithPassword(found, 'a@example.com', 'secret-secret');
+  await m.refreshProfile();
+  await m.session!.engine.catchUp().catch(() => {});
+  const named = {
+    'X-Client-Name': CLIENT_NAME,
+    'X-Client-Api-Version': API_VERSION,
+    'X-Client-Version': APP_VERSION,
+  };
+  expect(heard.length).toBeGreaterThanOrEqual(4);
+  for (const h of heard)
+    expect(Object.fromEntries(Object.keys(named).map((k) => [k, h.get(k)]))).toEqual(named);
+  expect(downloads[0]).toMatchObject({...named, Authorization: 'Bearer new'});
+  expect(m.image('/api/v2/artwork/w500/a.jpg')?.headers).toEqual({
+    ...named,
+    Authorization: 'Bearer new',
+  });
+  expect(CLIENT_NAME).toBe('vega');
 });
 
 test('choosing a profile is remembered, and a launch that remembers continues as it', async () => {
@@ -242,7 +288,7 @@ test('an image the server serves loads from its origin with the device’s token
   await m.signedIn(found, {token: 't', me: me() as never});
   expect(m.image('/api/v2/artwork/w500/a.jpg')).toEqual({
     uri: `${BASE}/api/v2/artwork/w500/a.jpg`,
-    headers: {Authorization: 'Bearer t'},
+    headers: expect.objectContaining({Authorization: 'Bearer t'}),
   });
   expect(m.image(undefined)).toBeUndefined();
   await m.signOut();

@@ -26,7 +26,7 @@ import {ServerCheck} from './reach';
 import type {Folder} from '../sync/db';
 import {SyncSession} from '../sync/session';
 import type {Found} from './server';
-import {APP_VERSION} from './version';
+import {APP_VERSION, CLIENT_HEADERS} from './version';
 
 /** Strings kept across launches. */
 export interface Storage {
@@ -57,7 +57,7 @@ export function imageSource(
   path: string | undefined,
 ): {uri: ServerUrl; headers: Record<string, string>} | undefined {
   const uri = serverUrl(base, path);
-  return uri && {uri, headers: {Authorization: `Bearer ${token}`}};
+  return uri && {uri, headers: {...CLIENT_HEADERS, Authorization: `Bearer ${token}`}};
 }
 
 export interface ModelOptions {
@@ -326,9 +326,11 @@ export class AppModel {
     return this.o.reporter.wrap((req) => this.send(req));
   }
 
-  private send(req: Request): Promise<Response> {
+  /** Sends req as this client, as every request to a server goes. */
+  send = (req: Request): Promise<Response> => {
+    for (const [name, value] of Object.entries(CLIENT_HEADERS)) req.headers.set(name, value);
     return this.o.fetch ? this.o.fetch(req) : globalThis.fetch(req);
-  }
+  };
 
   private async openSession() {
     await this.session?.end(false);
@@ -337,6 +339,7 @@ export class AppModel {
       api: this.api,
       base: this.base!,
       token: this.token!,
+      headers: CLIENT_HEADERS,
       stands: () => this.check.stands(this.base!),
       signOut: () => this.signOut(),
       notice: (m) => this.tell(m),

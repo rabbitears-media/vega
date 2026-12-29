@@ -17,7 +17,7 @@ export function ServerScreen() {
     setChecking(true);
     setError(undefined);
     try {
-      model.chose(await findServer(address));
+      model.chose(await findServer(address, model.send));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

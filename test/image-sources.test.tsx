@@ -5,6 +5,7 @@ import {render} from '@testing-library/react-native';
 import React from 'react';
 import {Image} from 'react-native';
 import {AppModel} from '../src/app/model';
+import {CLIENT_HEADERS} from '../src/app/version';
 import {ModelContext} from '../src/ui/model-context';
 import {Art as DetailArt} from '../src/ui/screens/detail/parts';
 import {Art as ListArt} from '../src/ui/screens/lists/art';
@@ -54,7 +55,10 @@ const draw = (el: React.ReactElement) =>
 test.each(DRAWN)('%s loads a server path with the token', (_name, art) => {
   const {UNSAFE_queryAllByType} = draw(art('/api/v2/artwork/w500/a.jpg'));
   expect(UNSAFE_queryAllByType(Image).map((i) => i.props.source)).toEqual([
-    {uri: `${BASE}/api/v2/artwork/w500/a.jpg`, headers: {Authorization: 'Bearer secret'}},
+    {
+      uri: `${BASE}/api/v2/artwork/w500/a.jpg`,
+      headers: {...CLIENT_HEADERS, Authorization: 'Bearer secret'},
+    },
   ]);
 });
 
