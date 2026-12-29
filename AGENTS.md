@@ -34,3 +34,24 @@
 - Only the owner raises `M.m`, in `manifest.toml`'s `version`; the build
   number is stamped by `make build` and never committed.
 - Store temporal values as UTC instants.
+- Client/server compatibility, as `../server/AGENTS.md` defines it:
+  - Tolerate what a newer server adds: unknown fields, replica tables and
+    columns are ignored; an unknown enum value reads as absent or leaves
+    its row out (`known` in `src/app/known.ts`). An absent optional field
+    means its documented default.
+  - Send something new only to a server whose `Health.features` lists it:
+    `hasFeature` in `src/app/features.ts`, which declares each feature with
+    the server release that introduced it. Gate by a field's presence or by
+    `features`, never by version; `REPLAY_VERSION` is the only comparison.
+  - A part of an answer that can't be read turns off only what needs it
+    and is reported through the model's `Reporter`. Launch and sign-in need
+    only a `Me` with one usable profile; they never fail, sign out or show
+    a global error for more.
+  - `test/resources/contract/` holds the server's recorded answers and
+    snapshots, never edited by hand: `0.60.0`, the oldest server supported,
+    and `current` and `future` from the
+    `rabbit-ears-contract-fixtures-v<version>.tar.gz` a server release
+    attaches (`make -C server fixtures` in a server checkout records the
+    same). `test/contract.test.ts` reads each set through the app. When
+    `REPLAY_VERSION` rises, the floor's set is replaced with one recorded
+    from that server release.
