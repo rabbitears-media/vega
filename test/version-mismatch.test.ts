@@ -83,6 +83,13 @@ const page = (status: number) =>
 const healthAsked = () => server.paths().includes('/health');
 const found = {base: BASE, encrypted: true, health: {version: API_VERSION}} as never;
 
+const TOO_OLD = () => ({
+  status: 426,
+  body: {code: 'client_too_old', message: 'Update the app.'},
+});
+const NEEDS_UPDATE =
+  'This app needs an update. server.test no longer supports this version. Update Rabbit Ears to continue.';
+
 describe('a launch', () => {
   test('a server older than the replay version whose Me can’t be used needs an update', async () => {
     server.on('GET /me', () => ({body: {activeProfileId: uid(1)}}));
@@ -176,6 +183,14 @@ describe('a launch', () => {
     expect(server.paths().filter((p) => p === '/health')).toHaveLength(1);
   });
 
+  test('a server that refuses this build as too old says the app needs an update, keeping the sign-in', async () => {
+    server.on('GET /me', TOO_OLD);
+    const m = await launch();
+    expect(m.phase).toEqual({kind: 'mismatched', mismatch: {kind: 'client-behind', host: HOST}});
+    expect(kept.get('token')).toBe('t');
+    expect(healthAsked()).toBe(false);
+  });
+
   test('the server’s own unauthorized signs out', async () => {
     server.on('GET /me', () => ({
       status: 401,
@@ -236,6 +251,10 @@ describe('the words', () => {
     expect(mismatchDetail({kind: 'differs', host: HOST, server: NEWER})).toBe(
       `server.test runs Rabbit Ears 0.99.0; this app was built for ${API_VERSION}. Update whichever is older.`,
     );
+    expect(mismatchTitle({kind: 'client-behind', host: HOST})).toBe('This app needs an update');
+    expect(mismatchDetail({kind: 'client-behind', host: HOST})).toBe(
+      'server.test no longer supports this version. Update Rabbit Ears to continue.',
+    );
     expect(mismatchDetail({kind: 'differs', host: HOST})).toBe(
       `server.test runs a Rabbit Ears this app can’t read; this app was built for ${API_VERSION}. Update whichever is older.`,
     );
@@ -259,6 +278,14 @@ describe('a password sign-in', () => {
     server.on('POST /auth/sign-in', () => ({body: {me: me()}}));
     server.on('GET /health', health(NEWER));
     await expect(signIn(model())).rejects.toThrow('This app and the server don’t match.');
+  });
+
+  test('a server that refuses this build as too old says the app needs an update', async () => {
+    server.on('POST /auth/sign-in', TOO_OLD);
+    const m = model();
+    await expect(signIn(m)).rejects.toThrow(NEEDS_UPDATE);
+    expect(kept.get('token')).toBeUndefined();
+    expect(healthAsked()).toBe(false);
   });
 
   test('a wrong password says so in the server’s words, asking no Health', async () => {
@@ -307,7 +334,7 @@ describe('a link', () => {
         base: BASE,
         deviceName: 'Fire TV',
         sleep: async () => {},
-        mismatch: () => m.mismatch(BASE),
+        mismatch: (refusal) => m.mismatch(BASE, refusal),
         onState: (s) => {
           seen.push(s);
           if (s.kind === stop || s.kind === 'failed') {
@@ -339,6 +366,12 @@ describe('a link', () => {
       kind: 'failed',
       message: expect.stringMatching(/^This server needs an update\. /),
     });
+  });
+
+  test('a server that refuses this build as too old says the app needs an update', async () => {
+    server.on('POST /device-links', TOO_OLD);
+    const seen = await states(model());
+    expect(seen.at(-1)).toEqual({kind: 'failed', message: NEEDS_UPDATE});
   });
 
   test('a status a newer server adds keeps it waiting, and no answer too', async () => {

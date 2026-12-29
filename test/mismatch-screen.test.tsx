@@ -32,3 +32,21 @@ test('it says which side to update, and offers Try again and Sign out', () => {
   fireEvent.press(screen.getByText('Sign out'));
   expect(model.signOut).toHaveBeenCalled();
 });
+
+test('a server that refuses this build says the app needs an update', () => {
+  const model = {
+    subscribe: () => () => {},
+    phase: {kind: 'mismatched', mismatch: {kind: 'client-behind', host: 'media.example.com'}},
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <MismatchScreen />
+    </ModelContext.Provider>,
+  );
+  expect(screen.getByText('This app needs an update')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'media.example.com no longer supports this version. Update Rabbit Ears to continue.',
+    ),
+  ).toBeTruthy();
+});

@@ -178,14 +178,17 @@ export class AppModel {
           }),
         ),
       usableSignIn,
-      () => this.mismatch(found.base),
+      (refusal) => this.mismatch(found.base, refusal),
     );
     await this.signedIn(found, result);
   }
 
-  /** The mismatch the server at base names now, by its Health; none when Health gives no answer. */
-  mismatch(base: string): Promise<Mismatch | undefined> {
-    return serverMismatch(this.fetch(), base);
+  /**
+   * The mismatch the server at base names now, by refusal when it refused
+   * this build as too old, else by its Health; none when Health gives no answer.
+   */
+  mismatch(base: string, refusal?: unknown): Promise<Mismatch | undefined> {
+    return serverMismatch(this.fetch(), base, refusal);
   }
 
   /** Asks the server again from a mismatch, going on as a launch does once its Me can be used. */
@@ -351,18 +354,20 @@ export class AppModel {
    * The household as the server has it now; out of reach, as kept. Only the
    * server's own unauthorized signs out; a proxy's 401 does not. A Me that
    * can't be used, or the server's own refusal, is a mismatch when the
-   * server's Health names one, else as out of reach.
+   * server names one, else as out of reach.
    */
   private async refreshMe() {
     let me: unknown;
+    let refusal: unknown;
     try {
       me = await ok(this.api.GET('/me'));
     } catch (e) {
       if (e instanceof ApiError && e.code === 'unauthorized') return this.signOut();
       if (!refusedOwn(e) && !(e instanceof SyntaxError)) return;
+      refusal = e;
     }
     if (!usableMe(me)) {
-      const mismatch = await this.mismatch(this.base!);
+      const mismatch = await this.mismatch(this.base!, refusal);
       if (mismatch) this.go({kind: 'mismatched', mismatch});
       return;
     }
