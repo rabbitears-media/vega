@@ -1,3 +1,4 @@
 src/sync/shipped.ts
 test/resources/replay-surface.json
 test/resources/possessive.json
+test/resources/contract
