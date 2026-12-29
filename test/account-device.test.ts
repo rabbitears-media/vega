@@ -233,3 +233,14 @@ test('a refused move is thrown and the snapshot is left alone', async () => {
   );
   expect(reset).not.toHaveBeenCalled();
 });
+
+test('a Me whose device could not be read leaves the Device row out', async () => {
+  const lacking = {...me, device: undefined} as unknown as typeof me;
+  const details = await troubleshooting({
+    api: server.api(),
+    me: lacking,
+    recent: [],
+    osVersion: '',
+  });
+  expect(details.rows.map((r) => r.label)).not.toContain('Device');
+});

@@ -100,7 +100,7 @@ export function WhoScreen() {
         <View style={styles.household}>
           <Text style={styles.householdText}>
             {`This Fire TV is in ${
-              me ? householdLabel(me.household, me.account.name) : 'your household'
+              me?.account ? householdLabel(me.household, me.account.name) : 'your household'
             }.`}
           </Text>
           <Button title="Sign in as someone else" onPress={() => model.signOut()} />

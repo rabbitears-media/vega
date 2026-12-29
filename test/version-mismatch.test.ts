@@ -115,7 +115,6 @@ describe('a launch', () => {
 
   test.each([
     ['a Me that can’t be used', () => ({body: me({profiles: [{id: uid(1)}]})})],
-    ['a Me whose account has no name', () => ({body: me({account: {id: uid(1)}})})],
     ['an empty Me', () => ({body: {}})],
     ['the server’s own refusal', () => ({status: 400, body: {code: 'bad_request', message: 'x'}})],
   ])('%s from a server not too old is a mismatch naming both versions', async (_n, answer) => {
@@ -168,6 +167,24 @@ describe('a launch', () => {
     expect(m.phase).toEqual({kind: 'browsing'});
     expect(kept.get('token')).toBe('t');
     expect(m.me).toEqual(me());
+  });
+
+  test('a Me with a profile or a part that can’t be read launches with the rest, reported once', async () => {
+    const broken = {id: uid(2), name: 'Kit', kind: 'kid', hasPin: 'yes', pending: false};
+    const lacking = me({profiles: [avery, broken], account: {id: uid(1)}, device: undefined});
+    server.on('GET /me', () => ({body: lacking}));
+    server.on('POST /client-errors', () => ({status: 204}));
+    const m = await launch();
+    expect(m.phase).toEqual({kind: 'browsing'});
+    expect(m.profiles.map((p) => p.id)).toEqual([uid(1)]);
+    expect(healthAsked()).toBe(true);
+    await m.retry();
+    await m.refreshProfile();
+    await new Promise((r) => setImmediate(r));
+    const reports = server.sent
+      .filter((s) => s.path === '/client-errors')
+      .flatMap((s) => (s.body as {entries: {context: string}[]}).entries);
+    expect(reports.filter((e) => e.context === 'launch.me')).toHaveLength(1);
   });
 
   test('a 5xx in the server’s own format asks no Health', async () => {
@@ -306,6 +323,19 @@ describe('a password sign-in', () => {
     server.on('POST /auth/sign-in', () => ({body: {}}));
     instead = (req) => (req.url.endsWith('/health') ? noAnswer() : undefined);
     await expect(signIn(model())).rejects.toThrow('The server’s answer couldn’t be read.');
+  });
+
+  test('a result whose Me has a profile that can’t be read signs in with the rest', async () => {
+    const broken = {id: uid(2), name: 'Kit', kind: 'kid', hasPin: 'yes', pending: false};
+    server.on('POST /auth/sign-in', () => ({
+      body: {token: 'new', me: me({profiles: [avery, broken]})},
+    }));
+    const m = model();
+    await signIn(m);
+    expect(kept.get('token')).toBe('new');
+    expect(m.phase).toEqual({kind: 'who'});
+    expect(m.profiles.map((p) => p.id)).toEqual([uid(1)]);
+    expect(m.reporter.recent.map((e) => e.context)).toContain('sign-in.me');
   });
 
   test('a usable result signs in', async () => {

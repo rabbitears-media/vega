@@ -381,7 +381,7 @@ export async function troubleshooting(host: TroubleshootingHost): Promise<Troubl
     ],
     ['Last sync', lastSync(engine, health !== undefined)],
     ['Library replica', `Version ${version ?? 'none'}`],
-    ['Device', me && `${me.device.name} · ${me.device.id}`],
+    ['Device', me?.device && `${me.device.name} · ${me.device.id}`],
     ['Household', me?.household?.name],
     ['Profile', host.profile?.name],
     ['Offline changes', String(pending)],

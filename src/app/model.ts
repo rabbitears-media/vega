@@ -16,6 +16,7 @@ import {ProfileMemory, moveDevice} from './account';
 import {PLATFORM} from './link';
 import {
   checked,
+  leastMe,
   refusedOwn,
   serverMismatch,
   usableMe,
@@ -204,7 +205,7 @@ export class AppModel {
     this.o.storage.set(KEYS.token, result.token);
     this.o.storage.set(KEYS.zone, found.health.timeZone);
     this.connect(found.base, result.token);
-    this.keepMe(result.me);
+    this.keepLeast('sign-in.me', result.me);
     await this.openSession();
     const households = result.households ?? [];
     if (households.length > 1) return this.go({kind: 'household', households});
@@ -366,12 +367,12 @@ export class AppModel {
       if (!refusedOwn(e) && !(e instanceof SyntaxError)) return;
       refusal = e;
     }
-    if (!usableMe(me)) {
+    if (!leastMe(me)) {
       const mismatch = await this.mismatch(this.base!, refusal);
       if (mismatch) this.go({kind: 'mismatched', mismatch});
       return;
     }
-    this.keepMe(me);
+    this.keepLeast('launch.me', me as Schemas['Me']);
     try {
       const health = await ok(this.api.GET('/health'));
       this.o.storage.set(KEYS.zone, health.timeZone);
@@ -383,6 +384,17 @@ export class AppModel {
   /** Reads /me again, so the active profile shows what a save changed, as the web client's does. */
   async refreshProfile() {
     this.keepMe(await ok(this.api.GET('/me')));
+  }
+
+  /**
+   * Keeps what of me launch needs, reporting as context a Me that did not
+   * read whole; one without a usable profile, which no check lets through, as it came.
+   */
+  private keepLeast(context: string, me: Schemas['Me']) {
+    const least = leastMe(me);
+    if (least && !usableMe(me))
+      this.o.reporter.report(context, new Error('Part of Me could not be read.'));
+    this.keepMe(least ?? me);
   }
 
   private keepMe(me: Schemas['Me']) {

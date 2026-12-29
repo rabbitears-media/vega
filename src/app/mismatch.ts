@@ -146,11 +146,22 @@ export function usableMe(me: unknown): me is Schemas['Me'] {
   );
 }
 
+/**
+ * me as far as launch and sign-in need it: its profiles that can be used,
+ * each other one left out; none when it lists profiles and none can be used.
+ * The rest of it is kept as it came, for what reads it to take as it can.
+ */
+export function leastMe(me: unknown): Schemas['Me'] | undefined {
+  if (!object(me) || !Array.isArray(me.profiles)) return undefined;
+  const profiles = me.profiles.filter(usableProfile);
+  return profiles.length || !me.profiles.length ? ({...me, profiles} as Schemas['Me']) : undefined;
+}
+
 export function usableSignIn(result: unknown): result is Schemas['SignInResult'] {
   return (
     object(result) &&
     text(result.token) &&
-    usableMe(result.me) &&
+    leastMe(result.me) !== undefined &&
     (result.households === undefined ||
       (Array.isArray(result.households) &&
         result.households.every((h) => object(h) && text(h.id) && text(h.name))))
