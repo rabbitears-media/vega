@@ -3,13 +3,12 @@
 // changelog and moving the device between households.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {day, type Entry} from '@rabbit-ears/core/changelog';
-import {skipMode} from '@rabbit-ears/core/segments';
 import {ID, id} from '../sync/db';
 import {CHANGES_QUEUED} from '../sync/queue';
 import {ReplicaEmpty} from '../sync/replica';
 import type {SyncSession} from '../sync/session';
 import {API_VERSION} from '../sync/version';
-import {readSettings, type RowSetting} from './home';
+import {KINDS, readSettings, type RowSetting} from './home';
 export {rowLabel} from './home';
 
 type HomeRowSetting = Schemas['HomeRowSetting'];
@@ -20,6 +19,13 @@ export type SkipMode = Schemas['SkipMode'];
 export type Preferences = Schemas['ProfilePreferences'];
 
 export const SKIPS: SkipSeconds[] = [10, 20, 30, 60];
+const SKIP_MODES: SkipMode[] = ['button', 'auto', 'off'];
+
+/** A skip step as kept; absent, or one a newer server adds, is 10, the default. */
+const skipSeconds = (v: unknown): SkipSeconds => SKIPS.find((s) => s === Number(v)) ?? 10;
+
+/** A skip mode as kept; absent, or one a newer server adds, is button, the default. */
+const skipMode = (v: unknown): SkipMode => SKIP_MODES.find((m) => m === v) ?? 'button';
 
 /** What Preferences shows of the active profile. */
 export interface ProfileSettings {
@@ -57,10 +63,10 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
     useGravatar: kept.useGravatar !== false,
     hideKidsContent: kept.hideKidsContent === true,
     autoplay: kept.autoplay !== false,
-    skipForward: kept.skipForwardSeconds ?? 10,
-    skipBack: kept.skipBackSeconds ?? 10,
-    introSkip: skipMode(kept, 'intro'),
-    creditsSkip: skipMode(kept, 'credits'),
+    skipForward: skipSeconds(kept.skipForwardSeconds),
+    skipBack: skipSeconds(kept.skipBackSeconds),
+    introSkip: skipMode(kept.introSkip),
+    creditsSkip: skipMode(kept.creditsSkip),
     audioLanguage: kept.audioLanguage,
     subtitleLanguage: kept.subtitleLanguage,
     homeRows: homeRowsOf(kept.homeRows ?? []),
@@ -82,11 +88,11 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
       useGravatar: Number(r.no_gravatar) !== 1,
       hideKidsContent: Number(r.hide_kids_content) === 1,
       autoplay: Number(r.no_autoplay) !== 1,
-      skipForward: Number(r.skip_forward_seconds ?? 10) as SkipSeconds,
-      skipBack: Number(r.skip_back_seconds ?? 10) as SkipSeconds,
+      skipForward: skipSeconds(r.skip_forward_seconds),
+      skipBack: skipSeconds(r.skip_back_seconds),
       // Null in a replica of a server before 0.60.0.
-      introSkip: skipMode({introSkip: (r.intro_skip ?? undefined) as SkipMode}, 'intro'),
-      creditsSkip: skipMode({creditsSkip: (r.credits_skip ?? undefined) as SkipMode}, 'credits'),
+      introSkip: skipMode(r.intro_skip),
+      creditsSkip: skipMode(r.credits_skip),
       audioLanguage: r.audio_language ? String(r.audio_language) : undefined,
       subtitleLanguage: r.subtitle_language ? String(r.subtitle_language) : undefined,
       homeRows: homeRowsOf(await readSettings(replica, profile.id)),
@@ -97,9 +103,9 @@ export async function readProfile(host: PrefsHost, profile: Profile): Promise<Pr
   }
 }
 
-/** Continue watching is always first and is no setting. */
+/** Continue watching is always first and is no setting; a kind a newer server adds is not shown. */
 const homeRowsOf = (rows: RowSetting[]): HomeRowSetting[] =>
-  rows.filter((r): r is HomeRowSetting => r.kind !== 'continue_watching');
+  rows.filter((r): r is HomeRowSetting => r.kind !== 'continue_watching' && KINDS.includes(r.kind));
 
 /**
  * Sets profile's preferences as patch says: in the replica at once and queued

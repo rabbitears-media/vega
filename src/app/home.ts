@@ -31,8 +31,8 @@ export interface RowSetting {
 /** The rows a watch-state change moves. */
 export const WATCH_ROWS: Kind[] = ['continue_watching', 'next_up', 'on_now'];
 
-/** Every kind, in the server's order, for placing a row the profile has no setting for. */
-const KINDS: Kind[] = [
+/** Every kind this build knows, in the server's order, for placing a row the profile has no setting for. */
+export const KINDS: Kind[] = [
   'continue_watching',
   'next_up',
   'on_now',

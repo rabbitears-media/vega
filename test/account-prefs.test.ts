@@ -105,6 +105,30 @@ test('a profile that never chose what intros and credits do shows the Skip butto
   expect(await readProfile({api: server.api()}, never)).toMatchObject(both);
 });
 
+test('a skip setting or Home row a newer server adds reads as the default, or is not shown', async () => {
+  const replica = await fixture.v1(async (db) => {
+    await account(db, 1, 'Avery');
+    await db.run(
+      "UPDATE account SET intro_skip = 'smart', credits_skip = 'auto', skip_forward_seconds = 45",
+    );
+  });
+  const newer = {
+    ...avery,
+    introSkip: 'smart',
+    creditsSkip: 'auto',
+    skipForwardSeconds: 45,
+    homeRows: [
+      {kind: 'trending', enabled: true},
+      {kind: 'next_up', enabled: false},
+    ],
+  } as unknown as Profile;
+  const defaults = {introSkip: 'button', creditsSkip: 'auto', skipForward: 10};
+  expect(await readProfile(host(replica), avery)).toMatchObject(defaults);
+  const fromMe = await readProfile({api: server.api()}, newer);
+  expect(fromMe).toMatchObject(defaults);
+  expect(fromMe.homeRows).toEqual([{kind: 'next_up', enabled: false}]);
+});
+
 test('an empty language blanks it, and Home rows keep the order saved', async () => {
   const replica = await fixture.v1(async (db) => {
     await account(db, 1, 'Avery');
