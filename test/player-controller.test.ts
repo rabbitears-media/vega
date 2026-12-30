@@ -482,6 +482,68 @@ test('Back ends the session at its position and releases the player', async () =
   expect(output.stopped).toBe(true);
 });
 
+test('closed while the stream loads, a Watch Together starts no report, clock or sync', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const ports: unknown[] = [];
+  const shared = {
+    current: undefined,
+    ending: undefined,
+    attach: (port: unknown) => {
+      ports.push(port);
+      return {local() {}, ready() {}, stop() {}} as never;
+    },
+    detach() {},
+    leave: async () => {},
+    endForAll: async () => {},
+    subscribe: () => () => {},
+  };
+  const {server, output, c} = setup({together: uid(90)}, {}, {shared});
+  server.on(`GET /watch-together/${uid(90)}`, () => ({body: together({playing: false})}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: [], segments: [INTRO]}}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  const release = holdLoad(output);
+  const opened = c.open();
+  await settle();
+  expect(output.loads).toHaveLength(1);
+  await c.close();
+  release();
+  await opened;
+  await settle();
+  expect(ports).toEqual([]);
+  jest.advanceTimersByTime(60_000);
+  await settle();
+  expect(jest.getTimerCount()).toBe(0);
+});
+
+test('closed while a station’s stream loads, the player reports nothing after', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const {server, output, c} = setup({station: uid(80)});
+  const onAir = {
+    status: 'on_air',
+    positionMs: 0,
+    upNext: [],
+    now: {itemId: uid(11), kind: 'movie'},
+  };
+  server.on(`GET /stations/${uid(80)}`, () => ({
+    body: {name: 'Late Movies', kind: 'movies', onAir},
+  }));
+  server.on(`POST /stations/${uid(80)}/playback`, () => ({
+    status: 201,
+    body: {stream: stream(201, {live: true}), onAir},
+  }));
+  const release = holdLoad(output);
+  const opened = c.open();
+  await settle();
+  expect(output.loads).toHaveLength(1);
+  await c.close();
+  release();
+  await opened;
+  await settle();
+  jest.advanceTimersByTime(60_000);
+  await settle();
+  expect(jest.getTimerCount()).toBe(0);
+});
+
 test('a station plays its live stream, and off the air says when it is back', async () => {
   jest.useFakeTimers({
     doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'],
@@ -812,6 +874,38 @@ test('a Watch Together another device opened from this session is joined, playin
   ]);
   expect(c.next).toBeUndefined();
   await c.close();
+});
+
+test('closed while it joins a Watch Together opened from its session, the player leaves it', async () => {
+  const {server, c} = setup({startMs: '0'});
+  playing(server);
+  let tell: (a: {status?: number; body?: unknown}) => void = () => {};
+  server.on('GET /events', () => new Promise((r) => (tell = r)));
+  let joined!: () => void;
+  server.on(
+    `POST /watch-together/${uid(90)}/join`,
+    () => new Promise((r) => (joined = () => r({body: together()}))),
+  );
+  server.on(`PUT /watch-together/${uid(90)}/state`, () => ({body: together({version: 4})}));
+  server.on(`DELETE /watch-together/${uid(90)}`, () => ({status: 204}));
+  await c.open();
+  await settle();
+  tell({
+    body: {
+      cursor: '2',
+      resync: false,
+      events: [
+        {kind: 'watch_together', change: 'opened', sessionId: uid(201), watchTogetherId: uid(90)},
+      ],
+    },
+  });
+  for (let i = 0; i < 20 && !joined; i++) await settle();
+  await c.close();
+  joined();
+  await settle();
+  expect(server.paths('DELETE')).toContain(`/watch-together/${uid(90)}`);
+  expect(body(server, 'PUT', `/watch-together/${uid(90)}/state`)).toEqual([]);
+  expect(c.together).toBeUndefined();
 });
 
 /** A player that has not yet loaded: it reports no duration and the pre-seek 0 until released. */

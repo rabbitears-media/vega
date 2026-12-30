@@ -338,6 +338,7 @@ export class PlayerController {
     this.pick = initialPick(stream);
     // A Watch together waits held for its shared state to start it.
     await this.load(stream, !!this.together);
+    if (this.stopped) return;
     this.reporter ??= setInterval(() => this.bg(this.tick()), REPORT_MS);
     this.segmentClock ??= setInterval(() => this.atSegment(), SEGMENT_MS);
     if (this.together) this.follow();
@@ -678,6 +679,7 @@ export class PlayerController {
     }
     this.offAir = [];
     await this.load(tuned.session.stream);
+    if (this.stopped) return;
     this.reporter ??= setInterval(() => this.bg(this.tick()), REPORT_MS);
   }
 
@@ -791,12 +793,19 @@ export class PlayerController {
   private async asked(id: string) {
     if (this.together) return;
     await joinTogether(this.o.api, id);
-    this.together = await ok(
-      this.o.api.PUT('/watch-together/{watchTogetherId}/state', {
-        params: {path: {watchTogetherId: id}, query: {waits: true}},
-        body: {playing: true, positionMs: Math.round(this.o.output.positionMs())},
-      }),
-    );
+    if (!this.stopped)
+      this.together = await ok(
+        this.o.api.PUT('/watch-together/{watchTogetherId}/state', {
+          params: {path: {watchTogetherId: id}, query: {waits: true}},
+          body: {playing: true, positionMs: Math.round(this.o.output.positionMs())},
+        }),
+      );
+    // Closed meanwhile, the close knew of no Watch together: this device leaves the one it joined.
+    if (this.stopped) {
+      this.together = undefined;
+      await quit(this.o.api, id, 'self').catch(() => {});
+      return;
+    }
     this.next = undefined;
     this.follow();
     this.changed();
@@ -816,7 +825,7 @@ export class PlayerController {
 
   private follow() {
     const wt = this.together;
-    if (!wt || this.sync) return;
+    if (!wt || this.sync || this.stopped) return;
     const out = this.o.output;
     const port: Port = {
       paused: () => out.paused(),
