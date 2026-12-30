@@ -322,6 +322,23 @@ test('details list the title once, then only on a Watch Together event on it or 
   expect(listed()).toBe(3);
 });
 
+test('an event heard while the title is being listed lists it again', async () => {
+  let answer: (a: {body: unknown}) => void = () => {};
+  server.on('GET /watch-together', () =>
+    listed() === 1 ? new Promise((r) => (answer = r)) : {body: {items: [together()]}},
+  );
+  const {heard} = eventStream();
+  const t = model();
+  t.acquire();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(listed()).toBe(1);
+  await heard([opened(uid(20))]);
+  answer({body: {items: []}});
+  await jest.advanceTimersByTimeAsync(0);
+  expect(listed()).toBe(2);
+  expect(t.joinLabel).toBe('Join Helga');
+});
+
 test('a list that fails is asked again after a wait, as no event may come', async () => {
   let up = false;
   server.on('GET /watch-together', () =>

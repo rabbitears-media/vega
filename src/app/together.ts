@@ -298,8 +298,12 @@ export class TogetherModel {
           )
             await this.sleep(1000);
         } else if (stale) {
-          stale = !(await this.refresh());
-          if (stale && on()) await this.sleep(POLL_MS);
+          // Cleared before the list, so an event heard while it is asked lists again.
+          stale = false;
+          if (!(await this.refresh())) {
+            stale = true;
+            if (on()) await this.sleep(POLL_MS);
+          }
         } else await new Promise<void>((resolve) => (this.wake = resolve));
       }
     } finally {
