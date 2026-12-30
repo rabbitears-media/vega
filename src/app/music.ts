@@ -398,12 +398,13 @@ function albumsFrom(f: Filter, me: string): Sql {
 }
 
 function songsFrom(f: Filter, me: string): Sql {
-  // An artist's songs seek its albums' and its own by index; the unary + keeps
-  // the planner off the kind index, which reads every song.
+  // An artist's songs seek its albums' and its own by index, and listed songs
+  // their ids; the unary + keeps the planner off the kind index, which reads
+  // every song.
   const q = new Sql().add(
     'FROM item s JOIN item al ON al.id = s.parent_id ' +
       'JOIN item ar ON ar.id = al.parent_id LEFT JOIN item pa ON pa.id = s.artist_id ' +
-      `WHERE ${f.artistId ? '+' : ''}s.kind = 'song' `,
+      `WHERE ${f.artistId || f.ids ? '+' : ''}s.kind = 'song' `,
   );
   if (f.artistId)
     q.add(

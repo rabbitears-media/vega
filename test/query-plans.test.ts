@@ -109,3 +109,13 @@ test('an artist’s songs and their count seek its albums’ and its own, not ev
     [],
   );
 });
+
+test('a play order’s songs are sought by id, not among every song', async () => {
+  const replica = await adopted();
+  const music = new MusicCatalog({api: new FakeServer().api(), replica, profileId: ADA});
+  // Clean One (32) and Hi-Fi (43).
+  await music.inOrder([{itemId: uid(0x20)}, {itemId: uid(0x2b)}]);
+  expect(steps((s) => /^(SCAN s\b|SEARCH s USING (COVERING )?INDEX item_kind_)/.test(s))).toEqual(
+    [],
+  );
+});
