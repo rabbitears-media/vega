@@ -333,6 +333,22 @@ test('pausing reports the position; resuming plays on, or starts a new session w
   expect(starts[1].body).toMatchObject({itemId: uid(40), positionMs: 8000});
 });
 
+// As when the app goes to the background while a song is still loading.
+test('a pause while the stream loads keeps it from playing once loaded', async () => {
+  const p = player();
+  let loaded!: () => void;
+  audio.load = async () => {
+    audio.calls.push('load');
+    await new Promise<void>((r) => (loaded = r));
+  };
+  await p.play(SONGS, {from: 'Zed'});
+  await p.pause();
+  loaded();
+  await flush();
+  expect(audio.calls).toEqual(['load', 'pause']);
+  expect(p.state.playing).toBe(false);
+});
+
 test('while paused no position goes to the server but the one report of the pause', async () => {
   jest.useFakeTimers();
   try {

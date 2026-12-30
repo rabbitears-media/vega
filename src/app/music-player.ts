@@ -432,7 +432,7 @@ export class MusicPlayer {
       : Promise.reject(new Error('The stream is not on this server.'))
     )
       .then(() => {
-        if (this.stream === stream) this.o.output.play();
+        if (this.stream === stream && this.playing) this.o.output.play();
       })
       .catch((e) => {
         if (this.stream === stream) this.failed(String(e?.message ?? e)).catch(() => {});

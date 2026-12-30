@@ -89,6 +89,13 @@ export function Playback({children}: {children: ReactNode}) {
       p.stop().catch(() => {});
     };
   }, [model, profileId]);
+  // Amazon's rule: playback stops in the background. A station cannot pause, so it stops, as
+  // pausing one leaves it on Apple TV.
+  const shown = useContext(Shown);
+  useEffect(() => {
+    if (shown || !player) return;
+    (player.state.station ? player.stop() : player.pause()).catch(() => {});
+  }, [shown, player]);
   return <MusicPlayerContext.Provider value={player}>{children}</MusicPlayerContext.Provider>;
 }
 

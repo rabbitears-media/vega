@@ -86,6 +86,43 @@ async function mount() {
   return {replica, player: seen.player!, show: (shown: boolean) => r.rerender(view(shown))};
 }
 
+// Amazon's rule: an app in the background stops its playback.
+test('the song pauses as the app goes to the background, and stays paused back', async () => {
+  const {player, show} = await mount();
+  await act(() => player.play([one], {from: 'Zed'}));
+  expect(outputs[0].isPaused).toBe(false);
+  show(false);
+  await waitFor(() => expect(player.state.playing).toBe(false));
+  expect(outputs[0].isPaused).toBe(true);
+  show(true);
+  expect(player.state).toMatchObject({playing: false, song: {title: 'One'}});
+});
+
+// A station cannot pause: on Apple TV pausing one leaves it.
+test('a station stops as the app goes to the background', async () => {
+  const {player, show} = await mount();
+  server.on(`DELETE /playback/sessions/${uid(920)}`, () => ({status: 204}));
+  const now = {
+    itemId: ids.one,
+    editionId: uid(340),
+    kind: 'song',
+    startsAt: '2026-01-01T00:00:00Z',
+    endsAt: '2099-01-01T00:00:00Z',
+    durationMs: 60000,
+    song: one,
+  };
+  const onAir = {status: 'on_air', positionMs: 0, now, upNext: []} as never;
+  const stream = {sessionId: uid(920), streamUrl: '/live/20.m3u8', streamKind: 'hls', live: true};
+  await act(() =>
+    player.tune(uid(80), 'Late Songs', {state: 'on_air', session: {stream, onAir} as never, onAir}),
+  );
+  expect(player.state.station).toBe('Late Songs');
+  show(false);
+  await waitFor(() => expect(player.state.station).toBeUndefined());
+  expect(outputs[0].stopped).toBe(true);
+  expect(server.paths('DELETE')).toEqual([`/playback/sessions/${uid(920)}`]);
+});
+
 test('a song playing here keeps its watch changes from the screens until it stops', async () => {
   const {replica, player} = await mount();
   const heard: [Group, Scope][] = [];
