@@ -109,6 +109,8 @@ export class MusicPlayer {
   private repeat: RepeatMode = 'off';
   private session: PlaybackSession | undefined;
   private starting = false;
+  /** A pause while a start is in flight, so it loads paused. */
+  private pauseStart = false;
   private playing = false;
   private loading = false;
   private position = 0;
@@ -171,6 +173,7 @@ export class MusicPlayer {
     tuned?: Tuned<Schemas['StationPlayback'] | undefined>,
   ): Promise<void> {
     const mine = ++this.attempt;
+    this.pauseStart = false;
     // Tuning the same station again keeps what was on until the answer says what is.
     const was = this.station?.id === stationId ? this.station.onAir : undefined;
     this.station = {id: stationId, name, onAir: was};
@@ -227,6 +230,7 @@ export class MusicPlayer {
   }
 
   async pause(): Promise<void> {
+    if (this.starting) this.pauseStart = true;
     if (!this.stream || !this.playing) return;
     this.o.output.pause();
     this.playing = false;
@@ -378,6 +382,7 @@ export class MusicPlayer {
     const song = candidate.current;
     if (!song) return;
     const mine = ++this.attempt;
+    this.pauseStart = false;
     if (picked) this.failures = 0;
     this.starting = true;
     this.emit();
@@ -433,7 +438,8 @@ export class MusicPlayer {
     const stream = session.stream;
     this.session = session;
     this.starting = false;
-    this.playing = true;
+    this.playing = !this.pauseStart;
+    this.pauseStart = false;
     this.loading = true;
     this.position = stream.positionMs;
     this.duration = undefined;
@@ -450,6 +456,7 @@ export class MusicPlayer {
       });
     clearInterval(this.timer);
     // A paused song is reported once, as it pauses; nothing is sent until it plays again.
+    if (!this.playing) this.report(true).catch(() => {});
     this.timer = setInterval(() => {
       if (this.playing) this.report().catch(() => {});
     }, this.o.reportEveryMs ?? 10000);

@@ -366,6 +366,32 @@ test('a pause while the stream loads keeps it from playing once loaded', async (
   expect(p.state.playing).toBe(false);
 });
 
+test('a pause while the song’s session starts loads it paused; play then plays it', async () => {
+  const p = player();
+  let answer!: () => void;
+  server.on(
+    'POST /playback/sessions',
+    () =>
+      new Promise(
+        (r) =>
+          (answer = () =>
+            r({status: 201, body: {sessionId: uid(901), streamUrl: '/x', positionMs: 0}})),
+      ),
+  );
+  const starting = p.play(SONGS, {from: 'Zed'});
+  await flush();
+  await p.pause();
+  answer();
+  await starting;
+  await flush();
+  expect(audio.calls).toEqual(['load']);
+  expect(p.state).toMatchObject({active: true, playing: false});
+  expect(sent('PUT', /position$/).map((s) => s.body)).toEqual([{positionMs: 0, paused: true}]);
+  await p.resume();
+  expect(audio.calls).toEqual(['load', 'play']);
+  expect(p.state.playing).toBe(true);
+});
+
 test('while paused no position goes to the server but the one report of the pause', async () => {
   jest.useFakeTimers();
   try {
