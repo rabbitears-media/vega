@@ -39,14 +39,6 @@ function LinkView({found, password}: {found: Found; password: () => void}) {
     [model, found, attempt],
   );
   useReady(state.kind === 'waiting' && `link ${state.link.code}`);
-  const expires = state.kind === 'waiting' ? new Date(state.link.expiresAt).getTime() : undefined;
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (expires === undefined) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [expires]);
   const address = linkAddress(found.base, found.health.publicUrl);
   const steps = [
     ['Scan the code, or open ', address],
@@ -95,9 +87,7 @@ function LinkView({found, password}: {found: Found; password: () => void}) {
         </View>
       </View>
       <View style={styles.footer}>
-        <Text style={styles.status}>
-          {linkStatus(state, expires === undefined ? undefined : (expires - now) / 1000)}
-        </Text>
+        <Status state={state} />
         <FocusRow style={styles.buttons}>
           <Button title="Get a new code" onPress={() => setAttempt((n) => n + 1)} />
           <Button title="Sign in with a password instead" preferred onPress={password} />
@@ -105,6 +95,23 @@ function LinkView({found, password}: {found: Found; password: () => void}) {
         </FocusRow>
       </View>
     </View>
+  );
+}
+
+/** What the screen says of the code; alone redrawn each second of its countdown. */
+function Status({state}: {state: LinkState}) {
+  const expires = state.kind === 'waiting' ? new Date(state.link.expiresAt).getTime() : undefined;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (expires === undefined) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [expires]);
+  return (
+    <Text style={styles.status}>
+      {linkStatus(state, expires === undefined ? undefined : (expires - now) / 1000)}
+    </Text>
   );
 }
 
