@@ -1,6 +1,6 @@
 // Home drawn for Avery (1): the server names Antenna (11) and Comet (13), and
 // the replica holds Antenna alone.
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
@@ -8,7 +8,8 @@ import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, account, sqlId, uid} from './support/fixture';
+import {Fixture, account, poke, sqlId, uid} from './support/fixture';
+import {Visibility, shown} from './support/shown';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -202,4 +203,58 @@ test('Home leads with the title in progress, resumes it, and lists the others un
     fireEvent(screen.getByLabelText(title), 'blur');
   }
   expect(pushed().slice(4)).toEqual([{name: 'player', params: {id: uid(12)}}]);
+}, 30000);
+
+// Home stays built under the player, which writes the title's watch state every ten seconds.
+test('Home covered asks for nothing as watch states and the library change, and once each when shown', async () => {
+  const replica = await fixture.v1(async (db) => {
+    await account(db, 1, 'Avery');
+    await db.run(
+      `INSERT INTO item(id, library_id, kind, parsed_title, added_at) VALUES (${sqlId(11)}, ${sqlId(
+        100,
+      )}, 'movie', 'Antenna', 0)`,
+    );
+  });
+  replica.profile = uid(1);
+  const server = new FakeServer();
+  server.on(`GET /profiles/${uid(1)}/home`, () => ({
+    body: {rows: [{kind: 'recently_added', entries: [{item: item(11, 'Antenna')}]}]},
+  }));
+  const asked = () => server.paths().filter((p) => p.endsWith('/home')).length;
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    session: {replica},
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Visibility>
+          <HomeScreen />
+        </Visibility>
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Recently added', {}, {timeout: 10000})).toBeTruthy();
+  const quiet = () => act(() => new Promise((r) => setTimeout(r, 800)));
+  await quiet();
+  const before = asked();
+  await shown(false);
+  for (let i = 0; i < 3; i++) {
+    await poke(replica, async () => 0, ['watch_state', uid(1), uid(11)]);
+    await poke(replica, async () => 0, ['item', uid(11)]);
+  }
+  await quiet();
+  expect(asked()).toBe(before);
+  await shown(true);
+  await waitFor(() => expect(asked()).toBe(before + 2));
+  await quiet();
+  expect(asked()).toBe(before + 2);
 }, 30000);

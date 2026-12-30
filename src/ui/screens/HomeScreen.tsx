@@ -20,7 +20,7 @@ import {
 } from '../../app/home';
 import type {AppModel} from '../../app/model';
 import {playRoute} from '../../app/watch';
-import {onWatch} from '../../app/watch-changes';
+import {gated, onWatch} from '../../app/watch-changes';
 import {Button, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
@@ -29,6 +29,7 @@ import {useReady} from '../ready';
 import {colors, sheet, type} from '../theme';
 import {Tile, type Shape} from './library/Tile';
 import {StationTile} from './lists/tiles';
+import {useReplicaChanges, useShownGate} from './lists/use-live';
 
 /** A HomeModel for the active profile, loading again as the replica changes. */
 function useHome(model: AppModel): HomeModel | undefined {
@@ -42,31 +43,29 @@ function useHome(model: AppModel): HomeModel | undefined {
     [model, replica, profileId],
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const gate = useShownGate();
   useEffect(() => {
     if (!home || !replica) return;
     const off = home.subscribe(redraw);
     home.load().catch((e) => model.fail('home.load', e));
-    // A burst of commits asks once.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const unsubscribe = replica.subscribe((group) => {
-      if (group === 'watched' || group === 'progress') return;
-      clearTimeout(timer);
-      timer = setTimeout(() => home.load().catch((e) => model.fail('home.load', e)), 500);
-    });
     // A change to a title Home shows moves its watch rows at once; to any other of the profile's, within a minute.
     const refresh = () => home.reloadWatchRows().catch((e) => model.fail('home.load', e));
-    const offWatch = onWatch(replica, {
-      shows: (id) => home.shows(id),
-      item: refresh,
-      aggregate: refresh,
-    });
+    const offWatch = onWatch(
+      replica,
+      {shows: (id) => home.shows(id), item: refresh, aggregate: refresh},
+      gated(gate),
+    );
     return () => {
       off();
-      unsubscribe();
       offWatch();
-      clearTimeout(timer);
     };
-  }, [home, replica, model]);
+  }, [home, replica, model, gate]);
+  useReplicaChanges(
+    replica,
+    ['library', 'playlists', 'stations', 'household', 'favorites'],
+    () => home?.load().catch((e) => model.fail('home.load', e)),
+    500,
+  );
   return home;
 }
 
