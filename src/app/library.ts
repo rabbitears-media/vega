@@ -134,6 +134,8 @@ export async function readTitles(
   const arg = named ? JSON.stringify(scope.ids) : scope.kind;
   const head = `WITH me AS (SELECT ${ID} AS id), ${scoped} `;
   const args = [profileId, arg];
+  // Each statement starts from the scope: the unary + keeps the planner off the
+  // kind index, which reads every title, season or episode of the kind.
   return replica.read(async (db) => {
     const rows = await db.all(
       `${head}SELECT ${uuid('i.id')} AS id, i.kind, i.parsed_title, i.sort_title, i.parsed_year, ` +
@@ -146,7 +148,7 @@ export async function readTitles(
         'LEFT JOIN shown_metadata m ON m.item_id = i.id ' +
         'LEFT JOIN watch_state w ON w.item_id = i.id AND w.account_id = (SELECT id FROM me) ' +
         'LEFT JOIN favorite f ON f.item_id = i.id AND f.account_id = (SELECT id FROM me) ' +
-        "WHERE i.kind IN ('movie', 'show', 'episode') AND i.id IN (SELECT id FROM scope) " +
+        "WHERE +i.kind IN ('movie', 'show', 'episode') AND i.id IN (SELECT id FROM scope) " +
         `AND ${visible('i')}`,
       args,
     );
@@ -167,7 +169,7 @@ export async function readTitles(
         'SUM(COALESCE(w.watched, 0)) AS watched, MAX(COALESCE(w.position_ms, 0) > 0) AS started, ' +
         'MAX(w.last_played_at) AS last_played FROM item e JOIN item s ON s.id = e.parent_id ' +
         'JOIN item sh ON sh.id = s.parent_id LEFT JOIN watch_state w ON w.item_id = e.id ' +
-        "AND w.account_id = (SELECT id FROM me) WHERE e.kind = 'episode' AND sh.kind = 'show' " +
+        "AND w.account_id = (SELECT id FROM me) WHERE +e.kind = 'episode' AND +sh.kind = 'show' " +
         `AND sh.id IN (SELECT id FROM scope) AND ${visible('e')} GROUP BY sh.id`,
       args,
     ))
@@ -180,7 +182,7 @@ export async function readTitles(
     const seasons = new Map<string, number>();
     for (const s of await db.all(
       `${head}SELECT ${uuid('s.parent_id')} AS show_id, COUNT(*) AS seasons FROM item s ` +
-        "WHERE s.kind = 'season' AND s.season_number IS NOT 0 " +
+        "WHERE +s.kind = 'season' AND s.season_number IS NOT 0 " +
         `AND s.parent_id IN (SELECT id FROM scope) AND ${visible('s')} GROUP BY s.parent_id`,
       args,
     ))

@@ -63,6 +63,17 @@ test('Movies and TV read each title’s art alone, not the whole library’s', a
   expect(steps((s) => s.includes('profile_art'))).toEqual([]);
 });
 
+test('Movies and TV seek the titles asked for and their seasons and episodes, not each of a kind', async () => {
+  const replica = await adopted();
+  await readTitles(replica, ADA, {kind: 'movie'});
+  await readTitles(replica, ADA, {ids: [uid(1), uid(0xa)]});
+  expect(
+    steps((s) =>
+      /^(SCAN (i|e|s|sh)\b|SEARCH (i|e|s|sh) USING (COVERING )?INDEX item_kind_)/.test(s),
+    ),
+  ).toEqual([]);
+});
+
 test('a read that asks whether the profile may see an item seeks that item alone', async () => {
   const replica = await adopted();
   const api = new FakeServer().api();
