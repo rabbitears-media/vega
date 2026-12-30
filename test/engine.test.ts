@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {API_BASE, createApi} from '@rabbit-ears/core';
-import {ID, uuid} from '../src/sync/db';
+import {ID, uuid, type Value} from '../src/sync/db';
 import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
@@ -95,6 +95,40 @@ test('tombstones delete by key, and a diff names an id only as a canonical strin
     }),
   );
   await expect(engine(replica).catchUp()).rejects.toThrow('an id');
+});
+
+test('a table’s shape is read once a replica, and again in a replica that replaces it', async () => {
+  const shapes: Value[] = [];
+  const open = fixture.folder.open;
+  jest.spyOn(fixture.folder, 'open').mockImplementation(async (name) => {
+    const db = await open(name);
+    return {
+      ...db,
+      all: (sql, args) => {
+        if (sql.includes('pragma_table_info') && args?.[0] === 'library') shapes.push(args[0]);
+        return db.all(sql, args);
+      },
+    };
+  });
+  const replica = await fixture.v1();
+  const e = engine(replica);
+  const page = (version: number, columns: string[], row: string[]) =>
+    diff(version, {tables: [{name: 'library', columns, rows: [row]}]});
+  server.queue('GET /sync/changes', page(2, ['id', 'name'], [uid(1), 'A']));
+  await e.catchUp();
+  server.queue('GET /sync/changes', diff(3, {tombstones: [{table: 'library', keys: [[uid(1)]]}]}));
+  await e.catchUp();
+  expect(shapes).toHaveLength(1);
+
+  await replica.adopt(
+    await fixture.v1File(async (db) => db.run('ALTER TABLE library ADD COLUMN note TEXT')),
+  );
+  server.queue('GET /sync/changes', page(4, ['id', 'name', 'note'], [uid(2), 'B', 'new']));
+  await e.catchUp();
+  expect(shapes).toHaveLength(2);
+  expect(await replica.read((db) => db.all('SELECT name, note FROM library'))).toEqual([
+    {name: 'B', note: 'new'},
+  ]);
 });
 
 test('a diff meeting queued changes is dropped and the queue is flushed again', async () => {

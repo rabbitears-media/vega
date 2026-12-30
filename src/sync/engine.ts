@@ -283,19 +283,33 @@ function supports(ranges: Schemas['SyncRanges'], schema: number): boolean {
   );
 }
 
+interface Shape {
+  types: Map<string, string>;
+  key: string[];
+}
+
+/** Each connection's shapes by table: a snapshot or a reopen brings a new connection, whose tables may differ. */
+const shapes = new WeakMap<Db, Map<string, Shape>>();
+
 /**
  * A synced table's columns with their declared types, and its primary key in
  * key order. Views, the queue's tables and the replica's bookkeeping have no
  * key, so a page cannot write them.
  */
-async function shape(table: string, db: Db) {
+async function shape(table: string, db: Db): Promise<Shape> {
+  const known = shapes.get(db) ?? new Map<string, Shape>();
+  shapes.set(db, known);
+  const held = known.get(table);
+  if (held) return held;
   const rows = await db.all("SELECT name, pk, type FROM pragma_table_info(?, 'main')", [table]);
   const key = rows
     .filter((r) => Number(r.pk) > 0)
     .sort((a, b) => Number(a.pk) - Number(b.pk))
     .map((r) => String(r.name));
   if (!key.length) throw new SyncFailure(`table ${table}`);
-  return {types: new Map(rows.map((r) => [String(r.name), String(r.type)])), key};
+  const read = {types: new Map(rows.map((r) => [String(r.name), String(r.type)])), key};
+  known.set(table, read);
+  return read;
 }
 
 /**
