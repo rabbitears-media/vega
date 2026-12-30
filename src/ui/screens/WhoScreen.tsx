@@ -1,6 +1,6 @@
 // Who's watching: the household's profiles, a PIN pad for one that has a PIN.
 import {ApiError, ok} from '@rabbit-ears/core';
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import type {Profile} from '../../app/model';
 import {Button, Focusable, FocusRow} from '../focus';
@@ -10,7 +10,7 @@ import {householdLabel, possessive} from '../possessive';
 import {colors, type, sheet} from '../theme';
 import {useReady} from '../ready';
 import {Brand} from './Page';
-import {Face} from './account/parts';
+import {Face, useBack} from './account/parts';
 
 /** The server's name, read once; absent until it answers, and when the server has none. */
 function useServerName(): string | undefined {
@@ -36,13 +36,24 @@ export function WhoScreen() {
   const [pinFor, setPinFor] = useState<Profile>();
   const [error, setError] = useState<string>();
   useReady(!pinFor && model.profiles.length > 0 && 'who');
+  const closePad = useCallback(() => {
+    setPinFor(undefined);
+    setError(undefined);
+  }, []);
+  useBack(pinFor ? closePad : undefined);
   const choose = async (profile: Profile, pin?: string) => {
     setError(undefined);
     try {
       await model.choose(profile, pin);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'pin_required') return setPinFor(profile);
-      setError(e instanceof ApiError && e.status === 403 ? 'That PIN isn’t right.' : String(e));
+      setError(
+        e instanceof ApiError && e.code === 'pin_locked'
+          ? 'Too many tries. Try again in 15 minutes.'
+          : e instanceof ApiError && e.status === 403
+            ? 'That PIN isn’t right.'
+            : String(e),
+      );
     }
   };
   if (pinFor)
@@ -55,7 +66,7 @@ export function WhoScreen() {
           <Text style={[styles.hint, error ? {color: colors.accent} : null]}>
             {error ?? 'Forgot it? An adult in your household can reset it.'}
           </Text>
-          <Button title="Back" onPress={() => setPinFor(undefined)} />
+          <Button title="Back" onPress={closePad} />
         </View>
       </View>
     );

@@ -1,14 +1,17 @@
 // Who's watching: the household line, signing out, and the PIN pad.
 import {ApiError} from '@rabbit-ears/core';
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {AppModel, Profile} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {WhoScreen} from '../src/ui/screens/WhoScreen';
+import {pressBack, trapBack} from './support/back';
 import {uid} from './support/fixture';
 
 const avery = {id: uid(1), name: 'Avery', kind: 'adult', hasPin: true} as Profile;
 const sam = {id: uid(3), name: 'Sam', kind: 'kid', hasPin: false} as Profile;
+
+trapBack();
 
 const helgas = {id: uid(7), name: 'The Helgas', adultId: avery.id};
 
@@ -86,4 +89,33 @@ test('Back leaves the PIN pad for the profiles', () => {
   fireEvent.press(screen.getByTestId('profile-Avery'));
   fireEvent.press(screen.getByLabelText('Back'));
   expect(screen.getByText('Who’s watching?')).toBeTruthy();
+});
+
+test('the remote’s Back leaves the PIN pad for the profiles, and a stale error goes with it', async () => {
+  const choose = jest.fn().mockRejectedValue(new ApiError('No.', 403));
+  mount({choose});
+  fireEvent.press(screen.getByTestId('profile-Avery'));
+  for (const k of ['1', '2', '3', '4']) fireEvent.press(screen.getByLabelText(k));
+  expect(await screen.findByText('That PIN isn’t right.')).toBeTruthy();
+  act(() => pressBack());
+  expect(screen.getByText('Who’s watching?')).toBeTruthy();
+  expect(screen.queryByText('That PIN isn’t right.')).toBeNull();
+});
+
+test('the on-screen Back clears a wrong PIN too', async () => {
+  const choose = jest.fn().mockRejectedValue(new ApiError('No.', 403));
+  mount({choose});
+  fireEvent.press(screen.getByTestId('profile-Avery'));
+  for (const k of ['1', '2', '3', '4']) fireEvent.press(screen.getByLabelText(k));
+  await screen.findByText('That PIN isn’t right.');
+  fireEvent.press(screen.getByLabelText('Back'));
+  expect(screen.queryByText('That PIN isn’t right.')).toBeNull();
+});
+
+test('a locked profile says so, as the other clients do', async () => {
+  const choose = jest.fn().mockRejectedValue(new ApiError('Locked.', 403, [], 'pin_locked'));
+  mount({choose});
+  fireEvent.press(screen.getByTestId('profile-Avery'));
+  for (const k of ['1', '2', '3', '4']) fireEvent.press(screen.getByLabelText(k));
+  expect(await screen.findByText('Too many tries. Try again in 15 minutes.')).toBeTruthy();
 });
