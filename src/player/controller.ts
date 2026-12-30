@@ -137,6 +137,8 @@ export class PlayerController {
   private start: Start;
   private cues: Cue[] = [];
   private cueLoads = 0;
+  /** The sidecar parsed last, by its file and track. */
+  private parsed: {key: string; cues: Cue[]} | undefined;
   private reporter: ReturnType<typeof setInterval> | undefined;
   /** One playback's segments, read with its file; a restart is the same playback. */
   private skips: Skips | undefined;
@@ -408,25 +410,32 @@ export class PlayerController {
     this.changed();
   }
 
-  /** The chosen sidecar, or the forced one the server always sends. */
+  /** The chosen sidecar, or the forced one the server always sends; a reload of the same file's track reads it again from memory. */
   private async loadCues() {
     const mine = ++this.cueLoads;
-    this.cues = [];
     const stream = this.stream;
-    if (!stream || this.subtitle === 'off') return this.changed();
     const sidecar =
-      this.subtitle === 'forced'
+      !stream || this.subtitle === 'off'
+        ? undefined
+        : this.subtitle === 'forced'
         ? stream.sidecars.find((c) => c.forced)
         : stream.sidecars.find((c) => c.trackId === this.subtitle);
-    if (!sidecar) return this.changed();
-    const url = serverUrl(this.o.base, sidecar.url);
-    try {
-      if (!url) throw new Error('The subtitles are not on this server.');
-      const text = await this.fetchText(url);
-      if (mine === this.cueLoads) this.cues = parseCues(text);
-    } catch (e) {
-      this.o.report?.('player.subtitles', e);
+    if (!stream || !sidecar) {
+      this.cues = [];
+      return this.changed();
     }
+    const key = `${stream.mediaFileId} ${sidecar.trackId}`;
+    if (this.parsed?.key !== key) {
+      this.cues = [];
+      const url = serverUrl(this.o.base, sidecar.url);
+      try {
+        if (!url) throw new Error('The subtitles are not on this server.');
+        this.parsed = {key, cues: parseCues(await this.fetchText(url))};
+      } catch (e) {
+        this.o.report?.('player.subtitles', e);
+      }
+    }
+    if (mine === this.cueLoads && this.parsed?.key === key) this.cues = this.parsed.cues;
     this.changed();
   }
 

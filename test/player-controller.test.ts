@@ -141,6 +141,26 @@ test('shows the forced sidecar by default, and a picked track once the server ta
   c.close();
 });
 
+test('a reload of the same file and track keeps its subtitles without fetching them again', async () => {
+  const sidecars = [{trackId: uid(602), format: 'webvtt', forced: true, url: '/subs/602.vtt'}];
+  const {server, output, c, fetched} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201, {sidecars})}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/position`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/network`, () => ({
+    body: {
+      action: 'restart',
+      stream: stream(201, {sidecars, streamUrl: '/stream/720/master.m3u8'}),
+    },
+  }));
+  await c.open();
+  await c.selectQuality(1);
+  expect(output.loads).toHaveLength(2);
+  expect(fetched).toEqual([`${BASE}/subs/602.vtt`]);
+  expect(c.cue(2000)).toBe('Bonjour');
+  c.close();
+});
+
 test('a stream the player refuses is reported, and the next entry the server answers plays', async () => {
   const {server, output, c} = setup({});
   server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
