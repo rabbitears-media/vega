@@ -30,6 +30,8 @@ export interface VideoQuery {
   channelId?: string;
   id?: string;
   unwatched?: boolean;
+  /** Only those begun and not watched. */
+  inProgress?: boolean;
   sort?: VideoSort;
   reversed?: boolean;
   /** Default 100. */
@@ -142,6 +144,7 @@ export class YouTubeModel {
       args.push(q.id);
     }
     if (q.unwatched) where.push('COALESCE(w.watched, 0) = 0');
+    if (q.inProgress) where.push('w.position_ms > 0 AND NOT w.watched');
     const from =
       'FROM item v JOIN item c ON c.id = v.parent_id ' +
       "LEFT JOIN item_metadata m ON m.item_id = v.id AND m.source = 'local' " +

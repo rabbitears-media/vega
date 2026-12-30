@@ -5,7 +5,7 @@ import type {Api} from '@rabbit-ears/core';
 import {inProgress, playTarget} from '@rabbit-ears/core/data';
 import {continues} from '@rabbit-ears/core/progress';
 import type {Replica} from '../sync/replica';
-import {DetailModel, collectionPlace, itemsByIds, readCollection} from './detail';
+import {collectionPlace, itemsByIds, readCollection, readContents} from './detail';
 import {playFrom, readPlace, readPlayOrder, readPlaylist} from './lists';
 import {readWatchStates, type PlayRequest} from './watch';
 import type {YouTubeModel} from './youtube';
@@ -21,9 +21,13 @@ export async function titlePlay(r: Reach, id: string): Promise<PlayRequest | und
   const [item] = await r.replica.read((db) => itemsByIds(db, r.profileId, [id]));
   if (!item) return undefined;
   if (item.kind === 'show' || item.kind === 'season') {
-    const d = new DetailModel({...r, itemId: id});
-    await d.reload();
-    const target = playTarget(d.episodes, d.states);
+    const {episodes} = await r.replica.read((db) => readContents(db, r.profileId, item));
+    const states = await readWatchStates(
+      r.replica,
+      r.profileId,
+      episodes.map((e) => e.id),
+    );
+    const target = playTarget(episodes, states);
     if (!target) return undefined;
     return resumeOrStart(target.episode.id, target.resume);
   }
@@ -91,13 +95,14 @@ export function channelTarget<V extends ChannelVideo>(
   return videos[0] && {video: videos[0], resume: false};
 }
 
-/** A channel's Play, as on its page. */
+/** A channel's Play, as channelTarget picks on its page, from one video read. */
 export async function channelPlay(
   youtube: YouTubeModel,
   id: string,
 ): Promise<PlayRequest | undefined> {
-  const target = channelTarget((await youtube.channel(id))?.videos ?? []);
-  return target && resumeOrStart(target.video.id, target.resume);
+  const [resuming] = (await youtube.videos({channelId: id, inProgress: true, limit: 1})).items;
+  const video = resuming ?? (await youtube.videos({channelId: id, limit: 1})).items[0];
+  return video && resumeOrStart(video.id, !!resuming);
 }
 
 /** A video playlist's title at its place, resumed; else its first, from the start. Music plays in the music player. */

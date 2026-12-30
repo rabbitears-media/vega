@@ -376,6 +376,32 @@ async function firstFile(db: Db, itemId: string): Promise<string | undefined> {
   return row ? String(row.id) : undefined;
 }
 
+/** A show's seasons and every episode under them in viewing order, or a season's episodes as both; none for other kinds. */
+export async function readContents(
+  db: Db,
+  profileId: string,
+  item: Item,
+): Promise<{children: Item[]; episodes: Item[]}> {
+  const seen = opens('i.id');
+  if (item.kind !== 'show' && item.kind !== 'season') return {children: [], episodes: []};
+  const children = (
+    await readItems(db, profileId, `i.parent_id = unhex(?2, '-') AND ${seen}`, [item.id])
+  ).sort(numberOrder);
+  if (item.kind === 'season')
+    return {children, episodes: children.filter((c) => c.kind === 'episode')};
+  const all = await readItems(
+    db,
+    profileId,
+    `i.kind = 'episode' AND i.parent_id IN (SELECT id FROM item WHERE parent_id = unhex(?2, '-')) AND ${seen}`,
+    [item.id],
+  );
+  // Season by season, so specials come last.
+  return {
+    children,
+    episodes: children.flatMap((s) => all.filter((e) => e.parentId === s.id).sort(numberOrder)),
+  };
+}
+
 export interface DetailOptions {
   api: Api;
   replica: Replica;
@@ -495,28 +521,11 @@ export class DetailModel {
           file: undefined as string | undefined,
           media: undefined as Media | undefined,
         };
-        const seen = opens('i.id');
-        if (item.kind === 'show') {
-          out.children = (
-            await readItems(db, profileId, `i.parent_id = unhex(?2, '-') AND ${seen}`, [itemId])
-          ).sort(numberOrder);
-          const all = await readItems(
-            db,
-            profileId,
-            `i.kind = 'episode' AND i.parent_id IN (SELECT id FROM item WHERE parent_id = unhex(?2, '-')) AND ${seen}`,
-            [itemId],
-          );
-          // Season by season, so specials come last.
-          out.episodes = out.children.flatMap((s) =>
-            all.filter((e) => e.parentId === s.id).sort(numberOrder),
-          );
-        } else if (item.kind === 'season') {
-          out.children = (
-            await readItems(db, profileId, `i.parent_id = unhex(?2, '-') AND ${seen}`, [itemId])
-          ).sort(numberOrder);
-          out.episodes = out.children.filter((c) => c.kind === 'episode');
+        if (item.kind === 'show' || item.kind === 'season')
+          Object.assign(out, await readContents(db, profileId, item));
+        if (item.kind === 'season')
           [out.show] = item.parentId ? await itemsByIds(db, profileId, [item.parentId]) : [];
-        } else if (item.kind === 'episode') {
+        else if (item.kind === 'episode') {
           [out.season] = item.parentId ? await itemsByIds(db, profileId, [item.parentId]) : [];
           [out.show] = item.showId ? await itemsByIds(db, profileId, [item.showId]) : [];
         }

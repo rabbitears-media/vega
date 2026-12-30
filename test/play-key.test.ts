@@ -1,6 +1,7 @@
 // What Play/Pause on a tile or row plays, over Avery's (1) catalog in detail-world: Resume where
 // the title has progress, else Play from the start, as the tile menus of the other clients do.
 import {
+  channelPlay,
   channelTarget,
   collectionPlay,
   collectionRowPlay,
@@ -10,6 +11,7 @@ import {
 import {FakeServer} from './support/fake-server';
 import {Fixture, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
+import {build as youtube} from './support/youtube-fixture';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -129,4 +131,16 @@ test('a channel resumes its newest video in progress, else plays its newest', ()
   expect(channelTarget([newest, done, later, older])).toEqual({video: later, resume: true});
   expect(channelTarget([newest, done])).toEqual({video: newest, resume: false});
   expect(channelTarget([])).toBeUndefined();
+});
+
+test('a channel plays its newest video in progress, resumed, else its newest, reading one video for each', async () => {
+  const {model} = await youtube(fixture);
+  const videos = jest.spyOn(model, 'videos');
+  // Workbench (11): Vises (23) newest, Chisels (22) in progress, Dovetails (21) watched.
+  expect(await channelPlay(model, uid(11))).toEqual({id: uid(22)});
+  // Quiet (12): Hush (24) alone, never played.
+  expect(await channelPlay(model, uid(12))).toEqual({id: uid(24), positionMs: 0});
+  expect(await channelPlay(model, uid(99))).toBeUndefined();
+  expect(videos.mock.calls.map(([q]) => q?.limit)).not.toContain(undefined);
+  expect(Math.max(...videos.mock.calls.map(([q]) => q!.limit!))).toBe(1);
 });
