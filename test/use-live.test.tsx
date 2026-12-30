@@ -6,7 +6,12 @@ import {Visibility, shown} from './support/shown';
 import {world} from './detail-world';
 
 let fixture: Fixture;
-beforeEach(() => (fixture = new Fixture()));
+/** What each read of the screen waits on once it has begun. */
+let loading: Promise<void>;
+beforeEach(() => {
+  fixture = new Fixture();
+  loading = Promise.resolve();
+});
 afterEach(() => fixture.remove());
 
 async function screen(watching?: WatchOf<number>) {
@@ -14,7 +19,12 @@ async function screen(watching?: WatchOf<number>) {
   replica.profile = uid(1);
   const model = {session: {replica}, profile: {id: uid(1)}, fail: jest.fn()} as unknown as AppModel;
   let reads = 0;
-  const hook = renderHook(() => useLive(model, async () => ++reads, ['library'], 'k', watching), {
+  const load = async () => {
+    const read = ++reads;
+    await loading;
+    return read;
+  };
+  const hook = renderHook(() => useLive(model, load, ['library'], 'k', watching), {
     wrapper: Visibility,
   });
   await waitFor(() => expect(hook.result.current.value).toBe(1));
@@ -98,4 +108,28 @@ test('a hidden screen shown again does nothing for changes to what it does not s
   await quiet();
   expect(patch).not.toHaveBeenCalled();
   expect(reads()).toBe(1);
+});
+
+test('a patch begun while a reload reads patches the reload’s value, not the one drawn', async () => {
+  let patching = Promise.resolve();
+  const patch = jest.fn(async (_r, _p, value: number, ids: string[]) => {
+    await patching;
+    return value + ids.length * 100;
+  });
+  const {replica, change, hook} = await screen({watch: () => (id) => id === uid(11), patch});
+  await shown(false);
+  await poke(replica, async () => 0, ['item', uid(12)]);
+  await change(1, 11);
+  await quiet();
+  let loaded!: () => void;
+  loading = new Promise((r) => (loaded = r));
+  let patched!: () => void;
+  patching = new Promise((r) => (patched = r));
+  await shown(true);
+  await quiet();
+  loaded();
+  await waitFor(() => expect(hook.result.current.value).toBe(2));
+  patched();
+  await waitFor(() => expect(hook.result.current.value).toBe(102));
+  expect(patch.mock.calls.map((c) => c[2])).toEqual([2]);
 });

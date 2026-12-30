@@ -105,12 +105,19 @@ export function useLive<T>(
   const profileId = model.profile?.id;
   const [state, setState] = useState<{value?: T; loaded: boolean}>({loaded: false});
   const run = useRef(0);
+  /**
+   * The value made last, by a reload or a patch, undefined when that failed:
+   * what a patch begun since patches, though it lands later.
+   */
+  const made = useRef<Promise<T | undefined>>(Promise.resolve(undefined));
   const loader = useRef(load);
   loader.current = load;
   const reload = useCallback(() => {
     if (!replica || !profileId) return;
     const mine = ++run.current;
-    loader.current(replica, profileId).then(
+    const loading = loader.current(replica, profileId);
+    made.current = loading.catch(() => undefined);
+    loading.then(
       (value) => mine === run.current && setState({value, loaded: true}),
       (e) => {
         model.fail('lists.load', e);
@@ -130,9 +137,13 @@ export function useLive<T>(
   latest.current = {state, watching};
   useWatchChanges(replica, watching?.watch(state.value), (ids) => {
     const {state: now, watching: w} = latest.current;
-    if (!ids || !w?.patch || now.value === undefined || !replica || !profileId) return reload();
+    const patch = w?.patch;
+    const drawn = now.value;
+    if (!ids || !patch || drawn === undefined || !replica || !profileId) return reload();
     const mine = run.current;
-    w.patch(replica, profileId, now.value, ids).then(
+    const patching = made.current.then((value) => patch(replica, profileId, value ?? drawn, ids));
+    made.current = patching.catch(() => undefined);
+    patching.then(
       (value) => mine === run.current && setState({value, loaded: true}),
       (e) => model.fail('lists.load', e),
     );
