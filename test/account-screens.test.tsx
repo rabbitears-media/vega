@@ -3,7 +3,7 @@
 import type {Schemas} from '@rabbit-ears/core';
 // @ts-expect-error The mock's own helper, absent from the platform's types.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
-import {remote} from '@amazon-devices/react-native-kepler';
+import {registered, remote} from '@amazon-devices/react-native-kepler';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {Image, ScrollView, StyleSheet, Text} from 'react-native';
@@ -14,6 +14,7 @@ import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {changelog} from '../src/app/account';
 import * as account from '../src/ui/screens/account';
+import * as parts from '../src/ui/screens/account/parts';
 import entries from '../changelog-vega.json';
 import {Icon} from '../src/ui/icon';
 import {colors} from '../src/ui/theme';
@@ -325,6 +326,25 @@ test('a Playback setting saves at once, in the replica and in the queue, and the
     'setProfilePreferences',
     'setProfilePreferences',
   ]);
+});
+
+test('Settings: a focus move draws again only the rows it touches and registers no key handler', async () => {
+  const {model} = await appModel();
+  const drawn = jest.spyOn(parts, 'Row');
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-playback'));
+  expect(await screen.findByText('Autoplay')).toBeTruthy();
+  fireEvent(screen.getByTestId('autoplay'), 'focus');
+  drawn.mockClear();
+  const registrations = registered.count;
+  fireEvent(screen.getByTestId('skip-forward'), 'focus');
+  expect(screen.getByLabelText('Skip forward, 10 seconds')).toBeTruthy();
+  // The right panel previews the focused row's choices; the left rows other than the two focus left and reached stay.
+  const redrawn = drawn.mock.calls
+    .map(([p]) => p.testID ?? '')
+    .filter((id) => !id.startsWith('preview-'));
+  expect(redrawn.sort()).toEqual(['autoplay', 'skip-forward']);
+  expect(registered.count).toBe(registrations);
 });
 
 test('Intros and Credits show only while the server finds them, for a kid too, and save at once', async () => {

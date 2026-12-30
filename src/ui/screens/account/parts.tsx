@@ -1,7 +1,9 @@
 // What the account screens share, as Android TV draws them: a row that fills
 // light under the remote's focus, a profile's face, and a dialog card.
 import {color} from '@rabbit-ears/core/data';
-import React, {useEffect, type ReactNode} from 'react';
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
+import React, {useCallback, useEffect, useRef, type ReactNode} from 'react';
 import {BackHandler, Dimensions, Text, View, type ViewStyle} from 'react-native';
 import {Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
@@ -17,6 +19,18 @@ export function useBack(back: (() => void) | undefined) {
     });
     return () => sub.remove();
   }, [back]);
+}
+
+/** A callback that never changes and always runs the latest `fn`, so a memoized child holding it need not draw again. */
+export function useStable<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const latest = useRef(fn);
+  latest.current = fn;
+  return useCallback((...args: A) => latest.current(...args), []);
+}
+
+/** The remote's keys, heard through one registration however often `handler` changes. */
+export function useRemote(handler: (e: HWEvent) => void) {
+  useTVEventHandler(useStable(handler));
 }
 
 /** The color of a row's secondary text: its rest color, or a tint of the dark content on a lit row. */

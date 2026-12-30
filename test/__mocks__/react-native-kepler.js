@@ -26,8 +26,11 @@ class KPLogger {
 
 /** The mounted useTVEventHandler callbacks; `remote` sends a key to each, as the platform does. */
 const tvHandlers = new Set();
+/** How many times a useTVEventHandler callback has been registered, as the platform counts native listeners. */
+const registered = {count: 0};
 function useTVEventHandler(h) {
   React.useEffect(() => {
+    registered.count++;
     tvHandlers.add(h);
     return () => tvHandlers.delete(h);
   }, [h]);
@@ -55,6 +58,7 @@ module.exports = {
   remote,
   useKeplerAppStateManager: () => stateManager,
   appState,
+  registered,
   TVFocusGuideView: React.forwardRef((props, ref) => React.createElement(View, {...props, ref})),
   KPLogger,
   logged,

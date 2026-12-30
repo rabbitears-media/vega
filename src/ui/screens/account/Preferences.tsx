@@ -5,9 +5,9 @@
 // and Troubleshooting open screens of their own. The profile's settings save
 // at once, in the replica and to the server; the device's own stay on it.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
-import {TVFocusGuideView, useTVEventHandler} from '@amazon-devices/react-native-kepler';
+import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {CONTINUE_WATCHING} from '@rabbit-ears/core/copy';
-import React, {useCallback, useEffect, useMemo, useReducer, useRef, useState} from 'react';
+import React, {memo, useCallback, useEffect, useMemo, useReducer, useRef, useState} from 'react';
 import {Dimensions, Image, ScrollView, Text, View} from 'react-native';
 import {
   SECTIONS,
@@ -46,7 +46,7 @@ import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, sheet, type} from '../../theme';
-import {Face, Heading, Row, SectionRow, useBack} from './parts';
+import {Face, Heading, Row, SectionRow, useBack, useRemote, useStable} from './parts';
 
 const ICONS: Record<Section, IconName> = {
   browsing: 'layout-grid',
@@ -137,11 +137,9 @@ export function Preferences() {
         }
       : undefined;
 
-  const back = useMemo(() => {
-    const out = leave(at);
-    return out ? () => setAt(out) : undefined;
-  }, [at]);
-  useBack(back);
+  const out = leave(at);
+  const back = useStable(() => out && setAt(out));
+  useBack(out ? back : undefined);
 
   const openScreen = (s: Section) => {
     opened(s);
@@ -151,12 +149,12 @@ export function Preferences() {
     if (at.level === 0 && opensScreen(at.section)) openScreen(at.section);
     else if (input) setAt(enter(at, input));
   };
-  useTVEventHandler((e) => {
+  useRemote((e) => {
     if (e.eventKeyAction !== 0 || !ours.current) return;
     // The color grid moves within itself and leaves on its own Left.
     if (at.level === 2 && at.row === 'monogram-color') return;
     if (e.eventType === 'right') inward();
-    else if (e.eventType === 'left' && back) back();
+    else if (e.eventType === 'left' && out) back();
   });
 
   const save = (patch: Patch) => {
@@ -177,16 +175,31 @@ export function Preferences() {
     redraw();
   };
 
+  // Stable, so a memoized row hearing them draws again only for its own changes.
+  const hold = useCallback((key: string) => {
+    ours.current = key;
+  }, []);
+  const release = useCallback((key: string) => {
+    if (ours.current === key) ours.current = undefined;
+  }, []);
+  const focusRow = useCallback(
+    (key: string) => {
+      hold(key);
+      setAt((a) => focus(a, key));
+    },
+    [hold],
+  );
+  const pressRow = useStable((row: SettingRow) => {
+    if (row.kind === 'toggle') toggle(row);
+    else if (input) setAt(enter({...at, row: row.key}, input));
+  });
+  const pressSection = useStable((s: Section) => {
+    if (opensScreen(s)) openScreen(s);
+    else if (input) setAt(enter({level: 0, section: s}, input));
+  });
+
   if (!profile) return null;
   const view = input ? panels(at, input) : undefined;
-  const held = {
-    onFocus: (key: string) => {
-      ours.current = key;
-    },
-    onBlur: (key: string) => {
-      if (ours.current === key) ours.current = undefined;
-    },
-  };
 
   const rowsPanel = (section: Section, active: boolean) =>
     input ? (
@@ -197,14 +210,9 @@ export function Preferences() {
         profile={profile}
         input={input}
         model={model}
-        onFocus={(key) => {
-          held.onFocus(key);
-          setAt((a) => focus(a, key));
-        }}
-        onBlur={held.onBlur}
-        onPress={(row) =>
-          row.kind === 'toggle' ? toggle(row) : setAt(enter({...at, row: row.key}, input))
-        }
+        onFocus={focusRow}
+        onBlur={release}
+        onPress={pressRow}
       />
     ) : null;
 
@@ -235,24 +243,15 @@ export function Preferences() {
                 <View key={g} testID={`group-${g}`}>
                   {g > 0 ? <View testID="group-rule" style={styles.groupRule} /> : null}
                   {group.map((s, i) => (
-                    <SectionRow
+                    <SectionItem
                       key={s}
-                      testID={`section-${s}`}
-                      title={SECTIONS[s].title}
-                      icon={ICONS[s]}
+                      section={s}
                       tint={GROUP_TINTS[g]}
                       last={i === group.length - 1}
                       preferred={view?.preferred === `section-${s}`}
-                      onFocus={() => {
-                        held.onFocus(s);
-                        setAt((a) => focus(a, s));
-                      }}
-                      onBlur={() => held.onBlur(s)}
-                      onPress={() =>
-                        opensScreen(s)
-                          ? openScreen(s)
-                          : input && setAt(enter({level: 0, section: s}, input))
-                      }
+                      onFocus={focusRow}
+                      onBlur={release}
+                      onPress={pressSection}
                     />
                   ))}
                 </View>
@@ -276,7 +275,7 @@ export function Preferences() {
                     choices={rowChoices(at.row, input)}
                     active={view.active === 'right'}
                     onChoose={(c) => save(c.patch)}
-                    onOut={() => back?.()}
+                    onOut={back}
                   />
                 ) : (
                   rowChoices(at.row ?? '', input).map((c, i, all) => (
@@ -290,8 +289,8 @@ export function Preferences() {
                       disabled={c.disabled}
                       last={i === all.length - 1}
                       preferred={view.preferred === c.key}
-                      onFocus={() => held.onFocus(c.key)}
-                      onBlur={() => held.onBlur(c.key)}
+                      onFocus={() => hold(c.key)}
+                      onBlur={() => release(c.key)}
                       onPress={() => save(c.patch)}
                     />
                   ))
@@ -370,38 +369,101 @@ function Rows(p: {
             </View>
           );
         return (
-          <Row
+          <SettingsRow
             key={row.key}
-            testID={p.active ? row.key : `preview-${row.key}`}
-            inert={!p.active}
-            title={row.label}
-            detail={row.detail}
-            on={row.on}
-            value={row.value}
-            swatch={row.color}
-            more={row.kind === 'choices'}
-            leading={
-              row.member ? (
-                <Face
-                  id={row.member.id}
-                  name={row.member.name}
-                  color={row.member.color}
-                  size={80}
-                />
-              ) : undefined
-            }
-            hint={row.kind === 'info' ? 'Scrolls' : undefined}
+            row={row}
+            active={p.active}
             last={i === p.rows.length - 1}
             preferred={p.active && p.preferred === row.key}
-            onFocus={() => p.onFocus(row.key)}
-            onBlur={() => p.onBlur(row.key)}
-            onPress={() => (row.kind === 'info' ? undefined : p.onPress(row))}
+            onFocus={p.onFocus}
+            onBlur={p.onBlur}
+            onPress={p.onPress}
           />
         );
       })}
     </>
   );
 }
+
+/** Rows are rebuilt on every draw, so they are the same when what they hold is; a member by what its face shows. */
+const sameRow = (a: SettingRow, b: SettingRow) =>
+  [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) =>
+    k === 'member'
+      ? a.member?.id === b.member?.id &&
+        a.member?.name === b.member?.name &&
+        a.member?.color === b.member?.color
+      : a[k as keyof SettingRow] === b[k as keyof SettingRow],
+  );
+
+const SettingsRow = memo(
+  function SettingsRow(p: {
+    row: SettingRow;
+    active: boolean;
+    last: boolean;
+    preferred: boolean;
+    onFocus: (key: string) => void;
+    onBlur: (key: string) => void;
+    onPress: (row: SettingRow) => void;
+  }) {
+    const {row} = p;
+    return (
+      <Row
+        testID={p.active ? row.key : `preview-${row.key}`}
+        inert={!p.active}
+        title={row.label}
+        detail={row.detail}
+        on={row.on}
+        value={row.value}
+        swatch={row.color}
+        more={row.kind === 'choices'}
+        leading={
+          row.member ? (
+            <Face id={row.member.id} name={row.member.name} color={row.member.color} size={80} />
+          ) : undefined
+        }
+        hint={row.kind === 'info' ? 'Scrolls' : undefined}
+        last={p.last}
+        preferred={p.preferred}
+        onFocus={() => p.onFocus(row.key)}
+        onBlur={() => p.onBlur(row.key)}
+        onPress={() => (row.kind === 'info' ? undefined : p.onPress(row))}
+      />
+    );
+  },
+  (a, b) =>
+    sameRow(a.row, b.row) &&
+    a.active === b.active &&
+    a.last === b.last &&
+    a.preferred === b.preferred &&
+    a.onFocus === b.onFocus &&
+    a.onBlur === b.onBlur &&
+    a.onPress === b.onPress,
+);
+
+const SectionItem = memo(function SectionItem(p: {
+  section: Section;
+  tint: string;
+  last: boolean;
+  preferred: boolean;
+  onFocus: (section: Section) => void;
+  onBlur: (section: Section) => void;
+  onPress: (section: Section) => void;
+}) {
+  const s = p.section;
+  return (
+    <SectionRow
+      testID={`section-${s}`}
+      title={SECTIONS[s].title}
+      icon={ICONS[s]}
+      tint={p.tint}
+      last={p.last}
+      preferred={p.preferred}
+      onFocus={() => p.onFocus(s)}
+      onBlur={() => p.onBlur(s)}
+      onPress={() => p.onPress(s)}
+    />
+  );
+});
 
 /** The profile's avatar: its Gravatar picture, else its monogram. */
 function Avatar(p: {
@@ -483,7 +545,7 @@ function ColorGrid(p: {
     ),
   );
   const [focused, setFocused] = useState(false);
-  useTVEventHandler((e) => {
+  useRemote((e) => {
     if (!p.active || !focused || e.eventKeyAction !== 0) return;
     const key = e.eventType;
     if (key !== 'up' && key !== 'down' && key !== 'left' && key !== 'right') return;
