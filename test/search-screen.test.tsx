@@ -109,9 +109,11 @@ test('a song plays on Select', async () => {
   const songs = [{...FOUND.songs[0], id: uid(0x20)}];
   server.queue('GET /search', {body: {...FOUND, songs}});
   const played: unknown[] = [];
+  const froms: unknown[] = [];
   const player = {
-    play: async (s: {id: string}[]) => {
+    play: async (s: {id: string}[], o: {from: string}) => {
       played.push(s.map((x) => x.id));
+      froms.push(o.from);
     },
     subscribe: () => () => {},
   } as unknown as MusicPlayer;
@@ -119,6 +121,8 @@ test('a song plays on Select', async () => {
   fireEvent.changeText(screen.getByTestId('search-field'), 'te');
   fireEvent.press(await screen.findByLabelText('Tune, The Band · Record', {}, wait));
   await waitFor(() => expect(played).toEqual([[uid(0x20)]]), wait);
+  // Now Playing names Search, as on Apple and Android, not the album, which does not follow.
+  expect(froms).toEqual(['Search']);
   expect(pushed()).toEqual([]);
   expect(takeMarkers()).toContain('search te');
 });

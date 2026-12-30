@@ -71,7 +71,7 @@ export function useMusicPlayKey() {
     song: (id: string) =>
       run(async (c) => {
         const [s] = (await c.songs({ids: [id], limit: 1})).items;
-        if (s) await player!.play([s], {from: s.albumTitle});
+        if (s) await player!.play([s], {from: 'Search'});
       }),
     album: (id: string) =>
       run(async (c) => {
