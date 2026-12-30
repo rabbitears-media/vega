@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {scalar, uuid} from '../src/sync/db';
 import {stored} from '../src/sync/people';
-import {ReplicaEmpty, shipped} from '../src/sync/replica';
+import {Changes, ReplicaEmpty, WAL_LIMIT, shipped} from '../src/sync/replica';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {nodeDb} from './support/node-folder';
 
@@ -84,6 +84,26 @@ test('a replica that applied an action the queue lost is replaced at open', asyn
   const replica = await fixture.open();
   expect(replica.isEmpty).toBe(true);
   expect(replica.unopened).toContain('damaged');
+});
+
+test('a write bigger than the WAL limit leaves no WAL past it once checkpointed', async () => {
+  const replica = await fixture.v1();
+  const wal = (name: string) => fs.statSync(fixture.folder.path(`${name}-wal`)).size;
+  const big = 'x'.repeat(3 * WAL_LIMIT);
+  const write = (sql: string, args: string[]) =>
+    replica.write(async (db) => [await db.run(sql, args), new Changes()]);
+  await write('CREATE TABLE pad (x TEXT)', []);
+  await write('INSERT INTO pad VALUES (?)', [big]);
+  await write('INSERT INTO pad VALUES (?)', ['y']);
+  expect(wal(fs.readFileSync(fixture.folder.path('current'), 'utf8'))).toBeLessThanOrEqual(
+    WAL_LIMIT,
+  );
+  await replica.keep('big', big);
+  await replica.keep('small', 'y');
+  expect(wal('queue.sqlite')).toBeLessThanOrEqual(WAL_LIMIT);
+  await write("INSERT INTO queue.meta VALUES ('pad', ?)", [big]);
+  await write("INSERT INTO queue.meta VALUES ('pad2', ?)", ['y']);
+  expect(wal('queue.sqlite')).toBeLessThanOrEqual(WAL_LIMIT);
 });
 
 test('a write tells the group of each row it reports, once committed', async () => {

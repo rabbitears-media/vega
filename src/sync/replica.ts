@@ -166,6 +166,12 @@ const QUEUE_SCHEMA = [
 const POINTER = 'current';
 const QUEUE = 'queue.sqlite';
 const BUSY_MS = 2000;
+/**
+ * The bytes a WAL is cut back to when it restarts after a checkpoint: one
+ * autocheckpoint's worth of 4 KiB pages, so ordinary writes reuse the file and
+ * a bigger transaction, as a large page of changes, leaves no lasting excess.
+ */
+export const WAL_LIMIT = 4 * 1024 * 1024;
 
 const randomId = () =>
   'xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)) +
@@ -502,8 +508,10 @@ export class Replica {
       await db.run('PRAGMA foreign_keys = OFF');
       await db.run(`PRAGMA busy_timeout = ${BUSY_MS}`);
       await db.all('PRAGMA journal_mode = WAL');
+      await db.run(`PRAGMA main.journal_size_limit = ${WAL_LIMIT}`);
       // A literal, not a binding: the device's driver is only known to take one here.
       await db.run(`ATTACH DATABASE '${this.folder.path(QUEUE).replace(/'/g, "''")}' AS queue`);
+      await db.run(`PRAGMA queue.journal_size_limit = ${WAL_LIMIT}`);
       await db.run('BEGIN IMMEDIATE');
       await segments.install(db);
       await people.install(db);
@@ -525,6 +533,7 @@ export class Replica {
     try {
       await db.run(`PRAGMA busy_timeout = ${BUSY_MS}`);
       await db.all('PRAGMA journal_mode = WAL');
+      await db.run(`PRAGMA journal_size_limit = ${WAL_LIMIT}`);
       if ((await scalar(db, 'PRAGMA quick_check')) !== 'ok') throw new ReplicaDamaged();
       for (const statement of QUEUE_SCHEMA) await db.run(statement);
     } catch (e) {
