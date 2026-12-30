@@ -12,9 +12,9 @@ import {collectionPlace, readCollection, type CollectionPage, type Item} from '.
 import {moreMenu, title as entryTitle, type Entry} from '../../../app/menu';
 import {collectionStart} from '../../../app/play-key';
 import {
+  isFavorite,
   patchStates,
   playRoute,
-  readFavorites,
   readWatchStates,
   stepOf,
   toggled,
@@ -29,7 +29,7 @@ import type {Params} from '../../routes';
 import {AddToPlaylist} from './AddToPlaylist';
 import {WatchDot} from '../library/Tile';
 import {Art, Bar, Choices, Message, layout as L} from './parts';
-import {useWatchChanges} from '../lists/use-live';
+import {useReplicaChanges, useWatchChanges} from '../lists/use-live';
 import {useMarks} from './use-detail';
 
 type Place = Awaited<ReturnType<typeof collectionPlace>>;
@@ -60,7 +60,7 @@ export function Collection({params}: {params: Params}) {
         read.movies.map((m) => m.id),
       ),
     );
-    setFavorite((await readFavorites(replica, profileId)).has(id));
+    setFavorite(await isFavorite(replica, profileId, id));
     setPlace(await collectionPlace(model.api, profileId, id));
   }, [model, replica, profileId, id]);
 
@@ -69,18 +69,14 @@ export function Collection({params}: {params: Params}) {
       model.fail('collection.load', e);
       setPage(null);
     });
-    if (!replica) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const off = replica.subscribe((g) => {
-      if (g !== 'favorites' && g !== 'library') return;
-      clearTimeout(timer);
-      timer = setTimeout(() => load().catch((e) => model.fail('collection.load', e)), 300);
-    });
-    return () => {
-      off();
-      clearTimeout(timer);
-    };
-  }, [load, model, replica]);
+  }, [load, model]);
+  const fail = (e: unknown) => model.fail('collection.load', e);
+  useReplicaChanges(replica, ['library'], () => load().catch(fail));
+  useReplicaChanges(
+    replica,
+    ['favorites'],
+    () => replica && profileId && isFavorite(replica, profileId, id).then(setFavorite, fail),
+  );
 
   useWatchChanges(
     replica,

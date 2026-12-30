@@ -10,7 +10,9 @@ import {colors} from '../src/ui/theme';
 import {Collection, Detail} from '../src/ui/screens/detail';
 import {world} from './detail-world';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, sqlId, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
+import type {Replica} from '../src/sync/replica';
+import {DetailModel} from '../src/app/detail';
 import {trappingRow} from './support/focus';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
@@ -31,6 +33,8 @@ jest.mock('../src/player/w3c', () => ({
 }));
 
 let fixture: Fixture;
+/** The replica the page last opened reads. */
+let shown: Replica;
 beforeEach(() => (fixture = new Fixture()));
 afterEach(() => fixture.remove());
 
@@ -51,6 +55,7 @@ async function open(
 ) {
   const replica = await fixture.v1(rows);
   replica.profile = uid(1);
+  shown = replica;
   if (!answers) {
     server.on(`GET /items/${uid(id)}`, down);
     server.on(`GET /items/${uid(id)}/related`, down);
@@ -294,4 +299,25 @@ test('a collection’s movie row opens the movie on Select and plays the collect
     {name: 'player', params: {id: uid(12), collection: uid(60), index: '1', startMs: '0'}},
     {name: 'player', params: {id: uid(13), collection: uid(60), index: '2'}},
   ]);
+}, 30000);
+
+test('a star made elsewhere redraws the star alone, and a library change reads the page again', async () => {
+  const reload = jest.spyOn(DetailModel.prototype, 'reload');
+  try {
+    await open(20);
+    await until(() => screen.getByLabelText('Favorite'));
+    await act(() =>
+      poke(shown, (db) => db.run(`INSERT INTO favorite VALUES (${sqlId(1)}, ${sqlId(20)}, 0)`), [
+        'favorite',
+        uid(1),
+        uid(20),
+      ]),
+    );
+    await until(() => screen.getByLabelText('Unfavorite'));
+    expect(reload).not.toHaveBeenCalled();
+    await act(() => poke(shown, async () => {}, ['item', uid(20)]));
+    await until(() => expect(reload).toHaveBeenCalledTimes(1));
+  } finally {
+    reload.mockRestore();
+  }
 }, 30000);

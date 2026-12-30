@@ -13,7 +13,7 @@ import {ReplicaEmpty, type Replica} from '../sync/replica';
 import {inView} from './in-view';
 import {ITEM_FILE} from './item-file';
 import {AUDIENCES, known} from './known';
-import {patchStates, readFavorites, readWatchStates, type WatchState} from './watch';
+import {isFavorite, patchStates, readWatchStates, type WatchState} from './watch';
 
 export type Item = Schemas['Item'];
 export type Edition = Schemas['Edition'];
@@ -448,6 +448,13 @@ export class DetailModel {
     this.set();
   }
 
+  /** Reads the star again, and nothing else, as after the profile's favorites change. */
+  async readFavorite(): Promise<void> {
+    const {replica, profileId, itemId} = this.o;
+    this.favorite = await isFavorite(replica, profileId, itemId);
+    this.set();
+  }
+
   /** Whether the page shows the watch state of id: its own, its seasons' and its episodes'. */
   shows(id: string): boolean {
     return (
@@ -541,7 +548,7 @@ export class DetailModel {
       }
       const ids = [itemId, ...got.episodes.map((e) => e.id), ...got.children.map((c) => c.id)];
       this.states = await readWatchStates(replica, profileId, ids);
-      this.favorite = (await readFavorites(replica, profileId)).has(itemId);
+      this.favorite = await isFavorite(replica, profileId, itemId);
     } catch (e) {
       if (!(e instanceof ReplicaEmpty)) throw e;
     }

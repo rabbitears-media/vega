@@ -10,7 +10,7 @@ import {readTitles} from '../src/app/library';
 import {AppModel, type Storage} from '../src/app/model';
 import {MusicCatalog} from '../src/app/music';
 import {findServer} from '../src/app/server';
-import {readFavorites, setFavorite, setWatched} from '../src/app/watch';
+import {isFavorite, setFavorite, setWatched} from '../src/app/watch';
 import {YouTubeModel} from '../src/app/youtube';
 import {ID} from '../src/sync/db';
 import {nodeFolder} from './support/node-folder';
@@ -109,7 +109,7 @@ live('a real server', () => {
         ok(m.api.DELETE('/profiles/{profileId}/favorites/{itemId}', params(remoteTarget.id))),
       );
       await session.engine.catchUp();
-      const pulled = (await readFavorites(replica, me)).has(remoteTarget.id);
+      const pulled = await isFavorite(replica, me, remoteTarget.id);
 
       console.log(
         JSON.stringify({
@@ -156,7 +156,7 @@ live('a real server', () => {
               [starTarget.id, remoteTarget.id].includes(f),
             ),
             skipForward: await serverSkip(),
-            remoteInReplica: (await readFavorites(replica, me)).has(remoteTarget.id),
+            remoteInReplica: await isFavorite(replica, me, remoteTarget.id),
           },
         }),
       );

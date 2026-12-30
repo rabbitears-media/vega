@@ -6,7 +6,7 @@ import {readTitles} from '../src/app/library';
 import {readEntries, readOccasionTitles, readPlaylists, readPlayOrder} from '../src/app/lists';
 import {readStations} from '../src/app/lists-stations';
 import {MusicCatalog} from '../src/app/music';
-import {readFavorites, setWatched} from '../src/app/watch';
+import {isFavorite, setWatched} from '../src/app/watch';
 import {YouTubeModel} from '../src/app/youtube';
 import {ActionQueue} from '../src/sync/queue';
 import {FakeServer} from './support/fake-server';
@@ -80,7 +80,7 @@ test('a read that asks whether the profile may see an item seeks that item alone
   const queue = new ActionQueue({replica, api, debounce: () => new Promise(() => {})});
   // G Movie (1), show Tots (10), its season (11) and episode (12), Plain Channel (54).
   await setWatched(queue, replica, ADA, [uid(1), uid(0xa), uid(0xb), uid(0x36)], true);
-  await readFavorites(replica, ADA);
+  await isFavorite(replica, ADA, uid(1));
   for (const itemId of [uid(1), uid(0xa), uid(0xb), uid(0xc)])
     await new DetailModel({api, replica, profileId: ADA, itemId}).load();
   await readPerson(replica, ADA, uid(1));

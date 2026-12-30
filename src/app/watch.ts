@@ -244,18 +244,24 @@ export function dismiss(queue: ActionQueue, profileId: string, itemId: string): 
   );
 }
 
-/** What the profile has starred and may open: items, and the collections and playlists it favorited. */
-export async function readFavorites(replica: Replica, profileId: string): Promise<Set<string>> {
-  const rows = await replica.read((db) =>
+/** Whether the profile starred id: an item it may open, or a collection or playlist it favorited. */
+export async function isFavorite(
+  replica: Replica,
+  profileId: string,
+  id: string,
+): Promise<boolean> {
+  const [row] = await replica.read((db) =>
     db.all(
-      `SELECT ${uuid('f.item_id')} AS id FROM favorite f WHERE f.account_id = ${ME}
-         AND ${seen('f.item_id')}
-       UNION ALL SELECT ${uuid('playlist_id')} FROM favorite_playlist WHERE account_id = ${ME}
-       UNION ALL SELECT ${uuid('collection_id')} FROM favorite_collection WHERE account_id = ${ME}`,
-      [profileId],
+      `SELECT EXISTS (SELECT 1 FROM favorite f WHERE f.account_id = ${ME}
+           AND f.item_id = unhex(?2, '-') AND ${seen('f.item_id')})
+         OR EXISTS (SELECT 1 FROM favorite_playlist WHERE account_id = ${ME}
+           AND playlist_id = unhex(?2, '-'))
+         OR EXISTS (SELECT 1 FROM favorite_collection WHERE account_id = ${ME}
+           AND collection_id = unhex(?2, '-')) AS starred`,
+      [profileId, id],
     ),
   );
-  return new Set(rows.map((r) => String(Object.values(r)[0])));
+  return Number(row?.starred) === 1;
 }
 
 /** The table a star on id lands in: a playlist's, a collection's, else an item's. */

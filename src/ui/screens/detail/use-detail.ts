@@ -10,9 +10,9 @@ import {
   type Audience,
 } from '../../../app/watch';
 import {useModel} from '../../model-context';
-import {useWatchChanges} from '../lists/use-live';
+import {useReplicaChanges, useWatchChanges} from '../lists/use-live';
 
-/** The page of one title for the active profile, read again as its stars and library change, and its watch states as they do. */
+/** The page of one title for the active profile, read again as its library changes, and its star and watch states as they do. */
 export function useDetail(
   model: AppModel,
   itemId: string,
@@ -29,21 +29,14 @@ export function useDetail(
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    if (!detail || !replica) return;
+    if (!detail) return;
     const off = detail.subscribe(redraw);
     detail.load().catch((e) => model.fail('detail.load', e));
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const unsubscribe = replica.subscribe((group) => {
-      if (group !== 'favorites' && group !== 'library') return;
-      clearTimeout(timer);
-      timer = setTimeout(() => detail.reload().catch((e) => model.fail('detail.load', e)), 300);
-    });
-    return () => {
-      off();
-      unsubscribe();
-      clearTimeout(timer);
-    };
-  }, [detail, replica, model]);
+    return off;
+  }, [detail, model]);
+  const fail = (e: unknown) => model.fail('detail.load', e);
+  useReplicaChanges(replica, ['library'], () => detail?.reload().catch(fail));
+  useReplicaChanges(replica, ['favorites'], () => detail?.readFavorite().catch(fail));
   useWatchChanges(replica, detail && ((id) => detail.shows(id)), (ids) => {
     detail?.patchWatch(ids).catch((e) => model.fail('detail.load', e));
   });

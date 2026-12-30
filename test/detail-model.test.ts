@@ -118,6 +118,20 @@ test('a title the replica lacks is not found, and a favorite shows as one', asyn
   expect(m.favorite).toBe(true);
 });
 
+test('a star change reads the star again and nothing else of the page', async () => {
+  const {m, replica} = await model(20);
+  await m.load();
+  const {episodes, children, credits} = m;
+  let draws = 0;
+  m.subscribe(() => draws++);
+  await poke(replica, (db) => db.run(`INSERT INTO favorite VALUES (${sqlId(1)}, ${sqlId(20)}, 0)`));
+  await m.readFavorite();
+  expect(m.favorite).toBe(true);
+  expect(draws).toBe(1);
+  expect([m.episodes, m.children, m.credits]).toEqual([episodes, children, credits]);
+  expect(m.episodes).toBe(episodes);
+});
+
 test('a person has their titles by name, and a collection its movies in release order', async () => {
   const {replica} = await model(11);
   const found = await readPerson(replica, uid(1), uid(71));

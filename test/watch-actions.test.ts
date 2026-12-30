@@ -5,7 +5,7 @@ import {
   countdown,
   dismiss,
   playRoute,
-  readFavorites,
+  isFavorite,
   readWatchStates,
   setAudience,
   setFavorite,
@@ -110,12 +110,14 @@ test('a star lands in the table of its kind and an unstar takes it away', async 
   const {replica, queue} = await setup();
   await setFavorite(queue, replica, uid(1), uid(11), true);
   await setFavorite(queue, replica, uid(1), uid(60), true);
-  expect([...(await readFavorites(replica, uid(1)))].sort()).toEqual([uid(11), uid(60)]);
+  expect(await isFavorite(replica, uid(1), uid(11))).toBe(true);
+  expect(await isFavorite(replica, uid(1), uid(60))).toBe(true);
   expect(
     await replica.read((db) => db.all('SELECT count(*) AS n FROM favorite_collection')),
   ).toEqual([{n: 1}]);
   await setFavorite(queue, replica, uid(1), uid(11), false);
-  expect([...(await readFavorites(replica, uid(1)))]).toEqual([uid(60)]);
+  expect(await isFavorite(replica, uid(1), uid(11))).toBe(false);
+  expect(await isFavorite(replica, uid(1), uid(60))).toBe(true);
   expect((await queued(replica)).map((a) => a.operation_id)).toEqual([
     'putFavorite',
     'putFavorite',
