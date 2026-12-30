@@ -63,6 +63,28 @@ test('an open one this device is not in is an invite that says whom to join', as
   expect(t.canOpen).toBe(false);
 });
 
+test('listing the title again tells the screen only when the invite it shows changes', async () => {
+  let items = [together()];
+  server.on('GET /watch-together', () => ({body: {items}}));
+  const t = model();
+  const told = jest.fn();
+  t.subscribe(told);
+  await t.refresh();
+  expect(told).toHaveBeenCalledTimes(1);
+  // A later answer about the same one, its clock moved on.
+  items = [together({serverTime: '2026-12-14T10:00:05Z', serverTimeMs: 6000, joinMsLeft: 500})];
+  await t.refresh();
+  expect(told).toHaveBeenCalledTimes(1);
+  items = [together({members: [member(3, 'Jason'), member(2, 'Helga')]})];
+  await t.refresh();
+  expect(told).toHaveBeenCalledTimes(2);
+  expect(t.joinLabel).toBe('Join Jason');
+  items = [];
+  await t.refresh();
+  expect(told).toHaveBeenCalledTimes(3);
+  expect(t.canOpen).toBe(true);
+});
+
 test('an ended one is not offered', async () => {
   server.on('GET /watch-together', () => ({body: {items: [together({status: 'ended'})]}}));
   const t = model();

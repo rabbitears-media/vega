@@ -121,6 +121,11 @@ export class TogetherModel {
     return !this.current && !this.invite;
   }
 
+  /** What a screen draws of the invite, by value. */
+  private get offer(): string {
+    return `${this.canOpen} ${this.joinLabel}`;
+  }
+
   /** What closing the player says while others watch on; nothing alone, which closes without asking. */
   get stillWatching(): string | undefined {
     const names = this.others;
@@ -145,11 +150,12 @@ export class TogetherModel {
       const page = await ok(
         this.o.api.GET('/watch-together', {params: {query: {itemId: this.o.itemId}}}),
       );
+      const before = this.offer;
       const found = page.items.filter((w) => isOpen(w) && !this.left.has(w.id));
       const mineNow = found.find((w) => inIt(w, this.o.profileId));
       if (mineNow) this.receive(mineNow);
       this.invite = this.current ? undefined : found.find((w) => !inIt(w, this.o.profileId));
-      this.changed();
+      if (this.offer !== before) this.changed();
     } catch {
       // Listed again at the next poll.
     }
