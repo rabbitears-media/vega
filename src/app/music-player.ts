@@ -6,7 +6,7 @@
 import {ApiError, serverUrl, type Schemas, type ServerUrl} from '@rabbit-ears/core';
 import type {Api} from '@rabbit-ears/core';
 import {Queue} from '@rabbit-ears/core/queue';
-import {tuneIn, untilMs, type OnAir, type Tuned} from '@rabbit-ears/core/stations';
+import {caption, tuneIn, untilMs, type OnAir, type Tuned} from '@rabbit-ears/core/stations';
 import {PlaybackSession} from '../player/session';
 import type {Song} from './music';
 
@@ -46,12 +46,14 @@ export interface MusicState {
   repeat: RepeatMode;
   /** What the queue plays from, as "In Rainbows". */
   from: string;
-  /** Each entry is its own object, so one song may queue twice. */
+  /** Each entry is its own object, so one song may queue twice; a station's are its songs to come. */
   upNext: Song[];
   /** One line to show until dismissed. */
   alert?: string;
   /** The station tuned to, which picks every song; only Stop applies. */
   station?: string;
+  /** What the station says while it plays nothing, a line each, as "Back Friday at 10:00 PM". */
+  waiting?: string[];
 }
 
 export interface PlayerOptions {
@@ -85,6 +87,10 @@ class Playing extends Queue {
 const MAX_TIMER = 2 ** 31 - 1;
 /** How long a station that could not be read waits to be read again, as on Apple TV. */
 const REREAD_MS = 60000;
+
+/** A station's songs after the one on, in the order it plays them. */
+const songsToCome = (a: OnAir | undefined): Song[] =>
+  a?.upNext.flatMap((p) => (p.song ? [p.song] : [])) ?? [];
 
 const copy = (q: Playing) => Object.assign(new Playing(), q, {songs: [...q.songs]});
 
@@ -191,7 +197,12 @@ export class MusicPlayer {
     this.station.onAir = t?.onAir;
     if (t?.state !== 'on_air') {
       if (!t) this.alert = `“${name}” can’t be played`;
-      return this.finish();
+      await this.finish();
+      // Off the air it is tuned in again as it resumes.
+      const wait = untilMs(t?.resumesAt);
+      if (mine === this.attempt && wait !== undefined && wait <= MAX_TIMER)
+        this.wake = setTimeout(() => this.tune(stationId, name).catch(() => {}), wait);
+      return;
     }
     this.load(s);
     this.follow();
@@ -536,17 +547,19 @@ export class MusicPlayer {
   private emit() {
     const q = this.queue;
     const st = this.station;
+    const song = st ? st.onAir?.now?.song : q.current;
     this.state = {
       ...this.state,
-      song: st ? st.onAir?.now?.song : q.current,
+      song,
       active: !!this.stream || this.starting,
       audio: this.stream?.audio,
       shuffle: q.shuffle,
       repeat: this.repeat,
       from: st ? st.name : q.from,
-      upNext: !st && q.current ? q.upNext : [],
+      upNext: st ? songsToCome(st.onAir) : q.current ? q.upNext : [],
       alert: this.alert,
       station: st?.name,
+      waiting: st?.onAir && !song ? caption({kind: 'music', onAir: st.onAir}) : undefined,
     };
     this.tell();
   }

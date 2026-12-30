@@ -23,6 +23,7 @@ import {FakeAudio, ids, musicReplica} from './music-support';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
+import {caption} from '@rabbit-ears/core/stations';
 
 // Each Art drawn, by size: Now playing's is 500.
 const mockArt: number[] = [];
@@ -307,6 +308,58 @@ test('the position ticking draws Now playing’s times again and not the page', 
     expect.objectContaining({width: `${(31 / 60) * 100}%`}),
   );
   expect(mockArt).toEqual([]);
+});
+
+// As on Apple TV: the station's songs to come, which it orders and none skips, and off the air
+// its name and when it is back.
+test('a station’s Now playing lists its songs to come, read only, and stays off the air', async () => {
+  const station = uid(80);
+  const at = (n: number) => `2026-01-01T00:0${n}:00Z`;
+  const program = (n: number, title: string, from: number) => ({
+    itemId: uid(n),
+    editionId: uid(300 + n),
+    kind: 'song',
+    startsAt: at(from),
+    endsAt: at(from + 1),
+    durationMs: 60000,
+    song: {id: uid(n), title, artistName: 'Beta Band', albumTitle: 'Zed', durationMs: 60000},
+  });
+  const off = {status: 'off_schedule', next: program(41, 'Two', 9), upNext: []};
+  server.queue(
+    `POST /stations/${station}/playback`,
+    {
+      status: 201,
+      body: {
+        stream: {sessionId: uid(920), streamUrl: '/live/1.m3u8', streamKind: 'hls', positionMs: 0},
+        onAir: {
+          status: 'on_air',
+          positionMs: 0,
+          now: program(40, 'One', 0),
+          upNext: [program(41, 'Two', 1), program(43, 'Solo', 2)],
+        },
+      },
+    },
+    {status: 409, body: {code: 'off_air', message: 'Off'}},
+  );
+  server.on(`GET /stations/${station}`, () => ({
+    body: {name: 'Late Songs', kind: 'music', onAir: off},
+  }));
+  server.on(`DELETE /playback/sessions/${uid(920)}`, () => ({status: 204}));
+  await show({name: 'now-playing'});
+  await act(() => player.tune(station, 'Late Songs'));
+  expect(await screen.findByText('One')).toBeTruthy();
+  expect(screen.getByText('Two')).toBeTruthy();
+  expect(screen.getByText('Solo')).toBeTruthy();
+  expect(screen.queryByLabelText('Clear')).toBeNull();
+  expect(screen.queryByLabelText('Two')).toBeNull();
+  expect(screen.queryByLabelText(/^Remove /)).toBeNull();
+  await act(async () => audio.emit({kind: 'ended'}));
+  expect(await screen.findByText('Late Songs')).toBeTruthy();
+  expect(screen.getByText(caption({kind: 'music', onAir: off as never})[0])).toBeTruthy();
+  expect(screen.getByLabelText('Stop')).toBeTruthy();
+  expect(screen.queryByText('One')).toBeNull();
+  press('Stop');
+  expect(await screen.findByText('Albums')).toBeTruthy();
 });
 
 test('with nothing playing, Now playing says so', async () => {

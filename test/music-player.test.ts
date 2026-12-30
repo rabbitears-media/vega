@@ -2,6 +2,7 @@
 // its own playback session, started when it starts, reported every 10
 // seconds and ended when it stops.
 import type {Song} from '../src/app/music';
+import {caption} from '@rabbit-ears/core/stations';
 import {MusicPlayer} from '../src/app/music-player';
 import {FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
@@ -514,19 +515,20 @@ const flush = async () => {
 
 describe('a music station', () => {
   const STATION = uid(80);
-  const onAir = (title: string, endsAt = '2099-01-01T00:00:00Z') => ({
+  const program = (n: number, title: string, startsAt: string, endsAt: string) => ({
+    itemId: uid(n),
+    editionId: uid(300 + n),
+    kind: 'song',
+    startsAt,
+    endsAt,
+    durationMs: 60000,
+    song: song(n, title),
+  });
+  const onAir = (title: string, endsAt = '2099-01-01T00:00:00Z', upNext: string[] = []) => ({
     status: 'on_air',
     positionMs: 1000,
-    now: {
-      itemId: uid(40),
-      editionId: uid(340),
-      kind: 'song',
-      startsAt: '2026-01-01T00:00:00Z',
-      endsAt,
-      durationMs: 60000,
-      song: {...song(40, title), lossless: false},
-    },
-    upNext: [],
+    now: program(40, title, '2026-01-01T00:00:00Z', endsAt),
+    upNext: upNext.map((t, i) => program(41 + i, t, endsAt, '2099-01-01T00:00:00Z')),
   });
   const live = (n: number, title: string, endsAt?: string) => ({
     status: 201,
@@ -640,6 +642,52 @@ describe('a music station', () => {
       }));
       await jest.advanceTimersByTimeAsync(60000);
       expect(p.state.song?.title).toBe('Next');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('Up next is the station’s songs to come, in its order', async () => {
+    const p = player();
+    server.queue(`POST /stations/${STATION}/playback`, {
+      status: 201,
+      body: {...live(32, 'On').body, onAir: onAir('On', MINUTE_IN, ['Two', 'Three'])},
+    });
+    await p.tune(STATION, 'Late Songs');
+    expect(titles(p)).toEqual(['On', 'Two', 'Three']);
+  });
+
+  test('off the air it stays tuned saying what is next, and tunes in again as it resumes', async () => {
+    jest.useFakeTimers();
+    try {
+      const p = player();
+      const resumes = '2026-01-01T00:03:00Z';
+      const off = {
+        status: 'between_programs',
+        next: program(41, 'Two', resumes, '2026-01-01T00:04:00Z'),
+        upNext: [program(41, 'Two', resumes, '2026-01-01T00:04:00Z')],
+      };
+      server.queue(
+        `POST /stations/${STATION}/playback`,
+        live(33, 'First', MINUTE_IN),
+        {status: 409, body: {code: 'off_air', message: 'Off', resumesAt: resumes}},
+        live(34, 'Back'),
+      );
+      server.on(`GET /stations/${STATION}`, () => ({
+        body: {name: 'Late Songs', kind: 'music', onAir: off},
+      }));
+      await p.tune(STATION, 'Late Songs');
+      audio.emit({kind: 'ended'});
+      await jest.advanceTimersByTimeAsync(0);
+      expect(p.state).toMatchObject({station: 'Late Songs', song: undefined, active: false});
+      expect(p.state.waiting).toEqual(caption({kind: 'music', onAir: off as never}));
+      expect(titles(p)).toEqual([undefined, 'Two']);
+      // Tuned in a second into the song on: the station is back two minutes and 59 seconds on.
+      await jest.advanceTimersByTimeAsync(178000);
+      expect(sent('POST', `/stations/${STATION}/playback`)).toHaveLength(2);
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(sent('POST', `/stations/${STATION}/playback`)).toHaveLength(3);
+      expect(p.state).toMatchObject({song: {title: 'Back'}, active: true, waiting: undefined});
     } finally {
       jest.useRealTimers();
     }

@@ -13,6 +13,7 @@ import {useMusicPlayer, useMusicSelect} from './context';
 import {useCatalog, useFavorites} from './hooks';
 import {Art, BareButton, LIT_DETAIL} from './parts';
 import {useReady} from '../../ready';
+import type {Song} from '../../../app/music';
 
 /** Up next shows this many of the songs after the one playing. */
 const UP_NEXT = 8;
@@ -33,30 +34,33 @@ export function NowPlaying() {
   const alert = useMusicSelect((s) => s.alert);
   const from = useMusicSelect((s) => s.from);
   const upNext = useMusicSelect((s) => s.upNext);
+  const waiting = useMusicSelect((s) => s.waiting);
   const favorites = useFavorites(useCatalog());
   const [details, setDetails] = useState(false);
   const had = useRef(false);
   useReady(!!player && !!song && `now-playing ${song.id}`);
 
-  // Stop, or the queue running out, leaves nothing to show.
+  // Stop, or the queue running out, leaves nothing to show; a station off the air stays.
   useEffect(() => {
-    if (song) had.current = true;
+    if (song || station) had.current = true;
     else if (had.current) nav.pop();
-  }, [song, nav]);
+  }, [song, station, nav]);
 
-  if (!player || !song)
+  if (!player || (!song && !station))
     return (
       <View style={styles.page}>
         <Text style={styles.nothing}>Nothing is playing</Text>
       </View>
     );
-  const starred = favorites.has(song.id);
+  // The queue's song, which the transport and the star work on; a station takes only Stop.
+  const track = station ? undefined : song;
+  const starred = !!track && favorites.has(track.id);
   const groups = audio ? audioDetails(audio) : [];
   return (
     <View style={styles.page}>
       <Backdrop />
       <View style={styles.now}>
-        {audio ? (
+        {song && audio ? (
           <Focusable
             label={details ? 'File details' : 'Album art'}
             hint={details ? 'Shows the album art' : 'Shows file details'}
@@ -91,20 +95,30 @@ export function NowPlaying() {
             }
           </Focusable>
         ) : (
-          <Art path={song.posterUrl} size={500} radius={20} label={song.albumTitle} />
+          <Art path={song?.posterUrl} size={500} radius={20} label={song?.albumTitle ?? station} />
         )}
         <Text numberOfLines={2} style={styles.title}>
-          {song.title}
+          {song ? song.title : station}
         </Text>
-        <Text numberOfLines={1} style={styles.artist}>
-          {song.artistName}
-        </Text>
-        <Text numberOfLines={1} style={styles.album}>
-          {song.albumTitle}
-        </Text>
-        {station ? null : <Progress length={song.durationMs} />}
+        {song ? (
+          <>
+            <Text numberOfLines={1} style={styles.artist}>
+              {song.artistName}
+            </Text>
+            <Text numberOfLines={1} style={styles.album}>
+              {song.albumTitle}
+            </Text>
+          </>
+        ) : (
+          waiting?.map((line) => (
+            <Text key={line} numberOfLines={1} style={styles.artist}>
+              {line}
+            </Text>
+          ))
+        )}
+        {track ? <Progress length={track.durationMs} /> : null}
         <View style={styles.controls}>
-          {station ? null : (
+          {!track ? null : (
             <>
               <Button
                 iconOnly
@@ -154,7 +168,7 @@ export function NowPlaying() {
                 on={starred}
                 label={starred ? 'Starred' : 'Star'}
                 hint={starred ? 'Takes the star off' : 'Puts a star on it'}
-                onPress={() => favorites.toggle(song.id)}
+                onPress={() => favorites.toggle(track.id)}
               />
             </>
           )}
@@ -177,7 +191,7 @@ export function NowPlaying() {
       <View style={styles.next}>
         <View style={styles.nextHeader}>
           <Text style={styles.heading}>Up next</Text>
-          {upNext.length ? (
+          {upNext.length && !station ? (
             <Button
               round
               title="Clear"
@@ -190,36 +204,50 @@ export function NowPlaying() {
         <ScrollView style={styles.list}>
           {upNext.slice(0, UP_NEXT).map((entry, index) => (
             <View key={`${index}-${entry.id}`} style={styles.entry}>
-              <Focusable
-                label={entry.title}
-                hint="Plays it now"
-                style={styles.entryLine}
-                focusedStyle={styles.entryFocused}
-                onPress={() => player.jump(entry)}>
-                {(focused) => (
-                  <>
-                    <Text style={[styles.index, focused && styles.litDetail]}>{index + 1}</Text>
-                    <Text numberOfLines={1} style={[styles.entryTitle, focused && styles.onFocus]}>
-                      {entry.title}
-                    </Text>
-                    <Text style={[styles.length, focused && styles.litDetail]}>
-                      {entry.durationMs ? clock(entry.durationMs / 1000) : ''}
-                    </Text>
-                  </>
-                )}
-              </Focusable>
-              <BareButton
-                icon="x"
-                label={`Remove ${entry.title} from Up next`}
-                hint="Removes it"
-                onPress={() => player.removeFromUpNext(entry)}
-              />
+              {/* A station sets the order: its songs are read, not played or removed. */}
+              {station ? (
+                <View style={styles.entryLine}>
+                  <Entry entry={entry} index={index} focused={false} />
+                </View>
+              ) : (
+                <>
+                  <Focusable
+                    label={entry.title}
+                    hint="Plays it now"
+                    style={styles.entryLine}
+                    focusedStyle={styles.entryFocused}
+                    onPress={() => player.jump(entry)}>
+                    {(focused) => <Entry entry={entry} index={index} focused={focused} />}
+                  </Focusable>
+                  <BareButton
+                    icon="x"
+                    label={`Remove ${entry.title} from Up next`}
+                    hint="Removes it"
+                    onPress={() => player.removeFromUpNext(entry)}
+                  />
+                </>
+              )}
             </View>
           ))}
           {!upNext.length ? <Text style={styles.from}>Nothing after this</Text> : null}
         </ScrollView>
       </View>
     </View>
+  );
+}
+
+/** An Up next row's place, title and length. */
+function Entry({entry, index, focused}: {entry: Song; index: number; focused: boolean}) {
+  return (
+    <>
+      <Text style={[styles.index, focused && styles.litDetail]}>{index + 1}</Text>
+      <Text numberOfLines={1} style={[styles.entryTitle, focused && styles.onFocus]}>
+        {entry.title}
+      </Text>
+      <Text style={[styles.length, focused && styles.litDetail]}>
+        {entry.durationMs ? clock(entry.durationMs / 1000) : ''}
+      </Text>
+    </>
   );
 }
 
