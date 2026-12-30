@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import type {Db} from '../../src/sync/db';
+import type {Db, Value} from '../../src/sync/db';
 import {Changes, Replica, type Key} from '../../src/sync/replica';
 import {nodeDb, nodeFolder} from './node-folder';
 
@@ -65,11 +65,61 @@ export class Fixture {
     return fs.readFileSync(path.join(this.resources, name), 'utf8');
   }
 
+  /** The SQL, with its arguments, that each database the folder opens from now on reads through `all`. */
+  queries(): [string, Value[] | undefined][] {
+    const asked: [string, Value[] | undefined][] = [];
+    const open = this.folder.open;
+    jest.spyOn(this.folder, 'open').mockImplementation(async (name) => {
+      const db = await open(name);
+      return {
+        ...db,
+        all: (sql, args) => {
+          asked.push([sql, args]);
+          return db.all(sql, args);
+        },
+      };
+    });
+    return asked;
+  }
+
   async open(): Promise<Replica> {
     const r = new Replica(this.folder);
     this.opened.push(r);
     await r.open();
     return r;
+  }
+
+  /**
+   * Leaves a closed replica damaged only where open reads nothing: the root
+   * page of a table of its own overwritten, which quick_check alone finds.
+   */
+  async damaged(): Promise<void> {
+    const replica = await this.v1(async (db) => {
+      await db.run('CREATE TABLE pad (x TEXT)');
+      await db.run(
+        'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) ' +
+          "INSERT INTO pad SELECT printf('%0500d', i) FROM n",
+      );
+    });
+    const [{root, size}] = await replica.read((db) =>
+      db.all(
+        'SELECT rootpage AS root, (SELECT page_size FROM pragma_page_size) AS size ' +
+          "FROM sqlite_schema WHERE name = 'pad'",
+      ),
+    );
+    await replica.close();
+    const file = fs.openSync(
+      this.folder.path(fs.readFileSync(this.folder.path('current'), 'utf8')),
+      'r+',
+    );
+    fs.writeSync(
+      file,
+      Buffer.alloc(Number(size), 0xff),
+      0,
+      Number(size),
+      (Number(root) - 1) * Number(size),
+    );
+    fs.closeSync(file);
   }
 
   /** A part file in the replica's folder holding the server's real snapshot, as downloaded. */

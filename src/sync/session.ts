@@ -105,7 +105,23 @@ export class SyncSession {
     });
     const session = new SyncSession(replica, queue, engine, o);
     session.catchUp();
+    session.checkOpened();
     return session;
+  }
+
+  /**
+   * Checks the replica open found once the pass begun at open settles, off
+   * the launch's way; a damaged one gives way to a snapshot.
+   */
+  private async checkOpened() {
+    await this.engine.catchUp().catch(() => {});
+    try {
+      if (!(await this.replica.checkOpened())) return;
+    } catch (e) {
+      return this.o.report('launch.replica', e);
+    }
+    this.o.report('launch.replica', new Error('The replica is damaged.'));
+    this.catchUp();
   }
 
   /** One pass now; its failure is the follow loop's to retry. */

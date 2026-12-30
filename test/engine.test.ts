@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {API_BASE, createApi} from '@rabbit-ears/core';
-import {ID, uuid, type Value} from '../src/sync/db';
+import {ID, uuid} from '../src/sync/db';
 import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
@@ -98,18 +98,9 @@ test('tombstones delete by key, and a diff names an id only as a canonical strin
 });
 
 test('a table’s shape is read once a replica, and again in a replica that replaces it', async () => {
-  const shapes: Value[] = [];
-  const open = fixture.folder.open;
-  jest.spyOn(fixture.folder, 'open').mockImplementation(async (name) => {
-    const db = await open(name);
-    return {
-      ...db,
-      all: (sql, args) => {
-        if (sql.includes('pragma_table_info') && args?.[0] === 'library') shapes.push(args[0]);
-        return db.all(sql, args);
-      },
-    };
-  });
+  const asked = fixture.queries();
+  const shapes = () =>
+    asked.filter(([sql, args]) => sql.includes('pragma_table_info') && args?.[0] === 'library');
   const replica = await fixture.v1();
   const e = engine(replica);
   const page = (version: number, columns: string[], row: string[]) =>
@@ -118,14 +109,14 @@ test('a table’s shape is read once a replica, and again in a replica that repl
   await e.catchUp();
   server.queue('GET /sync/changes', diff(3, {tombstones: [{table: 'library', keys: [[uid(1)]]}]}));
   await e.catchUp();
-  expect(shapes).toHaveLength(1);
+  expect(shapes()).toHaveLength(1);
 
   await replica.adopt(
     await fixture.v1File(async (db) => db.run('ALTER TABLE library ADD COLUMN note TEXT')),
   );
   server.queue('GET /sync/changes', page(4, ['id', 'name', 'note'], [uid(2), 'B', 'new']));
   await e.catchUp();
-  expect(shapes).toHaveLength(2);
+  expect(shapes()).toHaveLength(2);
   expect(await replica.read((db) => db.all('SELECT name, note FROM library'))).toEqual([
     {name: 'B', note: 'new'},
   ]);
@@ -344,6 +335,40 @@ test('a snapshot refused with a 401, whose answer can’t say whose it is, does 
   expect(signedOut).toBe(false);
   await session.engine.follow();
   expect(signedOut).toBe(true);
+  await session.end(false);
+});
+
+test('a replica damaged past what open checks gives way to a snapshot once the first pass settles', async () => {
+  await fixture.damaged();
+  server.queue('GET /sync/changes', diff(2), {body: {mode: 'snapshot', ranges: RANGES}}, diff(3));
+  const reports: string[] = [];
+  const session = await SyncSession.open({
+    folder: {
+      ...fixture.folder,
+      download: async (_url, name) => {
+        fs.renameSync(fixture.folder.path(fixture.served()), fixture.folder.path(name));
+        return 200;
+      },
+    },
+    api: server.api(),
+    base: BASE,
+    token: 'token',
+    signOut: async () => {},
+    notice: () => {},
+    report: (context) => reports.push(context),
+  });
+  expect(session.replica.isEmpty).toBe(false);
+  for (let i = 0; i < 500 && server.sent.length < 3; i++) await new Promise((r) => setImmediate(r));
+  await session.engine.catchUp();
+  expect(reports).toEqual(['launch.replica']);
+  expect(server.sent.slice(0, 3).map((s) => s.query.get('afterVersion'))).toEqual([
+    '1',
+    null,
+    expect.any(String),
+  ]);
+  expect(
+    await session.replica.read((db) => db.all("SELECT name FROM sqlite_schema WHERE name = 'pad'")),
+  ).toEqual([]);
   await session.end(false);
 });
 

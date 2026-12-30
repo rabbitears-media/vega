@@ -11,8 +11,12 @@ afterEach(() => fixture.remove());
 
 test('the server’s snapshot holds every table and view the shipped schema names', async () => {
   const replica = await fixture.open();
+  const asked = fixture.queries();
   await replica.adopt(fixture.served());
+  const before = asked.length;
   expect(await replica.dropOutdated()).toBe(false);
+  // One trip to the driver, not one for each name.
+  expect(asked.length - before).toBe(1);
   for (const [name, columns] of shipped) {
     const held = await replica.read((db) =>
       db.all("SELECT name FROM pragma_table_info(?, 'main')", [stored(name)]),
@@ -32,6 +36,46 @@ test('a replica lacking a shipped table is dropped, keeping the queue', async ()
   await expect(replica.read(async () => 1)).rejects.toBeInstanceOf(ReplicaEmpty);
   expect(await replica.kept('k')).toBe('v');
   expect(fs.readdirSync(fixture.folder.dir).filter((f) => f.startsWith('replica-'))).toEqual([]);
+});
+
+test('a replica lacking a column of a shipped table is dropped', async () => {
+  const replica = await fixture.v1(async (db) =>
+    db.run('ALTER TABLE holiday_color DROP COLUMN color'),
+  );
+  expect(await replica.dropOutdated()).toBe(true);
+  expect(replica.isEmpty).toBe(true);
+});
+
+test('open leaves quick_check to checkOpened, which drops a damaged replica, keeping the queue', async () => {
+  await fixture.damaged();
+  const asked = fixture.queries();
+  const replica = await fixture.open();
+  expect(replica.isEmpty).toBe(false);
+  expect(replica.unopened).toBeUndefined();
+  expect(asked.filter(([sql]) => sql.includes('main.quick_check'))).toEqual([]);
+  await replica.keep('k', 'v');
+  expect(await replica.checkOpened()).toBe(true);
+  expect(replica.isEmpty).toBe(true);
+  expect(await replica.kept('k')).toBe('v');
+  const files = fs.readdirSync(fixture.folder.dir);
+  expect(files.filter((f) => f.startsWith('replica-') || f === 'current')).toEqual([]);
+});
+
+test('checkOpened checks the replica open found once, and no snapshot adopted since', async () => {
+  const first = await fixture.v1();
+  await first.close();
+  const asked = fixture.queries();
+  const checks = () => asked.filter(([sql]) => sql.includes('main.quick_check')).length;
+  const replica = await fixture.open();
+  expect(await replica.checkOpened()).toBe(false);
+  expect(await replica.checkOpened()).toBe(false);
+  expect(checks()).toBe(1);
+  const again = await fixture.open();
+  await again.adopt(await fixture.v1File());
+  const adopted = checks();
+  expect(await again.checkOpened()).toBe(false);
+  expect(checks()).toBe(adopted);
+  expect(again.isEmpty).toBe(false);
 });
 
 test('a snapshot that fails its check leaves the current replica as it was', async () => {

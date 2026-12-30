@@ -144,6 +144,16 @@ export const shipped: Map<string, string[]> = new Map(
     .map(([name, ...columns]) => [name, columns]),
 );
 
+/** Counts the columns of SHIPPED_COLUMNS the replica lacks, in one trip to the driver. */
+const MISSING =
+  'SELECT count(*) FROM json_each(?) AS s WHERE NOT EXISTS (SELECT 1 FROM ' +
+  "pragma_table_info(json_extract(s.value, '$[0]'), 'main') AS c " +
+  "WHERE c.name = json_extract(s.value, '$[1]'))";
+/** Each column shipped names, as its table as stored and its name. */
+const SHIPPED_COLUMNS = JSON.stringify(
+  [...shipped].flatMap(([name, columns]) => columns.map((c) => [people.stored(name), c])),
+);
+
 /**
  * The record of the last action applied, written in the action's transaction.
  * The replica and the queue commit apart, so a crash can keep a change whose
@@ -203,6 +213,8 @@ export class Replica {
   private db: Db | undefined;
   private name: string | undefined;
   private queueDb: Db | undefined;
+  /** The replica open found, until checkOpened checks it. */
+  private unchecked: Db | undefined;
   private shownTo: string | undefined;
   private chain: Promise<unknown> = Promise.resolve();
   private listeners = new Set<(group: Group, scope: Scope) => void>();
@@ -261,7 +273,8 @@ export class Replica {
   /**
    * Opens the replica `current` names. Every other file but the queue is
    * deleted, and so is a replica that is missing, unreadable or fails its
-   * check, leaving the store empty until a snapshot.
+   * check, leaving the store empty until a snapshot. Its pages are left for
+   * checkOpened to check.
    */
   open(): Promise<void> {
     return this.exclusive(async () => {
@@ -285,7 +298,24 @@ export class Replica {
       const kept = opened ? [QUEUE, named!, POINTER] : [QUEUE];
       await this.removeWhere((f) => !kept.some((k) => f.startsWith(k)));
       await this.install(opened, opened ? named : undefined);
+      this.unchecked = opened;
       if (opened) this.emitAll();
+    });
+  }
+
+  /**
+   * Runs quick_check, too slow for open, on the replica open found, once; a
+   * damaged one is closed and deleted, keeping the queue, so the store is
+   * empty until a snapshot. True when it was.
+   */
+  checkOpened(): Promise<boolean> {
+    return this.exclusive(async () => {
+      const db = this.db;
+      if (!db || db !== this.unchecked) return false;
+      this.unchecked = undefined;
+      if (await sound(db)) return false;
+      await this.drop();
+      return true;
     });
   }
 
@@ -298,24 +328,9 @@ export class Replica {
     return this.exclusive(async () => {
       const db = this.db;
       if (!db) return false;
-      let holds = true;
-      try {
-        for (const [name, columns] of shipped) {
-          const held = new Set(
-            (
-              await db.all("SELECT name FROM pragma_table_info(?, 'main')", [people.stored(name)])
-            ).map((r) => r.name),
-          );
-          if (!columns.every((c) => held.has(c))) holds = false;
-        }
-      } catch {
-        holds = false;
-      }
-      if (holds) return false;
-      const old = this.name;
-      await this.install(undefined, undefined);
-      if (old) await this.removeWhere((f) => f.startsWith(old));
-      await this.folder.remove(POINTER);
+      const missing = await scalar(db, MISSING, [SHIPPED_COLUMNS]).catch(() => undefined);
+      if (Number(missing) === 0) return false;
+      await this.drop();
       return true;
     });
   }
@@ -330,6 +345,7 @@ export class Replica {
       try {
         const file = await this.folder.open(part);
         try {
+          if (!(await sound(file))) throw new ReplicaDamaged();
           const version = await check(file);
           await file.run('BEGIN IMMEDIATE');
           await file.run('CREATE TABLE sync_state (version INTEGER NOT NULL, cursor TEXT)');
@@ -466,6 +482,14 @@ export class Replica {
     }
   }
 
+  /** Closes and deletes the current replica, keeping the queue. */
+  private async drop() {
+    const old = this.name;
+    await this.install(undefined, undefined);
+    if (old) await this.removeWhere((f) => f.startsWith(old));
+    await this.folder.remove(POINTER);
+  }
+
   private current(): Db {
     if (!this.db) throw new ReplicaEmpty();
     return this.db;
@@ -548,14 +572,18 @@ export class Replica {
   }
 }
 
-/** The replica's version, when it is sound and in a schema this build reads. */
+/** Whether quick_check finds the replica's pages sound; a file too damaged to check is not. */
+async function sound(db: Db): Promise<boolean> {
+  return (await scalar(db, 'PRAGMA main.quick_check').catch(() => undefined)) === 'ok';
+}
+
+/** The replica's version, when its meta is sound and in a schema this build reads. */
 async function check(db: Db): Promise<number> {
-  const sound = (await scalar(db, 'PRAGMA main.quick_check')) === 'ok';
   const [meta] = await db.all(
     "SELECT schema, version FROM main.replica_meta WHERE typeof(schema) = 'integer' " +
       "AND typeof(version) = 'integer' AND typeof(household_id) = 'blob'",
   );
-  if (!sound || !meta) throw new ReplicaDamaged();
+  if (!meta) throw new ReplicaDamaged();
   if (!SCHEMAS.includes(Number(meta.schema))) throw new ReplicaUnsupported(Number(meta.schema));
   return Number(meta.version);
 }
