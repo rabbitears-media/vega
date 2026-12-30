@@ -469,7 +469,7 @@ describe('a music station', () => {
     },
     upNext: [],
   });
-  const live = (n: number, title: string) => ({
+  const live = (n: number, title: string, endsAt?: string) => ({
     status: 201,
     body: {
       stream: {
@@ -479,9 +479,11 @@ describe('a music station', () => {
         positionMs: 0,
         live: true,
       },
-      onAir: onAir(title),
+      onAir: onAir(title, endsAt),
     },
   });
+  /** A minute after the song on began, by the server's clock that tuning in learns. */
+  const MINUTE_IN = '2026-01-01T00:01:00Z';
 
   test('plays its live stream with what is on as the song, takes only Stop, and the queue waits', async () => {
     const p = player();
@@ -528,6 +530,60 @@ describe('a music station', () => {
     audio.emit({kind: 'ended'});
     await flush();
     expect(p.state).toMatchObject({station: 'Late Songs', active: false, playing: false});
+  });
+
+  test('a station whose stream fails with no way on is read no more', async () => {
+    jest.useFakeTimers();
+    try {
+      const p = player();
+      server.queue(`POST /stations/${STATION}/playback`, live(30, 'On', MINUTE_IN));
+      server.on(`GET /stations/${STATION}`, () => ({
+        body: {name: 'Late Songs', kind: 'music', onAir: onAir('Next', '2026-01-01T00:02:00Z')},
+      }));
+      server.on(`POST /playback/sessions/${uid(930)}/events`, () => ({
+        status: 409,
+        body: {code: 'conflict', message: 'none left'},
+      }));
+      await p.tune(STATION, 'Late Songs');
+      audio.emit({kind: 'failed', message: 'codec'});
+      await jest.advanceTimersByTimeAsync(0);
+      expect(p.state).toMatchObject({alert: '“Late Songs” can’t be played', active: false});
+      await jest.advanceTimersByTimeAsync(5 * 60000);
+      expect(sent('GET', `/stations/${STATION}`)).toHaveLength(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('a station that cannot be read is read again in a minute, not every second', async () => {
+    jest.useFakeTimers();
+    try {
+      const p = player();
+      server.queue(`POST /stations/${STATION}/playback`, live(31, 'On', MINUTE_IN));
+      server.on(`GET /stations/${STATION}`, () => ({
+        status: 503,
+        body: {code: 'unavailable', message: 'down'},
+      }));
+      await p.tune(STATION, 'Late Songs');
+      const heard = jest.fn();
+      p.subscribe(heard);
+      const reads = () => sent('GET', `/stations/${STATION}`).length;
+      // The song on ends 59 seconds in: tuning in answered a second into it.
+      await jest.advanceTimersByTimeAsync(59000);
+      expect(reads()).toBe(1);
+      await jest.advanceTimersByTimeAsync(59000);
+      expect(reads()).toBe(1);
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(reads()).toBe(2);
+      expect(heard).not.toHaveBeenCalled();
+      server.on(`GET /stations/${STATION}`, () => ({
+        body: {name: 'Late Songs', kind: 'music', onAir: onAir('Next', '2026-01-01T00:04:00Z')},
+      }));
+      await jest.advanceTimersByTimeAsync(60000);
+      expect(p.state.song?.title).toBe('Next');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('a tuning another screen made plays without starting a session', async () => {

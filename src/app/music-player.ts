@@ -78,6 +78,8 @@ class Playing extends Queue {
 
 /** setTimeout's longest wait. */
 const MAX_TIMER = 2 ** 31 - 1;
+/** How long a station that could not be read waits to be read again, as on Apple TV. */
+const REREAD_MS = 60000;
 
 const copy = (q: Playing) => Object.assign(new Playing(), q, {songs: [...q.songs]});
 
@@ -188,18 +190,19 @@ export class MusicPlayer {
     this.follow();
   }
 
-  /** Reads the station again when the song on ends, for the next one's name. */
-  private follow() {
+  /** Reads the station again when the song on ends, for the next one's name, while it plays. */
+  private follow(wait = untilMs(this.station?.onAir?.now?.endsAt)) {
     clearTimeout(this.wake);
     const st = this.station;
-    const wait = untilMs(st?.onAir?.now?.endsAt);
     if (!st || wait === undefined || wait > MAX_TIMER) return;
     this.wake = setTimeout(async () => {
       const r = await this.o.api
         .GET('/stations/{stationId}', {params: {path: {stationId: st.id}}})
         .catch(() => undefined);
-      if (this.station !== st) return;
-      if (r?.data) st.onAir = r.data.onAir;
+      // A retune makes a new station; a finished one has no session.
+      if (this.station !== st || !this.session) return;
+      if (!r?.data) return this.follow(REREAD_MS);
+      st.onAir = r.data.onAir;
       this.emit();
       this.follow();
     }, wait);
@@ -494,6 +497,7 @@ export class MusicPlayer {
   }
 
   private async finish() {
+    clearTimeout(this.wake);
     // endSession lets go of the session and takes its position before its first await, so the
     // output stops at once rather than once the server answers.
     const ending = this.endSession();
