@@ -64,6 +64,11 @@ export interface PlayerOptions {
   base: string;
   reportEveryMs?: number;
   random?: () => number;
+  /**
+   * Keeps the changes to a song's watch state, which the server writes on each report, from the
+   * screens while it plays here; the call it returns tells them once.
+   */
+  hold?: (songId: string) => () => void;
 }
 
 /** Queued songs that fail in a row before playback stops. */
@@ -113,6 +118,8 @@ export class MusicPlayer {
   private random: () => number;
   private station: {id: string; name: string; onAir?: OnAir} | undefined;
   private wake: ReturnType<typeof setTimeout> | undefined;
+  /** Lets go of the watch changes of the song whose session is open. */
+  private release: (() => void) | undefined;
 
   constructor(private o: PlayerOptions) {
     this.random = o.random ?? Math.random;
@@ -391,6 +398,7 @@ export class MusicPlayer {
     if (o.replacing || at < 0) this.queue = candidate;
     else this.queue.index = at;
     this.picked = picked;
+    this.release = this.o.hold?.(song.id);
     this.load(started);
   }
 
@@ -511,6 +519,8 @@ export class MusicPlayer {
 
   private async endSession() {
     clearInterval(this.timer);
+    this.release?.();
+    this.release = undefined;
     const s = this.session;
     if (!s) return;
     this.session = undefined;

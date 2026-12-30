@@ -436,6 +436,33 @@ test('stop silences the song before the server answers its session end, ending i
   expect(p.state).toMatchObject({song: undefined, active: false, playing: false});
 });
 
+// The server writes the song's watch state on each report; the screens hear it once, at its end.
+test('a song holds its watch changes from its start until its session ends', async () => {
+  const log: string[] = [];
+  const p = player({
+    hold: (id) => {
+      log.push(`hold ${id}`);
+      return () => log.push(`release ${id}`);
+    },
+  });
+  await p.play(SONGS, {from: 'Zed'});
+  expect(log).toEqual([`hold ${uid(40)}`]);
+  audio.emit({kind: 'ended'});
+  await flush();
+  expect(log).toEqual([`hold ${uid(40)}`, `release ${uid(40)}`, `hold ${uid(41)}`]);
+  server.on(`POST /playback/sessions/${uid(902)}/events`, () => ({
+    status: 409,
+    body: {code: 'conflict', message: 'none left'},
+  }));
+  refuse.add(uid(42));
+  audio.emit({kind: 'failed', message: 'codec'});
+  await flush();
+  expect(log.slice(3)).toEqual([`release ${uid(41)}`]);
+  await p.play(SONGS, {from: 'Zed'});
+  await p.stop();
+  expect(log.slice(4)).toEqual([`hold ${uid(40)}`, `release ${uid(40)}`]);
+});
+
 test('subscribers hear each change until they let go', async () => {
   const p = player();
   const heard: string[] = [];

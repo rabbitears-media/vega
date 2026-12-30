@@ -61,7 +61,7 @@ export function Shell() {
 }
 
 /** The profile's one music player, and the device's station tuning, for every screen. */
-function Playback({children}: {children: ReactNode}) {
+export function Playback({children}: {children: ReactNode}) {
   const model = useModel();
   const profileId = model.profile?.id;
   const [player, setPlayer] = useState<MusicPlayer>();
@@ -75,6 +75,7 @@ function Playback({children}: {children: ReactNode}) {
       output: audioOutput(new W3cOutput('audio')),
       snapshot: snap,
       base,
+      hold: (id) => model.session?.replica.hold(id) ?? (() => {}),
     });
     stationSeam.begin = async (api, station) => {
       const s = new PlaybackSession(api, {stationId: station.id, snapshot: snap});
