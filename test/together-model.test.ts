@@ -260,6 +260,25 @@ test('a screen that shows it keeps it current, and the last to close leaves afte
   expect(server.sent.at(-1)!.method).toBe('DELETE');
 });
 
+test('a screen reopened just after it closed polls once over, and a closed one asks nothing more', async () => {
+  server.on('GET /watch-together', () => ({body: {items: []}}));
+  const t = model();
+  const asked = () => server.paths('GET').length;
+  t.acquire()();
+  // Past the grace, while the first poll still sleeps.
+  await jest.advanceTimersByTimeAsync(600);
+  const release = t.acquire();
+  await jest.advanceTimersByTimeAsync(0);
+  const from = asked();
+  await jest.advanceTimersByTimeAsync(14000);
+  expect(asked() - from).toBe(2);
+  release();
+  await jest.advanceTimersByTimeAsync(600);
+  const closed = asked();
+  await jest.advanceTimersByTimeAsync(20000);
+  expect(asked()).toBe(closed);
+});
+
 test('an attached player follows the shared state through the core sync and leaves with the model', async () => {
   jest.useRealTimers();
   const lobby = together({members: [mine()], serverTimeMs: Date.now()});

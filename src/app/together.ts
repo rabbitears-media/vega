@@ -59,6 +59,9 @@ export class TogetherModel {
   private listeners = new Set<() => void>();
   private viewers = 0;
   private running = false;
+  /** Bumped to stop the poll: only the loop started with the latest value goes on. */
+  private generation = 0;
+  private abort: AbortController | undefined;
   private startRequested = false;
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private sleep: (ms: number) => Promise<void>;
@@ -194,10 +197,7 @@ export class TogetherModel {
    */
   acquire(): () => void {
     this.viewers++;
-    if (!this.running) {
-      this.running = true;
-      this.poll().catch(() => {});
-    }
+    this.run();
     let released = false;
     return () => {
       if (released) return;
@@ -205,7 +205,7 @@ export class TogetherModel {
       if (--this.viewers > 0) return;
       setTimeout(() => {
         if (this.viewers > 0) return;
-        this.running = false;
+        this.halt();
         this.leave().catch(() => {});
       }, GRACE_MS);
     };
@@ -228,18 +228,32 @@ export class TogetherModel {
     this.startRequested = false;
   }
 
+  private run() {
+    if (this.running) return;
+    this.running = true;
+    this.poll(++this.generation).catch(() => {});
+  }
+
+  /** Stops the poll at once: a loop asleep exits when it wakes, and a held read is dropped. */
+  private halt() {
+    this.running = false;
+    this.generation++;
+    this.abort?.abort();
+  }
+
   /** Lists the title until this device is in one, then reads it for each change, unless a player's sync does. */
-  private async poll() {
-    while (this.running) {
+  private async poll(generation: number) {
+    const on = () => generation === this.generation;
+    while (on()) {
       if (this.sync && !this.sync.stopped) await this.sleep(POLL_MS);
       else if (!this.current) {
         await this.refresh();
-        await this.sleep(POLL_MS);
+        if (on()) await this.sleep(POLL_MS);
       } else {
         const version = this.current.version;
         const began = Date.now();
         const answered = await this.read(true);
-        if (this.current?.version === version && !(answered && Date.now() - began >= 1000))
+        if (on() && this.current?.version === version && !(answered && Date.now() - began >= 1000))
           await this.sleep(1000);
       }
     }
@@ -249,6 +263,7 @@ export class TogetherModel {
   private async read(held: boolean): Promise<boolean> {
     const wt = this.current;
     if (!wt) return false;
+    this.abort = new AbortController();
     try {
       const next = await ok(
         this.o.api.GET('/watch-together/{watchTogetherId}', {
@@ -256,6 +271,7 @@ export class TogetherModel {
             path: {watchTogetherId: wt.id},
             query: {...(held && {afterVersion: wt.version}), waits: true},
           },
+          signal: this.abort.signal,
         }),
       );
       this.receive(next);
