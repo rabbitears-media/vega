@@ -98,3 +98,14 @@ test('a read that asks whether the profile may see an item seeks that item alone
   await readTitles(replica, ADA, {ids: [uid(0xa)]});
   expect(steps((s) => /^SCAN item\b/.test(s))).toEqual([]);
 });
+
+test('an artist’s songs and their count seek its albums’ and its own, not every song', async () => {
+  const replica = await adopted();
+  const music = new MusicCatalog({api: new FakeServer().api(), replica, profileId: ADA});
+  // Guest (38), who guests on Mixed (31).
+  await music.songs({artistId: uid(0x26)});
+  await music.songsByArtist(uid(0x26));
+  expect(steps((s) => /^(SCAN s\b|SEARCH s USING (COVERING )?INDEX item_kind_)/.test(s))).toEqual(
+    [],
+  );
+});

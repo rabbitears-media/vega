@@ -4,7 +4,7 @@ import {MusicCatalog, Pager, reversed} from '../src/app/music';
 import {setFavorite} from '../src/app/watch';
 import {ActionQueue} from '../src/sync/queue';
 import {FakeServer} from './support/fake-server';
-import {Fixture} from './support/fixture';
+import {Fixture, poke, sqlId} from './support/fixture';
 import {ids, musicReplica} from './music-support';
 
 let fixture: Fixture;
@@ -99,6 +99,23 @@ test('an artist’s songs go album by album, oldest first, in disc and track ord
     'Disc Two Opener',
     'Solo',
   ]);
+});
+
+test('an artist’s songs are those of its albums and those it performs, each once, as each profile hears them', async () => {
+  const replica = await musicReplica(fixture);
+  // Beta Band performs Two on its own album Zed too.
+  await poke(replica, (db) =>
+    db.run(`UPDATE item SET artist_id = ${sqlId(20)} WHERE id = ${sqlId(41)}`),
+  );
+  const titles = async (profileId: string) => {
+    replica.profile = profileId;
+    const c = new MusicCatalog({api: server.api(), replica, profileId});
+    const page = await c.songs({artistId: ids.beta, sort: 'album'});
+    expect(page.total).toBe(page.items.length);
+    return page.items.map((s) => s.title);
+  };
+  expect(await titles(ids.me)).toEqual(['Rude', 'Solo', 'One', 'Two', 'Disc Two Opener']);
+  expect(await titles(ids.kid)).toEqual(['Solo', 'One', 'Two', 'Disc Two Opener']);
 });
 
 test('songs page with a next offset and the total of the whole', async () => {
