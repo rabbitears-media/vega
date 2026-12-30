@@ -10,7 +10,8 @@ import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {Library} from '../src/ui/screens/library';
 import {BASE} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
+import {Visibility, shown} from './support/shown';
 import {trappingRow} from './support/focus';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -205,4 +206,41 @@ test('Play/Pause on a grid tile plays the title from the start when it has no pr
       {name: 'player', params: {id: uid(2), startMs: '0'}},
     ]),
   );
+});
+
+test('the tab hidden reads nothing as the library changes, and once when shown', async () => {
+  const replica = await seeded();
+  const model = {
+    base: BASE,
+    profile: {id: uid(0x65), kind: 'adult'},
+    session: {replica},
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Visibility>
+          <Library params={{kind: 'movies'}} />
+        </Visibility>
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('9 movies', {}, {timeout: 20000})).toBeTruthy();
+  await shown(false);
+  const reads = jest.spyOn(replica, 'read');
+  for (const n of [1, 2])
+    await poke(replica, (db) => db.run(`DELETE FROM item WHERE id = ${sqlId(n)}`), [
+      'item',
+      uid(n),
+    ]);
+  await act(() => new Promise((r) => setTimeout(r, 800)));
+  expect(reads).not.toHaveBeenCalled();
+  expect(screen.getByText('9 movies')).toBeTruthy();
+  await shown(true);
+  expect(await screen.findByText('7 movies', {}, {timeout: 20000})).toBeTruthy();
 });

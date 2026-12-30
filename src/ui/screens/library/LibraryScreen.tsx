@@ -16,7 +16,7 @@ import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import {useTabView} from '../../tab-view';
-import {useWatchChanges} from '../lists/use-live';
+import {useReplicaChanges, useWatchChanges} from '../lists/use-live';
 import {colors, gutter, type, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
 import {
@@ -58,23 +58,17 @@ function useLibrary(model: AppModel, kind: ItemKind): LibraryModel | undefined {
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    if (!library || !replica) return;
+    if (!library) return;
     const off = library.subscribe(redraw);
-    const load = () => library.load().catch((e) => model.fail('library.load', e));
-    load();
-    // A burst of commits loads once.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const unsubscribe = replica.subscribe((group) => {
-      if (group !== 'library' && group !== 'favorites') return;
-      clearTimeout(timer);
-      timer = setTimeout(load, 500);
-    });
-    return () => {
-      off();
-      unsubscribe();
-      clearTimeout(timer);
-    };
-  }, [library, replica, model]);
+    library.load().catch((e) => model.fail('library.load', e));
+    return off;
+  }, [library, model]);
+  useReplicaChanges(
+    replica,
+    ['library', 'favorites'],
+    () => library?.load().catch((e) => model.fail('library.load', e)),
+    500,
+  );
   // What derives from watch states across the list reads again within a minute; the rest patches the titles named.
   useWatchChanges(
     replica,
