@@ -10,6 +10,7 @@ import {getProgress} from '@rabbit-ears/core/progress';
 import {mbps, resolutionLabel} from '@rabbit-ears/core/quality';
 import {uuid, type Db} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
+import {inView} from './in-view';
 import {ITEM_FILE} from './item-file';
 import {AUDIENCES, known} from './known';
 import {patchStates, readFavorites, readWatchStates, type WatchState} from './watch';
@@ -33,8 +34,8 @@ export interface Media {
 
 // The profile, bound once and named by number in every query here.
 const ME = "unhex(?1, '-')";
-const SEEN = `IN (SELECT item_id FROM profile_item_open WHERE account_id = ${ME})`;
-const BROWSED = `IN (SELECT item_id FROM profile_item WHERE account_id = ${ME})`;
+const opens = (item: string) => inView('profile_item_open', ME, item);
+const browses = (item: string) => inView('profile_item', ME, item);
 /** Whether the server shows remote metadata, which collections and TMDB's people need. */
 const USE_REMOTE = `(SELECT NOT (COALESCE(s.metadata_source, 'local') = 'local'
   AND COALESCE(s.metadata_mode, 'only') = 'only') FROM (SELECT 1) LEFT JOIN server_info s ON s.id = 1)`;
@@ -202,7 +203,7 @@ export interface Credits {
 async function readCredits(db: Db, profileId: string, id: string): Promise<Credits> {
   const credits: Credits = {cast: [], crew: []};
   const [seen] = await db.all(
-    `SELECT 1 AS x FROM item i WHERE i.id = unhex(?2, '-') AND i.id ${SEEN}`,
+    `SELECT 1 AS x FROM item i WHERE i.id = unhex(?2, '-') AND ${opens('i.id')}`,
     [profileId, id],
   );
   if (!seen) return credits;
@@ -257,15 +258,16 @@ async function readCollections(
   only?: string,
   holding?: string,
 ): Promise<Collection[]> {
-  const seen = `(SELECT COUNT(*) FROM collection_movie cm WHERE cm.collection_id = c.id AND cm.item_id ${BROWSED})`;
+  const browsed = browses('cm.item_id');
+  const seen = `(SELECT COUNT(*) FROM collection_movie cm WHERE cm.collection_id = c.id AND ${browsed})`;
   const rows = await db.all(
     `SELECT ${uuid('c.id')} AS id, c.tmdb_id, c.name, c.overview, c.created_at, c.modified_at,
        ${seen} AS movie_count,
-       (SELECT COUNT(*) FROM collection_movie cm WHERE cm.collection_id = c.id AND cm.item_id ${BROWSED}
+       (SELECT COUNT(*) FROM collection_movie cm WHERE cm.collection_id = c.id AND ${browsed}
          AND NOT EXISTS (SELECT 1 FROM watch_state w WHERE w.account_id = ${ME} AND w.item_id = cm.item_id
            AND w.watched)) AS unwatched_count,
        EXISTS (SELECT 1 FROM collection_movie cm JOIN watch_state w ON w.item_id = cm.item_id
-         AND w.account_id = ${ME} WHERE cm.collection_id = c.id AND cm.item_id ${BROWSED}
+         AND w.account_id = ${ME} WHERE cm.collection_id = c.id AND ${browsed}
          AND w.position_ms > 0) AS in_progress,
        ${cArt('poster_url')} AS poster_url, ${cArt('backdrop_url')} AS backdrop_url
      FROM collection c, (SELECT browse_mode AS mode FROM profile_audience WHERE account_id = ${ME}) a
@@ -486,7 +488,7 @@ export class DetailModel {
           file: undefined as string | undefined,
           media: undefined as Media | undefined,
         };
-        const seen = `i.id ${SEEN}`;
+        const seen = opens('i.id');
         if (item.kind === 'show') {
           out.children = (
             await readItems(db, profileId, `i.parent_id = unhex(?2, '-') AND ${seen}`, [itemId])
@@ -610,7 +612,7 @@ export async function readPerson(
         db,
         profileId,
         `EXISTS (SELECT 1 FROM ${CREDITS} WHERE c.item_id = i.id AND c.person_id = unhex(?2, '-'))
-         AND i.id ${BROWSED} ORDER BY ${SORT_TITLE(
+         AND ${browses('i.id')} ORDER BY ${SORT_TITLE(
           'i',
         )} COLLATE NOCASE, i.season_number, i.episode_number, i.id`,
         [personId],
@@ -649,7 +651,8 @@ export async function readCollection(
       if (!collection) return undefined;
       const rows = await db.all(
         `SELECT ${uuid('item.id')} AS id FROM collection_movie cm JOIN item ON item.id = cm.item_id
-         WHERE cm.collection_id = unhex(?2, '-') AND item.id ${BROWSED} ORDER BY ${COLLECTION_ORDER}`,
+         WHERE cm.collection_id = unhex(?2, '-') AND ${browses('item.id')}
+         ORDER BY ${COLLECTION_ORDER}`,
         [profileId, collectionId],
       );
       return {

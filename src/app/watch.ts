@@ -7,6 +7,7 @@ import {titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {uuid, type Db} from '../sync/db';
 import type {ActionQueue, Touched} from '../sync/queue';
 import type {Replica} from '../sync/replica';
+import {inView} from './in-view';
 
 export type WatchState = Schemas['WatchState'];
 
@@ -18,7 +19,7 @@ const ITEMS_LIMIT = 2000;
 
 // The profile at ?1, bound once and named by number.
 const ME = "unhex(?1, '-')";
-const SEEN = `IN (SELECT item_id FROM profile_item_open WHERE account_id = ${ME})`;
+const seen = (item: string) => inView('profile_item_open', ME, item);
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const touch = (table: string, ...key: string[]): Touched => ({table, key});
@@ -121,16 +122,16 @@ export const toggled = (step: WatchStep) => step < 100;
 async function leaves(db: Db, ids: string[], profileId: string): Promise<string[]> {
   const out: string[] = [];
   for (const id of ids) {
-    const [item] = await db.all(`SELECT kind FROM item WHERE id = unhex(?2, '-') AND id ${SEEN}`, [
-      profileId,
-      id,
-    ]);
+    const [item] = await db.all(
+      `SELECT kind FROM item WHERE id = unhex(?2, '-') AND ${seen('item.id')}`,
+      [profileId, id],
+    );
     if (!item) throw new WatchRefusal('That title is no longer available.');
     if (item.kind === 'movie' || item.kind === 'episode' || item.kind === 'video') out.push(id);
     else if (item.kind === 'channel') {
       const rows = await db.all(
         `SELECT ${uuid('v.id')} AS id FROM item v WHERE v.parent_id = unhex(?2, '-') ` +
-          `AND v.kind = 'video' AND v.id ${SEEN} ORDER BY v.id`,
+          `AND v.kind = 'video' AND ${seen('v.id')} ORDER BY v.id`,
         [profileId, id],
       );
       out.push(...rows.map((r) => String(r.id)));
@@ -138,7 +139,7 @@ async function leaves(db: Db, ids: string[], profileId: string): Promise<string[
       const parent = item.kind === 'show' ? 's.parent_id' : 'e.parent_id';
       const rows = await db.all(
         `SELECT ${uuid('e.id')} AS id FROM item e JOIN item s ON s.id = e.parent_id ` +
-          `WHERE ${parent} = unhex(?2, '-') AND e.kind = 'episode' AND e.id ${SEEN} ` +
+          `WHERE ${parent} = unhex(?2, '-') AND e.kind = 'episode' AND ${seen('e.id')} ` +
           'ORDER BY s.season_number, e.episode_number, e.id',
         [profileId, id],
       );
@@ -248,7 +249,7 @@ export async function readFavorites(replica: Replica, profileId: string): Promis
   const rows = await replica.read((db) =>
     db.all(
       `SELECT ${uuid('f.item_id')} AS id FROM favorite f WHERE f.account_id = ${ME}
-         AND f.item_id IN (SELECT item_id FROM profile_item_open WHERE account_id = ${ME})
+         AND ${seen('f.item_id')}
        UNION ALL SELECT ${uuid('playlist_id')} FROM favorite_playlist WHERE account_id = ${ME}
        UNION ALL SELECT ${uuid('collection_id')} FROM favorite_collection WHERE account_id = ${ME}`,
       [profileId],

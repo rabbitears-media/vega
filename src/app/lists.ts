@@ -9,6 +9,7 @@ import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watche
 import {ID, uuid, type Db} from '../sync/db';
 import type {ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
+import {inView} from './in-view';
 import {ENTRY_KINDS, PLAYLIST_KINDS, known} from './known';
 import {playOrder} from './play-order';
 import {stepRuntime} from './watch';
@@ -20,8 +21,7 @@ export type EntryKind = Schemas['PlaylistEntryKind'];
 export const WITH_ME = "WITH me AS (SELECT unhex(?, '-') AS id)";
 const ME = '(SELECT id FROM me)';
 /** Whether the item in `column` is one the profile may browse. */
-export const seen = (column: string) =>
-  `${column} IN (SELECT item_id FROM profile_item WHERE account_id = ${ME})`;
+export const seen = (column: string) => inView('profile_item', ME, column);
 
 /** Sorts titles as the server's listings do. */
 const NAME = "COALESCE(NULLIF(m.title, ''), i.parsed_title)";

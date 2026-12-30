@@ -6,6 +6,7 @@ import {containerStep, titleStep} from '@rabbit-ears/core/watched';
 import {ID, uuid, type Value} from '../sync/db';
 import type {Replica} from '../sync/replica';
 import type {ActionQueue} from '../sync/queue';
+import {inView} from './in-view';
 import {ITEM_FILE} from './item-file';
 import {AUDIENCES, known} from './known';
 import {readWatchStates, setAudience, setFavorite, setWatched} from './watch';
@@ -155,7 +156,7 @@ export class YouTubeModel {
           `FROM item v JOIN item c ON c.id = v.parent_id ` +
           `LEFT JOIN item_metadata m ON m.item_id = v.id AND m.source = 'local' ` +
           `LEFT JOIN watch_state w ON w.item_id = v.id AND w.account_id = ${ID} ` +
-          `WHERE v.kind = 'video' AND v.id IN (SELECT item_id FROM ${view} WHERE account_id = ${ID}) ` +
+          `WHERE v.kind = 'video' AND ${inView(view, ID, 'v.id')} ` +
           where.map((w) => `AND ${w} `).join('') +
           `ORDER BY ${order(SORTS[q.sort ?? 'newest'], q.reversed)} LIMIT ${limit + 1} OFFSET ${
             q.offset ?? 0
@@ -216,7 +217,7 @@ export class YouTubeModel {
           `(SELECT MAX(vm.published_at) FROM item v JOIN item_metadata vm ON vm.item_id = v.id ` +
           `AND vm.source = 'local' WHERE v.parent_id = c.id) AS last ` +
           `FROM item c WHERE c.kind = 'channel' AND ` +
-          `c.id IN (SELECT item_id FROM ${view} WHERE account_id = ${ID}) AND ` +
+          `${inView(view, ID, 'c.id')} AND ` +
           (id ? `c.id = ${ID} ` : `EXISTS (SELECT 1 FROM item v WHERE v.parent_id = c.id) `) +
           `ORDER BY ${order(terms, reversed)}`,
         args,
@@ -288,8 +289,8 @@ export class YouTubeModel {
         `WITH o AS (SELECT ${uuid('v.id')} AS id, ` +
           `LAG(${uuid('v.id')}) OVER w AS prev, LEAD(${uuid('v.id')}) OVER w AS next ` +
           `FROM item v LEFT JOIN item_metadata m ON m.item_id = v.id AND m.source = 'local' ` +
-          `WHERE v.kind = 'video' AND v.parent_id = ${ID} AND (v.id = ${ID} OR v.id IN ` +
-          `(SELECT item_id FROM profile_item WHERE account_id = ${ID})) ` +
+          `WHERE v.kind = 'video' AND v.parent_id = ${ID} AND (v.id = ${ID} OR ` +
+          `${inView('profile_item', ID, 'v.id')}) ` +
           `WINDOW w AS (ORDER BY ${order(OLDEST)})) SELECT prev, next FROM o WHERE id = ?`,
         [video.channelId, video.id, this.me, video.id],
       ),

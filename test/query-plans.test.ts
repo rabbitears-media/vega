@@ -1,7 +1,15 @@
 // How the replica runs the app's reads, planned on the server's real snapshot
 // as Ada (101) sees it: none builds a profile view over every item to answer
 // for a few.
+import {DetailModel, listCollections, readCollection, readPerson} from '../src/app/detail';
 import {readTitles} from '../src/app/library';
+import {readEntries, readOccasionTitles, readPlaylists, readPlayOrder} from '../src/app/lists';
+import {readStations} from '../src/app/lists-stations';
+import {MusicCatalog} from '../src/app/music';
+import {readFavorites, setWatched} from '../src/app/watch';
+import {YouTubeModel} from '../src/app/youtube';
+import {ActionQueue} from '../src/sync/queue';
+import {FakeServer} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 
 // A replica adopted from the server's snapshot takes seconds on a cold cache.
@@ -53,4 +61,40 @@ test('Movies and TV read each title’s art alone, not the whole library’s', a
   await readTitles(replica, ADA, {kind: 'movie'});
   await readTitles(replica, ADA, {ids: [uid(1), uid(0xa)]});
   expect(steps((s) => s.includes('profile_art'))).toEqual([]);
+});
+
+test('a read that asks whether the profile may see an item seeks that item alone', async () => {
+  const replica = await adopted();
+  const api = new FakeServer().api();
+  const queue = new ActionQueue({replica, api, debounce: () => new Promise(() => {})});
+  // G Movie (1), show Tots (10), its season (11) and episode (12), Plain Channel (54).
+  await setWatched(queue, replica, ADA, [uid(1), uid(0xa), uid(0xb), uid(0x36)], true);
+  await readFavorites(replica, ADA);
+  for (const itemId of [uid(1), uid(0xa), uid(0xb), uid(0xc)])
+    await new DetailModel({api, replica, profileId: ADA, itemId}).load();
+  await readPerson(replica, ADA, uid(1));
+  await readCollection(replica, ADA, uid(0x191));
+  await listCollections(replica, ADA);
+  await readPlaylists(replica, ADA);
+  await readEntries(replica, ADA, uid(0x1f5));
+  await readPlayOrder(replica, ADA, uid(0x1f5));
+  await readOccasionTitles(replica, ADA, '00000000-0000-7000-9000-000000000001', 10, 0);
+  await readStations(replica, ADA);
+  const music = new MusicCatalog({api, replica, profileId: ADA, popularWaitMs: 0});
+  await music.albums();
+  await music.artists();
+  await music.songs();
+  await music.genres();
+  // The Clean Band (30) and its album Mixed (31).
+  await music.artist(uid(0x1e));
+  await music.album(uid(0x1f));
+  const youtube = new YouTubeModel({api, replica, queue, profileId: ADA});
+  await youtube.videos();
+  await youtube.channels();
+  // Plain Video (55) of Plain Channel (54).
+  await youtube.video(uid(0x37));
+  await youtube.channel(uid(0x36));
+  await readTitles(replica, ADA, {kind: 'show'});
+  await readTitles(replica, ADA, {ids: [uid(0xa)]});
+  expect(steps((s) => /^SCAN item\b/.test(s))).toEqual([]);
 });

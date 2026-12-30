@@ -4,6 +4,7 @@
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {ID, id, uuid, type Db, type Row, type Value} from '../sync/db';
 import type {Replica} from '../sync/replica';
+import {inView} from './in-view';
 import {ITEM_FILE} from './item-file';
 
 export type Artist = Schemas['MusicArtist'];
@@ -116,7 +117,7 @@ export function reversed(order: string): string {
 
 /** What the profile hears, narrowed by the filter, over `alias`'s item and its album's. */
 function common(q: Sql, f: Filter, me: string, alias: string, album: string) {
-  q.add(`${alias}.id IN (SELECT item_id FROM profile_item WHERE account_id = ${ID})`, me);
+  q.add(inView('profile_item', ID, `${alias}.id`), me);
   if (f.genreId)
     q.add(
       ` AND EXISTS (SELECT 1 FROM shown_genre ig WHERE ig.item_id IN (${alias}.id, ${album}.id) AND ig.genre_id = ${ID})`,
@@ -217,8 +218,8 @@ export class MusicCatalog {
         await db.all(
           `SELECT DISTINCT ${uuid('g.id')} AS id, g.name, g.tmdb_id FROM genre g ` +
             'JOIN shown_genre ig ON ig.genre_id = g.id JOIN item i ON i.id = ig.item_id ' +
-            "JOIN library l ON l.id = i.library_id WHERE l.kind = 'music' AND i.id IN " +
-            `(SELECT item_id FROM profile_item WHERE account_id = ${ID}) ORDER BY g.name`,
+            "JOIN library l ON l.id = i.library_id WHERE l.kind = 'music' AND " +
+            `${inView('profile_item', ID, 'i.id')} ORDER BY g.name`,
           [me],
         )
       ).map((r) => ({

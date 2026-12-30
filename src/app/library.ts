@@ -5,6 +5,7 @@ import {join, plural, runtime} from '@rabbit-ears/core/format';
 import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
+import {inView} from './in-view';
 import {AUDIENCES as AUDIENCES_KNOWN, known} from './known';
 import {stepRuntime} from './watch';
 import {withAncestors} from './watch-changes';
@@ -106,12 +107,13 @@ export function grid(titles: Title[], filters: Filters, sort: Sort, reversed: bo
 
 export type Scope = {kind: ItemKind} | {ids: string[]};
 
-const BROWSED = 'SELECT item_id FROM profile_item WHERE account_id = (SELECT id FROM me)';
+const ME = '(SELECT id FROM me)';
+const browsed = (alias: string) => inView('profile_item', ME, `${alias}.id`);
 // Held apart: kids' titles an adult hides, which the profile may still open.
-const APART =
-  'SELECT k.item_id FROM kids_item k JOIN profile_item_open o ON o.item_id = k.item_id ' +
-  'AND o.account_id = (SELECT id FROM me)';
-const visible = (alias: string) => `(${alias}.id IN (${BROWSED}) OR ${alias}.id IN (${APART}))`;
+const apart = (alias: string) =>
+  `EXISTS (SELECT 1 FROM kids_item k WHERE k.item_id = ${alias}.id) AND ` +
+  inView('profile_item_open', ME, `${alias}.id`);
+const visible = (alias: string) => `(${browsed(alias)} OR (${apart(alias)}))`;
 
 const ms = (v: unknown) => (v === null || v === undefined ? undefined : Number(v));
 
@@ -138,7 +140,7 @@ export async function readTitles(
         'i.added_at, i.shown_audience, m.title, m.runtime_minutes, m.release_date, ' +
         '(SELECT poster_url FROM profile_art WHERE account_id = (SELECT id FROM me) AND item_id = i.id) ' +
         'AS poster_url, ' +
-        `i.id NOT IN (${BROWSED}) AS apart, w.watched, w.position_ms, w.last_played_at, ` +
+        `NOT ${browsed('i')} AS apart, w.watched, w.position_ms, w.last_played_at, ` +
         `${stepRuntime('w', 'i.id')} AS duration_ms, ` +
         'f.item_id IS NOT NULL AS favorite FROM item i ' +
         'LEFT JOIN shown_metadata m ON m.item_id = i.id ' +
