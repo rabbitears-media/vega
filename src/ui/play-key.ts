@@ -13,7 +13,7 @@ import {
 import {readPlayOrder, readPlaylist} from '../app/lists';
 import {playRoute, type PlayRequest} from '../app/watch';
 import {YouTubeModel} from '../app/youtube';
-import {useModel} from './model-context';
+import {useModel, useStaticModel} from './model-context';
 import {useNav} from './nav';
 import {useMusicPlayer} from './screens/music/context';
 import {useCatalog} from './screens/music/hooks';
@@ -23,7 +23,7 @@ import {useCatalog} from './screens/music/hooks';
  * as Search plays, lets nothing follow it.
  */
 export function usePlayKey(o: {alone?: boolean} = {}) {
-  const model = useModel();
+  const model = useStaticModel();
   const nav = useNav();
   const reach = (): Reach => ({
     api: model.api,
