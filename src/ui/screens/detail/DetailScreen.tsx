@@ -582,7 +582,6 @@ function ContainerControls(p: {
   const {d, item} = p;
   const target = playTarget(d.episodes, d.states);
   const step = containerStep(countsOf(d.episodes, d.states));
-  const shuffle = shuffled(d.episodes.filter((e) => !e.unavailable));
   const play = target ? (
     <Button
       preferred={p.preferred}
@@ -599,12 +598,15 @@ function ContainerControls(p: {
   ) : null;
   const rest = (
     <>
-      {shuffle.length ? (
+      {d.episodes.some((e) => !e.unavailable) ? (
         <Button
           iconOnly
           icon="shuffle"
           title="Shuffle"
-          onPress={() => go.play({id: shuffle[0].id, positionMs: 0, run: shuffle.map((e) => e.id)})}
+          onPress={() => {
+            const run = shuffled(d.episodes.filter((e) => !e.unavailable));
+            go.play({id: run[0].id, positionMs: 0, run: run.map((e) => e.id)});
+          }}
         />
       ) : null}
       <WatchedButton step={step} onPress={() => marks.watched([item.id], toggled(step))} />
@@ -680,6 +682,15 @@ function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
   const go = useOpen();
   const plays = usePlayKey();
   const more = useContainerMore(d, item, 'show');
+  const bySeason = useMemo(() => {
+    const out = new Map<string, Item[]>();
+    for (const e of d.episodes) {
+      const season = out.get(e.parentId!) ?? [];
+      season.push(e);
+      out.set(e.parentId!, season);
+    }
+    return out;
+  }, [d.episodes]);
   if (more.screen) return more.screen;
   const seasons = d.children.filter((s) => s.kind === 'season');
   const regular = seasons.filter((s) => s.seasonNumber !== 0).length;
@@ -713,7 +724,7 @@ function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
             data={seasons}
             idOf={(s) => s.id}
             render={(s) => {
-              const eps = d.episodes.filter((e) => e.parentId === s.id);
+              const eps = bySeason.get(s.id) ?? [];
               return (
                 <Tile
                   item={s}

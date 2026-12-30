@@ -13,6 +13,7 @@ import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import type {Replica} from '../src/sync/replica';
 import {DetailModel} from '../src/app/detail';
+import {shuffled} from '@rabbit-ears/core/shuffle';
 import {trappingRow} from './support/focus';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
@@ -31,6 +32,11 @@ jest.mock('../src/player/w3c', () => ({
     audioRoute: async () => ({}),
   }),
 }));
+
+jest.mock('@rabbit-ears/core/shuffle', () => {
+  const actual = jest.requireActual('@rabbit-ears/core/shuffle');
+  return {...actual, shuffled: jest.fn(actual.shuffled)};
+});
 
 let fixture: Fixture;
 /** The replica the page last opened reads. */
@@ -361,4 +367,37 @@ test('a collection asks the server its place on open and after its movies’ wat
     ),
   );
   await until(() => expect(asked()).toHaveLength(2));
+}, 30000);
+
+test('a show shuffles its episodes when Shuffle is pressed, not as it draws', async () => {
+  const shuffle = shuffled as jest.Mock;
+  shuffle.mockClear();
+  await open(20);
+  await until(() => screen.getByLabelText('Shuffle'));
+  await act(() =>
+    poke(
+      shown,
+      (db) =>
+        db.run(`UPDATE watch_state SET watched = 1, position_ms = 0 WHERE item_id = ${sqlId(23)}`),
+      ['watch_state', uid(1), uid(23)],
+    ),
+  );
+  await until(() => screen.getByText('S2 E1 · Return'));
+  expect(shuffle).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByLabelText('Shuffle'));
+  expect(shuffle).toHaveBeenCalledTimes(1);
+  const [{params}] = pushed();
+  expect(params.run.split(',').sort()).toEqual([uid(22), uid(23), uid(25), uid(27)]);
+  expect(params.id).toBe(params.run.split(',')[0]);
+}, 30000);
+
+test('a collection shuffles its movies when Shuffle is pressed, not as it draws', async () => {
+  const shuffle = shuffled as jest.Mock;
+  shuffle.mockClear();
+  await open(60, new FakeServer(), true, Collection);
+  await until(() => screen.getByLabelText('Shuffle'));
+  expect(shuffle).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByLabelText('Shuffle'));
+  expect(shuffle).toHaveBeenCalledTimes(1);
+  expect(pushed()[0].params.run.split(',').sort()).toEqual([uid(11), uid(12), uid(13)]);
 }, 30000);

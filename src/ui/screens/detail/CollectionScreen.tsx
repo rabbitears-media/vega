@@ -156,7 +156,6 @@ export function Collection({params}: {params: Params}) {
         onClose={() => setOverlay(undefined)}
       />
     );
-  const run = shuffled(movies.filter((m) => !m.unavailable));
   return (
     <FlatList
       style={L.page}
@@ -199,14 +198,15 @@ export function Collection({params}: {params: Params}) {
                 </Text>
               </>
             ) : null}
-            {run.length ? (
+            {movies.some((m) => !m.unavailable) ? (
               <Button
                 iconOnly
                 icon="shuffle"
                 title="Shuffle"
-                onPress={() =>
-                  nav.push(playRoute({id: run[0].id, positionMs: 0, run: run.map((m) => m.id)}))
-                }
+                onPress={() => {
+                  const run = shuffled(movies.filter((m) => !m.unavailable));
+                  nav.push(playRoute({id: run[0].id, positionMs: 0, run: run.map((m) => m.id)}));
+                }}
               />
             ) : null}
             <WatchedButton
