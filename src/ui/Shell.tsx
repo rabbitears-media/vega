@@ -1,6 +1,6 @@
 // Browsing: the top bar of tabs over the tab's screen, and screens pushed
 // over both. The D-pad's up from a tab's first row reaches the bar.
-import React, {memo, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import React, {memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {Text, View} from 'react-native';
 import {stationSeam} from '../app/lists-stations';
 import {MusicPlayer} from '../app/music-player';
@@ -167,8 +167,8 @@ export function Stack() {
 }
 
 /**
- * A tab's screen, kept while hidden; only the shown one takes the remote's keys. Drawn again only
- * when its own props change.
+ * A tab's screen, kept while hidden; only the shown one takes the remote's keys, and is shown
+ * while what holds the shell is. Drawn again only when its own props or Shown change.
  */
 const TabPage = memo(function TabPage(p: {
   tab: (typeof TABS)[number];
@@ -179,9 +179,10 @@ const TabPage = memo(function TabPage(p: {
 }) {
   const Current = p.tab.screen;
   const views = useMemo(() => ({tab: p.tab.key, kept: p.kept}), [p.tab.key, p.kept]);
+  const outer = useContext(Shown);
   return (
     <View style={[styles.page, p.hidden && styles.gone]}>
-      <Shown.Provider value={p.shown}>
+      <Shown.Provider value={outer && p.shown}>
         <Refocus.Provider value={p.refocus}>
           <TabViewsContext.Provider value={views}>
             <Current params={{kind: p.tab.library ?? ''}} />

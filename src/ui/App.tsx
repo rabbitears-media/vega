@@ -1,8 +1,11 @@
 // The app's root: the phase the model is in picks the screen, and anything
-// nothing caught goes to the server's Logs.
-import React, {useEffect, useMemo} from 'react';
+// nothing caught goes to the server's Logs. In the background no screen is shown.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {useKeplerAppStateManager} from '@amazon-devices/react-native-kepler';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Text, View} from 'react-native';
 import type {AppModel} from '../app/model';
+import {Shown} from './focus';
 import {ModelContext, useModel} from './model-context';
 import {HouseholdChoiceScreen} from './screens/account/HouseholdChoice';
 import {MismatchScreen, ServerScreen, UnencryptedScreen} from './screens/ServerScreen';
@@ -15,12 +18,30 @@ export function Root({model}: {model: AppModel}) {
   useEffect(() => {
     model.start().catch((e) => model.fail('launch', e, 'Rabbit Ears couldn’t start.'));
   }, [model]);
+  const background = useBackground();
+  useEffect(() => {
+    model.setBackground(background);
+  }, [model, background]);
   return (
     <ModelContext.Provider value={model}>
-      <Phase />
+      <Shown.Provider value={!background}>
+        <Phase />
+      </Shown.Provider>
       <Notice />
     </ModelContext.Provider>
   );
+}
+
+/** Whether the platform has the app in the background; only 'background' is. */
+function useBackground(): boolean {
+  const states = useKeplerAppStateManager();
+  const [background, setBackground] = useState(() => states.getCurrentState() === 'background');
+  useEffect(() => {
+    const sub = states.addEventListener('change', (s) => setBackground(s === 'background'));
+    setBackground(states.getCurrentState() === 'background');
+    return () => sub.remove();
+  }, [states]);
+  return background;
 }
 
 function Phase() {

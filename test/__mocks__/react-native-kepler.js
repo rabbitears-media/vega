@@ -34,9 +34,27 @@ function useTVEventHandler(h) {
 }
 const remote = (e) => [...tvHandlers].forEach((h) => h(e));
 
+/** The app's state as the platform reports it; `appState` changes it, telling each 'change' listener. */
+let current = 'active';
+const stateListeners = new Set();
+const stateManager = {
+  getCurrentState: () => current,
+  addEventListener: (event, callback) => {
+    const listener = (e) => event === 'change' && callback(e);
+    stateListeners.add(listener);
+    return {remove: () => stateListeners.delete(listener)};
+  },
+};
+const appState = (state) => {
+  current = state;
+  [...stateListeners].forEach((l) => l(state));
+};
+
 module.exports = {
   useTVEventHandler,
   remote,
+  useKeplerAppStateManager: () => stateManager,
+  appState,
   TVFocusGuideView: React.forwardRef((props, ref) => React.createElement(View, {...props, ref})),
   KPLogger,
   logged,

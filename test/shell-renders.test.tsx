@@ -8,7 +8,7 @@ import {NavProvider} from '../src/ui/nav';
 import {Stack, useLibraryKinds} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
-import {Visibility} from './support/shown';
+import {Visibility, shown} from './support/shown';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
 
@@ -83,6 +83,18 @@ test('moving along the bar draws again only the tabs it shows and hides', async 
   await focus('movies');
   await blur('movies');
   expect(mockDrawn).toEqual([false]);
+});
+
+test('no screen of a tab is shown while the app is in the background', async () => {
+  await draw();
+  await shown(false);
+  expect(screen.getByText('Home hidden')).toBeTruthy();
+  await shown(true);
+  expect(screen.getByText('Home shown')).toBeTruthy();
+  await focus('tv');
+  await shown(false);
+  await shown(true);
+  expect(mockDrawn.at(-1)).toBe(false);
 });
 
 test('a library change that leaves the kinds as they were keeps the tabs as they are', async () => {
