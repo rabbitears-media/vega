@@ -135,12 +135,13 @@ export async function readTitles(
   return replica.read(async (db) => {
     const rows = await db.all(
       `${head}SELECT ${uuid('i.id')} AS id, i.kind, i.parsed_title, i.sort_title, i.parsed_year, ` +
-        'i.added_at, i.shown_audience, m.title, m.runtime_minutes, m.release_date, pa.poster_url, ' +
+        'i.added_at, i.shown_audience, m.title, m.runtime_minutes, m.release_date, ' +
+        '(SELECT poster_url FROM profile_art WHERE account_id = (SELECT id FROM me) AND item_id = i.id) ' +
+        'AS poster_url, ' +
         `i.id NOT IN (${BROWSED}) AS apart, w.watched, w.position_ms, w.last_played_at, ` +
         `${stepRuntime('w', 'i.id')} AS duration_ms, ` +
         'f.item_id IS NOT NULL AS favorite FROM item i ' +
         'LEFT JOIN shown_metadata m ON m.item_id = i.id ' +
-        'LEFT JOIN profile_art pa ON pa.item_id = i.id AND pa.account_id = (SELECT id FROM me) ' +
         'LEFT JOIN watch_state w ON w.item_id = i.id AND w.account_id = (SELECT id FROM me) ' +
         'LEFT JOIN favorite f ON f.item_id = i.id AND f.account_id = (SELECT id FROM me) ' +
         "WHERE i.kind IN ('movie', 'show', 'episode') AND i.id IN (SELECT id FROM scope) " +
