@@ -9,6 +9,26 @@ import {remote} from '@amazon-devices/react-native-kepler';
 import {BarFocus, Button, Field, FocusRow, Focusable, Refocus, Shown} from '../src/ui/focus';
 import {askedFocus, trappingRow} from './support/focus';
 
+afterEach(() => jest.restoreAllMocks());
+
+/**
+ * Each handler given to useTVEventHandler from now on. Kepler's hook is an effect on the handler:
+ * each new one removes the native listener and adds another.
+ */
+function keyHandlers() {
+  // The module object itself, which the app's imports read the hook from.
+  const kepler = jest.requireActual<typeof import('@amazon-devices/react-native-kepler')>(
+    '@amazon-devices/react-native-kepler',
+  );
+  const seen = new Set<unknown>();
+  const real = kepler.useTVEventHandler;
+  jest.spyOn(kepler, 'useTVEventHandler').mockImplementation((h) => {
+    seen.add(h);
+    real(h);
+  });
+  return seen;
+}
+
 test('a preferred Focusable asks for focus only until it first has it', () => {
   render(
     <Focusable preferred testID="f">
@@ -108,6 +128,22 @@ test('Backspace on a focused Field passes the shorter text on', () => {
   press();
   expect(seen).toEqual(['toy', 'to']);
   expect(screen.getByTestId('field').props.value).toBe('to');
+});
+
+test('a Field keeps one key listener as it draws again', () => {
+  const handlers = keyHandlers();
+  function Typed() {
+    const [text, setText] = useState('');
+    return <Field testID="field" value={text} onChangeText={setText} />;
+  }
+  render(<Typed />);
+  const field = () => screen.getByTestId('field');
+  fireEvent.changeText(field(), 't');
+  fireEvent(field(), 'focus');
+  fireEvent.changeText(field(), 'to');
+  fireEvent(field(), 'blur');
+  expect(field().props.value).toBe('to');
+  expect(handlers.size).toBe(1);
 });
 
 // Vega opens its keyboard on Select; opening it on focus too would cover the screen whenever

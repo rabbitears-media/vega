@@ -2,6 +2,8 @@
 // Pressable the remote moves between, drawn lifted while it holds focus.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {TVFocusGuideView, useTVEventHandler} from '@amazon-devices/react-native-kepler';
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import type {HWEvent} from '@amazon-devices/react-native-kepler';
 import React, {
   createContext,
   useCallback,
@@ -234,11 +236,16 @@ export function Field(p: TextInputProps) {
   // only the TV event handler hears it, so the field passes the shorter text on itself, on key up,
   // once the native cut has landed (on key down the native cut overtakes it and cuts twice).
   // shortcut: cuts the last character, wrong once the caret can leave the end; track it then.
-  useTVEventHandler((e) => {
-    if (!focused || !shown || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
-    const text = p.value ?? '';
-    if (text) p.onChangeText?.(text.slice(0, -1));
-  });
+  const now = useRef({field: p, live: false});
+  now.current = {field: p, live: focused && shown};
+  useTVEventHandler(
+    useCallback((e: HWEvent) => {
+      const {field, live} = now.current;
+      if (!live || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
+      const text = field.value ?? '';
+      if (text) field.onChangeText?.(text.slice(0, -1));
+    }, []),
+  );
   return (
     <TextInput
       placeholderTextColor={colors.secondary}
