@@ -213,12 +213,24 @@ test('a pager reads on and refreshes as far as it had read', async () => {
   await pager.loadMore();
   expect(pager.items).toHaveLength(2);
   expect(pager.done).toBe(false);
-  await pager.loadAll();
+  while (!pager.done) await pager.loadMore();
   expect(pager.items).toHaveLength(5);
   expect(pager.total).toBe(5);
   await pager.refresh();
   expect(pager.items).toHaveLength(5);
   expect(pager.done).toBe(true);
+});
+
+test('a listing counts the whole with its first page alone, and a pager keeps that count as it reads on', async () => {
+  const c = await catalog();
+  expect((await c.albums({limit: 1})).total).toBe(3);
+  expect((await c.albums({limit: 1, offset: 1})).total).toBeUndefined();
+  const pager = new Pager((offset) => c.albums({limit: 1, offset}));
+  await pager.loadMore();
+  await pager.loadMore();
+  expect([pager.items.length, pager.total, pager.done]).toEqual([2, 3, false]);
+  await pager.refresh();
+  expect([pager.items.length, pager.total, pager.done]).toEqual([2, 3, false]);
 });
 
 test('reversing an order flips every term but one on a null, keeping what lacks a value last', () => {

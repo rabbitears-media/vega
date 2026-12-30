@@ -2,6 +2,7 @@
 // the Alpha's Moon, played through a fake output against a fake server.
 import {act, configure, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
+import {FlatList} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {MusicPlayer} from '../src/app/music-player';
 import {ActionQueue} from '../src/sync/queue';
@@ -145,6 +146,25 @@ test('Albums lists the albums, a sort reorders them and an album opens', async (
   fireEvent.press(screen.getByLabelText('Moon, The Alpha'));
   expect(await screen.findByText('Disc', {exact: false}).catch(() => null)).toBeNull();
   expect(await screen.findByText('Solo')).toBeTruthy();
+});
+
+test('Albums read on a page at a time as the grid nears its end, counting the whole', async () => {
+  // 250 more of Beta Band's, titled Zz 000 to Zz 249, after Abe, Moon and Zed.
+  await show(undefined, (db) =>
+    db.run(
+      'WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 249) ' +
+        'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, added_at) ' +
+        `SELECT unhex(printf('00000000000070008000%012X', 1000 + i)), ${sqlId(100)}, ` +
+        `${sqlId(20)}, 'album', printf('Zz %03d', i), 0 FROM n`,
+    ),
+  );
+  expect(await screen.findByText('253 albums')).toBeTruthy();
+  const grid = () => screen.UNSAFE_getByType(FlatList);
+  expect(grid().props.data).toHaveLength(200);
+  await act(async () => grid().props.onEndReached());
+  await waitFor(() => expect(grid().props.data).toHaveLength(253));
+  expect(grid().props.data[252].title).toBe('Zz 249');
+  expect(screen.getByText('253 albums')).toBeTruthy();
 });
 
 test('Genre and Starred narrow the list and say how many of the whole', async () => {

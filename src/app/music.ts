@@ -17,7 +17,8 @@ export type SongSort = Schemas['MusicSongSort'];
 export interface Page<T> {
   items: T[];
   nextOffset?: number;
-  total: number;
+  /** How many the whole listing holds, counted with its first page alone. */
+  total?: number;
 }
 
 /** A listing's filter; an absent field is no constraint. */
@@ -183,21 +184,21 @@ export class MusicCatalog {
   albums(f: Filter = {}): Promise<Page<Album>> {
     return this.read(async (db, me) => {
       const {items, nextOffset} = await albums(db, me, f);
-      return {items, nextOffset, total: await count(db, albumsFrom(f, me))};
+      return {items, nextOffset, total: f.offset ? undefined : await count(db, albumsFrom(f, me))};
     });
   }
 
   artists(f: Filter = {}): Promise<Page<Artist>> {
     return this.read(async (db, me) => {
       const {items, nextOffset} = await artists(db, me, f);
-      return {items, nextOffset, total: await count(db, artistsFrom(f, me))};
+      return {items, nextOffset, total: f.offset ? undefined : await count(db, artistsFrom(f, me))};
     });
   }
 
   songs(f: Filter = {}): Promise<Page<Song>> {
     return this.read(async (db, me) => {
       const {items, nextOffset} = await songs(db, me, f);
-      return {items, nextOffset, total: await count(db, songsFrom(f, me))};
+      return {items, nextOffset, total: f.offset ? undefined : await count(db, songsFrom(f, me))};
     });
   }
 
@@ -334,12 +335,8 @@ export class Pager<T> {
     if (this.next === undefined) return;
     const page = await this.fetch(this.next);
     this.items = this.next === 0 ? page.items : [...this.items, ...page.items];
-    this.total = page.total;
+    this.total = page.total ?? this.total;
     this.next = page.nextOffset;
-  }
-
-  async loadAll(): Promise<void> {
-    while (!this.done) await this.loadMore();
   }
 
   /** Reads again as far as it had read, keeping the rows in view until the new ones are in. */

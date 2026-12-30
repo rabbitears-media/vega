@@ -3,7 +3,7 @@
 import {plural} from '@rabbit-ears/core/format';
 import React, {useEffect, useRef, useState} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
-import {Pager, type Album, type Artist, type Genre, type Song} from '../../../app/music';
+import {Pager, type Album, type Artist, type Genre, type Page, type Song} from '../../../app/music';
 import {Tabs} from '../../controls';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
@@ -81,11 +81,7 @@ export function Music() {
     let live = true;
     const filter = {sort: sort?.key, reversed: backwards, genreId: genre?.id, favorites: starred};
     const fetch = (offset: number) =>
-      catalog[tab]({...filter, limit: PAGE, offset}) as Promise<{
-        items: Row[];
-        nextOffset?: number;
-        total: number;
-      }>;
+      catalog[tab]({...filter, limit: PAGE, offset}) as Promise<Page<Row>>;
     const p = new Pager<Row>(fetch);
     pager.current = p;
     (async () => {
@@ -93,11 +89,6 @@ export function Music() {
       await p.loadMore();
       if (!live) return;
       show(p, of);
-      // Albums and Artists read on to the end so their count is whole.
-      if (tab !== 'songs' && !p.done) {
-        await p.loadAll();
-        if (live) show(p, of);
-      }
     })().catch((e) => model.fail('music.load', e));
     return () => {
       live = false;
@@ -124,11 +115,20 @@ export function Music() {
   const caption = loaded
     ? list.of !== undefined
       ? `${list.total.toLocaleString()} of ${list.of.toLocaleString()} ${tabInfo.noun}s`
-      : plural(list.total, tabInfo.noun) + (pager.current?.done === false ? '+' : '')
+      : plural(list.total, tabInfo.noun) +
+        (tab === 'songs' && pager.current?.done === false ? '+' : '')
     : '';
 
   const songs = tab === 'songs' ? (list.items as Song[]) : [];
   const play = (at: number) => player?.play(songs, {start: at, from: 'Songs'});
+  const more = () => {
+    const p = pager.current;
+    if (p && !p.done)
+      p.loadMore().then(
+        () => show(p, list.of),
+        (e) => model.fail('music.more', e),
+      );
+  };
 
   const pick = (key: Tab | ListView) => {
     if (key in LIST_VIEW_TITLE) return setListView(key as ListView);
@@ -212,14 +212,7 @@ export function Music() {
                   onPlay={() => play(index)}
                 />
               )}
-              onEndReached={() => {
-                const p = pager.current;
-                if (p && !p.done)
-                  p.loadMore().then(
-                    () => show(p, list.of),
-                    (e) => model.fail('music.more', e),
-                  );
-              }}
+              onEndReached={more}
               onEndReachedThreshold={MORE_NEAR / 20}
               initialNumToRender={10}
               maxToRenderPerBatch={10}
@@ -241,6 +234,8 @@ export function Music() {
                   <ArtistTile artist={item as Artist} />
                 )
               }
+              onEndReached={more}
+              onEndReachedThreshold={1}
               initialNumToRender={12}
               maxToRenderPerBatch={12}
               updateCellsBatchingPeriod={50}
