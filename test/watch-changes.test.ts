@@ -1,4 +1,4 @@
-import {Aggregate, onWatch, watchIds, type Clock} from '../src/app/watch-changes';
+import {Aggregate, Gate, gated, onWatch, watchIds, type Clock} from '../src/app/watch-changes';
 import {Changes} from '../src/sync/replica';
 import {Fixture, poke, uid} from './support/fixture';
 import {world} from './detail-world';
@@ -185,4 +185,71 @@ test('screens settling on one burst share one read of what it reaches', async ()
   expect(reads).toHaveBeenCalledTimes(2);
   expect(items).toHaveLength(4);
   offs.forEach((off) => off());
+});
+
+test('a closed gate holds a screen’s reads, reading nothing, until it opens; then once what it missed', async () => {
+  const replica = await fixture.v1(world);
+  replica.profile = uid(1);
+  const c = clock();
+  const gate = new Gate(false);
+  let reads = 0;
+  const items: (string[] | undefined)[] = [];
+  const offs = [
+    onWatch(replica, {aggregate: () => reads++}, gated(gate, c)),
+    onWatch(
+      replica,
+      {shows: (id) => id === uid(20), item: (ids) => items.push(ids)},
+      gated(gate, c),
+    ),
+  ];
+  const asked = jest.spyOn(replica, 'read');
+  await poke(replica, async () => 0, ['watch_state', uid(1), uid(22)]);
+  await poke(replica, async () => 0, ['watch_state', uid(1), uid(11)]);
+  c.advance(120_000);
+  await settle();
+  expect(reads).toBe(0);
+  expect(items).toEqual([]);
+  expect(asked).not.toHaveBeenCalled();
+  gate.set(true);
+  await settle();
+  expect(reads).toBe(1);
+  expect(items).toEqual([[uid(22), uid(11)]]);
+  c.advance(120_000);
+  await settle();
+  expect(reads).toBe(1);
+  expect(items).toHaveLength(1);
+  offs.forEach((off) => off());
+});
+
+// Home reads its watch rows for both: one read when the gate opens on a burst and an aggregate's
+// minute that both ended while it was covered.
+test.each([
+  ['the burst', 59_000],
+  ['the aggregate', 59_900],
+])('one function as item and aggregate runs once when %s came due first', async (_, at) => {
+  const replica = await fixture.v1(world);
+  replica.profile = uid(1);
+  const c = clock();
+  const gate = new Gate();
+  let refreshes = 0;
+  const refresh = () => refreshes++;
+  const off = onWatch(
+    replica,
+    {shows: (id) => id === uid(20), item: refresh, aggregate: refresh},
+    gated(gate, c),
+  );
+  await poke(replica, async () => 0, ['watch_state', uid(1), uid(11)]);
+  c.advance(300);
+  await settle();
+  expect(refreshes).toBe(0);
+  gate.set(false);
+  c.advance(at - 300);
+  await poke(replica, async () => 0, ['watch_state', uid(1), uid(22)]);
+  c.advance(120_000);
+  await settle();
+  expect(refreshes).toBe(0);
+  gate.set(true);
+  await settle();
+  expect(refreshes).toBe(1);
+  off();
 });

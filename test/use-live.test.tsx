@@ -2,6 +2,7 @@ import {renderHook, waitFor} from '@testing-library/react-native';
 import type {AppModel} from '../src/app/model';
 import {useLive, type WatchOf} from '../src/ui/screens/lists/use-live';
 import {Fixture, poke, uid} from './support/fixture';
+import {Visibility, shown} from './support/shown';
 import {world} from './detail-world';
 
 let fixture: Fixture;
@@ -13,7 +14,9 @@ async function screen(watching?: WatchOf<number>) {
   replica.profile = uid(1);
   const model = {session: {replica}, profile: {id: uid(1)}, fail: jest.fn()} as unknown as AppModel;
   let reads = 0;
-  const hook = renderHook(() => useLive(model, async () => ++reads, ['library'], 'k', watching));
+  const hook = renderHook(() => useLive(model, async () => ++reads, ['library'], 'k', watching), {
+    wrapper: Visibility,
+  });
   await waitFor(() => expect(hook.result.current.value).toBe(1));
   const change = (profile: number, item: number) =>
     poke(replica, async () => 0, ['watch_state', uid(profile), uid(item)]);
@@ -53,5 +56,46 @@ test('an aggregate screen waits out its minute after a change', async () => {
   const {change, reads} = await screen({watch: () => 'aggregate'});
   await change(1, 11);
   await quiet();
+  expect(reads()).toBe(1);
+});
+
+test('a hidden screen reads nothing as its groups change, and once when shown again', async () => {
+  const {replica, reads, hook} = await screen();
+  await shown(false);
+  await poke(replica, async () => 0, ['item', uid(11)]);
+  await poke(replica, async () => 0, ['item', uid(12)]);
+  await quiet();
+  expect(reads()).toBe(1);
+  await shown(true);
+  await waitFor(() => expect(hook.result.current.value).toBe(2));
+  await shown(false);
+  await shown(true);
+  await quiet();
+  expect(reads()).toBe(2);
+});
+
+test('a hidden screen keeps the watch changes it missed and patches them once when shown', async () => {
+  const patch = jest.fn(async (_r, _p, value: number, ids: string[]) => value + ids.length * 100);
+  const {change, reads, hook} = await screen({watch: () => (id) => id === uid(11), patch});
+  await shown(false);
+  await change(1, 11);
+  await change(1, 12);
+  await quiet();
+  expect(patch).not.toHaveBeenCalled();
+  await shown(true);
+  await waitFor(() => expect(hook.result.current.value).toBe(201));
+  expect(patch).toHaveBeenCalledTimes(1);
+  expect(patch.mock.calls[0][3]).toEqual([uid(11), uid(12)]);
+  expect(reads()).toBe(1);
+});
+
+test('a hidden screen shown again does nothing for changes to what it does not show', async () => {
+  const patch = jest.fn(async (_r, _p, value: number) => value);
+  const {change, reads} = await screen({watch: () => (id) => id === uid(11), patch});
+  await shown(false);
+  await change(1, 12);
+  await shown(true);
+  await quiet();
+  expect(patch).not.toHaveBeenCalled();
   expect(reads()).toBe(1);
 });

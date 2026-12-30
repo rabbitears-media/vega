@@ -1,10 +1,12 @@
 // A screen's reads of the replica: drawn once, then again, a burst at a time,
 // as the groups it names change. Watch states and progress are not groups a
-// screen names: it says how a change to them reaches it, as a Watch.
-import {useCallback, useEffect, useRef, useState} from 'react';
+// screen names: it says how a change to them reaches it, as a Watch. A screen
+// not shown reads nothing; shown again, it reads once for what it missed.
+import {useCallback, useContext, useEffect, useRef, useState} from 'react';
 import type {AppModel} from '../../../app/model';
-import {onWatch} from '../../../app/watch-changes';
+import {Gate, gated, onWatch} from '../../../app/watch-changes';
 import type {Group, Replica} from '../../../sync/replica';
+import {Shown} from '../../focus';
 
 const BURST_MS = 300;
 
@@ -16,6 +18,14 @@ const BURST_MS = 300;
  */
 export type Watch = 'aggregate' | ((id: string) => boolean) | undefined;
 
+/** A gate open while the screen it is used in is shown. */
+export function useShownGate(): Gate {
+  const shown = useContext(Shown);
+  const [gate] = useState(() => new Gate(shown));
+  useEffect(() => gate.set(shown), [gate, shown]);
+  return gate;
+}
+
 /** Calls run, with the ids changed when the screen shows items, as watch says a change reaches it. */
 export function useWatchChanges(
   replica: Replica | undefined,
@@ -25,18 +35,23 @@ export function useWatchChanges(
   const kind = watch === undefined ? 'none' : watch === 'aggregate' ? 'aggregate' : 'items';
   const latest = useRef({watch, run});
   latest.current = {watch, run};
+  const gate = useShownGate();
   useEffect(() => {
     if (!replica || kind === 'none') return;
     if (kind === 'aggregate')
-      return onWatch(replica, {aggregate: () => latest.current.run(undefined)});
-    return onWatch(replica, {
-      shows: (id) => {
-        const w = latest.current.watch;
-        return typeof w === 'function' && w(id);
+      return onWatch(replica, {aggregate: () => latest.current.run(undefined)}, gated(gate));
+    return onWatch(
+      replica,
+      {
+        shows: (id) => {
+          const w = latest.current.watch;
+          return typeof w === 'function' && w(id);
+        },
+        item: (ids) => latest.current.run(ids),
       },
-      item: (ids) => latest.current.run(ids),
-    });
-  }, [replica, kind]);
+      gated(gate),
+    );
+  }, [replica, kind, gate]);
 }
 
 /** Calls run once a burst of commits in one of groups has passed. */
@@ -49,19 +64,21 @@ export function useReplicaChanges(
   const latest = useRef(run);
   latest.current = run;
   const watched = groups.join();
+  const gate = useShownGate();
   useEffect(() => {
     if (!replica) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clock = gated(gate);
+    let cancel: (() => void) | undefined;
     const off = replica.subscribe((g) => {
       if (!watched.split(',').includes(g)) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => latest.current(), ms);
+      cancel?.();
+      cancel = clock.wait(ms, () => latest.current());
     });
     return () => {
       off();
-      clearTimeout(timer);
+      cancel?.();
     };
-  }, [replica, watched, ms]);
+  }, [replica, watched, ms, gate]);
 }
 
 /** A screen's reaction to watch changes; its items change in place, by patch, when it has one. */

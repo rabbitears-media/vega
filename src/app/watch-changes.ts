@@ -24,6 +24,49 @@ const real: Clock = {
 };
 
 /**
+ * Open while a screen is shown. What is run through it while closed waits
+ * until it opens, then runs once however often it was asked.
+ */
+export class Gate {
+  private waiting = new Set<() => void>();
+
+  constructor(public open = true) {}
+
+  /** fn now while open, else once it opens. */
+  run(fn: () => void) {
+    if (this.open) fn();
+    else this.waiting.add(fn);
+  }
+
+  /** Forgets fn if it waits. */
+  drop(fn: () => void) {
+    this.waiting.delete(fn);
+  }
+
+  set(open: boolean) {
+    this.open = open;
+    if (!open) return;
+    const due = [...this.waiting];
+    this.waiting.clear();
+    due.forEach((fn) => fn());
+  }
+}
+
+/** clock, whose waits that end while gate is closed run when it opens. */
+export function gated(gate: Gate, clock: Clock = real): Clock {
+  return {
+    now: clock.now,
+    wait: (ms, fn) => {
+      const cancel = clock.wait(ms, () => gate.run(fn));
+      return () => {
+        cancel();
+        gate.drop(fn);
+      };
+    },
+  };
+}
+
+/**
  * The ids a change to a group's rows names: the items of watch states, the
  * playlists and collections of progress. undefined for every row; [] when the
  * change is to neither group.
@@ -76,7 +119,8 @@ const isText = (v: unknown): v is string => typeof v === 'string';
 
 /** Runs read at most once per AGGREGATE_MS, and only after a change was noted since it last ran. */
 export class Aggregate {
-  private last: number;
+  /** When it last read, or began. */
+  last: number;
   private noted = false;
   private cancel: (() => void) | undefined;
 
@@ -108,7 +152,10 @@ export interface WatchHandlers {
   shows?: (id: string) => boolean;
   /** Called once a burst of changes, with the ids changed, that name something shown; undefined for every row. */
   item?: (ids: string[] | undefined) => void;
-  /** Called, at most once a minute, for a change that `item` does not take, or for any when there is no `item`. */
+  /**
+   * Called, at most once a minute, for a change that `item` does not take, or for any when there
+   * is no `item`. When it is `item` too, its call after a burst began stands for the burst's.
+   */
   aggregate?: () => void;
 }
 
@@ -117,9 +164,11 @@ export function onWatch(replica: Replica, h: WatchHandlers, clock: Clock = real)
   const aggregate = h.aggregate && new Aggregate(h.aggregate, clock);
   let ids: Set<string> | undefined = new Set();
   let cancel: (() => void) | undefined;
+  let heard = 0;
   let stopped = false;
   const settle = async () => {
     cancel = undefined;
+    const since = heard;
     const changed = ids && [...ids];
     ids = new Set();
     let hit = changed === undefined || !h.shows;
@@ -128,8 +177,8 @@ export function onWatch(replica: Replica, h: WatchHandlers, clock: Clock = real)
       if (stopped) return;
       hit = reach.some(h.shows);
     }
-    if (h.item && hit) h.item(changed);
-    else aggregate?.note();
+    if (!h.item || !hit) aggregate?.note();
+    else if (h.item !== h.aggregate || aggregate!.last <= since) h.item(changed);
   };
   const off = replica.subscribe((group, scope) => {
     const named = watchIds(group, scope);
@@ -137,7 +186,9 @@ export function onWatch(replica: Replica, h: WatchHandlers, clock: Clock = real)
     if (!h.item) return aggregate?.note();
     if (named === undefined) ids = undefined;
     else named.forEach((id) => ids?.add(id));
-    cancel ??= clock.wait(BURST_MS, settle);
+    if (cancel) return;
+    heard = clock.now();
+    cancel = clock.wait(BURST_MS, settle);
   });
   return () => {
     stopped = true;
