@@ -321,3 +321,44 @@ test('a star made elsewhere redraws the star alone, and a library change reads t
     reload.mockRestore();
   }
 }, 30000);
+
+test('a collection asks the server its place on open and after its movies’ watch changes, not on a star or library change', async () => {
+  const server = new FakeServer();
+  const asked = () =>
+    server.sent.filter((s) => s.path.endsWith(`/collections/${uid(60)}/progress`));
+  await open(60, server, true, Collection);
+  await until(() => screen.getByLabelText('Bunny'));
+  await until(() => expect(asked()).toHaveLength(1));
+  await act(() =>
+    poke(
+      shown,
+      (db) => db.run(`INSERT INTO favorite_collection VALUES (${sqlId(1)}, ${sqlId(60)}, 0)`),
+      ['favorite_collection', uid(1), uid(60)],
+    ),
+  );
+  await until(() => screen.getByLabelText('Unfavorite'));
+  await act(() => poke(shown, async () => {}, ['item', uid(12)]));
+  await act(() => new Promise((r) => setTimeout(r, 500)));
+  expect(asked()).toHaveLength(1);
+  await act(() =>
+    poke(shown, (db) => db.run(`UPDATE watch_state SET watched = 1 WHERE item_id = ${sqlId(22)}`), [
+      'watch_state',
+      uid(1),
+      uid(22),
+    ]),
+  );
+  await act(() => new Promise((r) => setTimeout(r, 500)));
+  expect(asked()).toHaveLength(1);
+  await act(() =>
+    poke(
+      shown,
+      (db) =>
+        db.run(
+          'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
+            `VALUES (${sqlId(1)}, ${sqlId(12)}, 0, 1, 1, 1)`,
+        ),
+      ['watch_state', uid(1), uid(12)],
+    ),
+  );
+  await until(() => expect(asked()).toHaveLength(2));
+}, 30000);

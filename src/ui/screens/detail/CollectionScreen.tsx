@@ -61,15 +61,19 @@ export function Collection({params}: {params: Params}) {
       ),
     );
     setFavorite(await isFavorite(replica, profileId, id));
-    setPlace(await collectionPlace(model.api, profileId, id));
-  }, [model, replica, profileId, id]);
+  }, [replica, profileId, id]);
+  // Only the server keeps the place, which moves as its movies are watched.
+  const readPlace = useCallback(async () => {
+    if (profileId) setPlace(await collectionPlace(model.api, profileId, id));
+  }, [model, profileId, id]);
 
   useEffect(() => {
     load().catch((e) => {
       model.fail('collection.load', e);
       setPage(null);
     });
-  }, [load, model]);
+    readPlace();
+  }, [load, readPlace, model]);
   const fail = (e: unknown) => model.fail('collection.load', e);
   useReplicaChanges(replica, ['library'], () => load().catch(fail));
   useReplicaChanges(
@@ -82,6 +86,7 @@ export function Collection({params}: {params: Params}) {
     replica,
     page ? (item) => page.movies.some((m) => m.id === item) : undefined,
     (ids) => {
+      readPlace();
       if (!ids) return load().catch((e) => model.fail('collection.load', e));
       const mine = ids.filter((item) => page?.movies.some((m) => m.id === item));
       if (replica && profileId && mine.length)
@@ -129,7 +134,7 @@ export function Collection({params}: {params: Params}) {
           skip: true,
         });
       else if (e.kind === 'clearProgress') await clearProgress(ctx, container);
-      await load();
+      await readPlace();
     } catch (err) {
       model.fail('collection.progress', err, 'Couldn’t reach your server.');
     }
