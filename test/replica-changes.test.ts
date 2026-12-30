@@ -3,7 +3,7 @@ import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import {Changes, type Group, type Replica, type Scope} from '../src/sync/replica';
 import {FakeServer, RANGES} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, poke, uid} from './support/fixture';
 
 const me = uid(0x67);
 const item = uid(2);
@@ -235,4 +235,46 @@ test('what the metadata settings show reports to the library group', async () =>
       },
     ],
   ]);
+});
+
+test('a held id’s watch changes wait for its release, which tells them once', async () => {
+  const {replica, heard} = await opened();
+  const release = replica.hold(item);
+  await poke(replica, async () => 0, ['watch_state', me, item]);
+  await poke(replica, async () => 0, ['watch_state', me, item], ['watch_state', me, uid(3)]);
+  await poke(replica, async () => 0, ['item', item]);
+  expect(heard).toEqual([
+    ['watched', {rows: {watch_state: [[me, uid(3)]]}}],
+    ['library', {rows: {item: [[item]]}}],
+  ]);
+  heard.length = 0;
+  release();
+  expect(heard).toEqual([['watched', {rows: {watch_state: [[me, item]]}}]]);
+  heard.length = 0;
+  release();
+  expect(heard).toEqual([]);
+  await poke(replica, async () => 0, ['watch_state', me, item]);
+  expect(heard).toEqual([['watched', {rows: {watch_state: [[me, item]]}}]]);
+});
+
+test('holds of one id nest, holds of others overlap, and a release with nothing held tells nothing', async () => {
+  const {replica, heard} = await opened();
+  const playlist = uid(40);
+  const outer = replica.hold(playlist);
+  const inner = replica.hold(playlist);
+  const other = replica.hold(item);
+  await poke(
+    replica,
+    async () => 0,
+    ['playlist_progress', me, playlist],
+    ['collection_progress', me, uid(41)],
+    ['watch_state', uid(0x68), item],
+  );
+  expect(heard).toEqual([['progress', {rows: {collection_progress: [[me, uid(41)]]}}]]);
+  heard.length = 0;
+  inner();
+  other();
+  expect(heard).toEqual([]);
+  outer();
+  expect(heard).toEqual([['progress', {rows: {playlist_progress: [[me, playlist]]}}]]);
 });

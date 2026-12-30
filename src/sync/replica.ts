@@ -200,6 +200,8 @@ export class Replica {
   private shownTo: string | undefined;
   private chain: Promise<unknown> = Promise.resolve();
   private listeners = new Set<(group: Group, scope: Scope) => void>();
+  /** The ids held, each with its count of holds and its rows kept back, by table and profile. */
+  private holds = new Map<string, {count: number; rows: Map<string, [string, Key]>}>();
 
   constructor(readonly folder: Folder) {}
 
@@ -215,6 +217,34 @@ export class Replica {
   subscribe(listener: (group: Group, scope: Scope) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Keeps changes to the active profile's watch state and progress of id
+   * from listeners until the returned release, which tells them once, as
+   * one change, if any came. Holds of one id nest; others are told as ever.
+   */
+  hold(id: string): () => void {
+    const held = this.holds.get(id) ?? {count: 0, rows: new Map()};
+    held.count++;
+    this.holds.set(id, held);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--held.count) return;
+      this.holds.delete(id);
+      const changes = new Changes();
+      held.rows.forEach(([table, key]) => changes.add(table, key));
+      this.report(changes);
+    };
+  }
+
+  /** Keeps key of an OWN table back when it names an id held; true when it does. */
+  private keptBack(table: string, key: Key): boolean {
+    const held = this.holds.get(String(key[1]));
+    held?.rows.set(`${table} ${key[0]}`, [table, key]);
+    return !!held;
   }
 
   /** A file name to download a snapshot into; one left behind is deleted at the next open. */
@@ -419,7 +449,11 @@ export class Replica {
       for (const table of tables) {
         const keys = changes
           .keys(table)
-          .filter((k) => !OWN.has(table) || (this.shown !== undefined && k[0] === this.shown));
+          .filter(
+            (k) =>
+              !OWN.has(table) ||
+              (this.shown !== undefined && k[0] === this.shown && !this.keptBack(table, k)),
+          );
         if (keys.length) rows[table] = keys;
       }
       if (Object.keys(rows).length) this.listeners.forEach((l) => l(group, {rows}));
