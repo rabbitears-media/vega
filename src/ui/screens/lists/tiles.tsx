@@ -13,7 +13,13 @@ import {containerStep} from '@rabbit-ears/core/watched';
 import React, {useEffect} from 'react';
 import {Text, View} from 'react-native';
 import {listCollections} from '../../../app/detail';
-import {readPlaylists, summary, type PlaylistKind, type PlaylistSummary} from '../../../app/lists';
+import {
+  hasPlaylists,
+  readPlaylists,
+  summary,
+  type PlaylistKind,
+  type PlaylistSummary,
+} from '../../../app/lists';
 import {readStations} from '../../../app/lists-stations';
 import {Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
@@ -294,13 +300,14 @@ export function useListViews(kind: PlaylistKind): ListView[] {
   const adult = model.profile?.kind === 'adult';
   const {value} = useLive(
     model,
-    (replica, profileId) => (adult ? Promise.resolve([]) : readPlaylists(replica, profileId, kind)),
+    (replica, profileId) =>
+      adult ? Promise.resolve(false) : hasPlaylists(replica, profileId, kind),
     ['playlists', 'library'],
     `offers-${kind}-${adult}`,
   );
   return [
     ...(kind === 'movies' ? (['collections'] as const) : []),
-    ...(adult || value?.length ? (['playlists'] as const) : []),
+    ...(adult || value ? (['playlists'] as const) : []),
     'stations',
   ];
 }

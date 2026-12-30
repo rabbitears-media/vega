@@ -3,7 +3,13 @@
 // for a few.
 import {DetailModel, listCollections, readCollection, readPerson} from '../src/app/detail';
 import {readTitles} from '../src/app/library';
-import {readEntries, readOccasionTitles, readPlaylists, readPlayOrder} from '../src/app/lists';
+import {
+  hasPlaylists,
+  readEntries,
+  readOccasionTitles,
+  readPlaylists,
+  readPlayOrder,
+} from '../src/app/lists';
 import {readStations} from '../src/app/lists-stations';
 import {MusicCatalog} from '../src/app/music';
 import {isFavorite, setWatched} from '../src/app/watch';
@@ -87,6 +93,7 @@ test('a read that asks whether the profile may see an item seeks that item alone
   await readCollection(replica, ADA, uid(0x191));
   await listCollections(replica, ADA);
   await readPlaylists(replica, ADA);
+  await hasPlaylists(replica, ADA, 'movies');
   await readEntries(replica, ADA, uid(0x1f5));
   await readPlayOrder(replica, ADA, uid(0x1f5));
   await readOccasionTitles(replica, ADA, '00000000-0000-7000-9000-000000000001', 10, 0);

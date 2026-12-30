@@ -3,6 +3,7 @@
 import {
   PlaylistWrites,
   entryRoute,
+  hasPlaylists,
   playFrom,
   rankBetween,
   readEntries,
@@ -40,6 +41,14 @@ test('playlists list by name with what the profile may play counted', async () =
   expect((await readPlaylists(replica, uid(1), 'music')).length).toBe(0);
   expect((await readPlaylist(replica, uid(1), uid(31)))?.name).toBe('weekend');
   expect(await readPlaylist(replica, uid(1), uid(99))).toBeUndefined();
+});
+
+test('a profile has playlists of a kind when it owns one or one is shared with it', async () => {
+  expect(await hasPlaylists(replica, uid(1), 'movies')).toBe(true);
+  expect(await hasPlaylists(replica, uid(1), 'tv')).toBe(false);
+  replica.profile = uid(2);
+  expect(await hasPlaylists(replica, uid(2), 'movies')).toBe(true);
+  expect(await hasPlaylists(replica, uid(2), 'music')).toBe(false);
 });
 
 test('a playlist’s step counts its play order the profile may see; a music one has none', async () => {

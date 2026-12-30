@@ -128,6 +128,23 @@ export async function readPlaylists(
   });
 }
 
+/** Whether readPlaylists would list any playlist of kind: one the profile owns or that reaches it. */
+export async function hasPlaylists(
+  replica: Replica,
+  profileId: string,
+  kind: PlaylistKind,
+): Promise<boolean> {
+  const [row] = await replica.read((db) =>
+    db.all(
+      `${WITH_ME}
+       SELECT EXISTS (SELECT 1 FROM playlist p WHERE p.kind = ? AND (p.owner_id = ${ME}
+         OR p.id IN (SELECT playlist_id FROM profile_playlist WHERE account_id = ${ME}))) AS found`,
+      [profileId, kind],
+    ),
+  );
+  return Number(row?.found) === 1;
+}
+
 export async function readPlaylist(
   replica: Replica,
   profileId: string,
