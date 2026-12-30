@@ -7,7 +7,7 @@ import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {colors} from '../src/ui/theme';
-import {Collection, Detail} from '../src/ui/screens/detail';
+import {Collection, Detail, Person} from '../src/ui/screens/detail';
 import {world} from './detail-world';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
@@ -434,4 +434,45 @@ test('a long season mounts its rows down to its Play episode’s, not every row,
   );
   await until(() => expect(screen.getByText('S2 E41 · Part 41')).toBeTruthy());
   expect(marks()).toHaveLength(0);
+}, 30000);
+
+test('a person’s titles carry their watch marks, and a watch change redraws them, a show’s by its episodes', async () => {
+  await open(70, new FakeServer(), false, Person, async (db) => {
+    await world(db);
+    await db.run(
+      'INSERT INTO credit(id, item_id, person_id, kind, character, position) ' +
+        `VALUES (${sqlId(83)}, ${sqlId(20)}, ${sqlId(70)}, 'cast', 'Pilot', 0)`,
+    );
+    await db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
+        `VALUES (${sqlId(1)}, ${sqlId(11)}, 3000000, 0, 0, 5)`,
+    );
+  });
+  const marks = (title: string) =>
+    within(screen.getByRole('button', {name: title})).queryAllByLabelText(/watched/i);
+  await until(() => screen.getByRole('button', {name: 'Orbit'}));
+  expect(marks('Antenna')).toHaveLength(1);
+  // Orbit: Launch watched and Burn begun, of four episodes.
+  expect(marks('Orbit')).toHaveLength(1);
+  await act(() =>
+    poke(
+      shown,
+      async (db) => {
+        await db.run(
+          `UPDATE watch_state SET watched = 1, position_ms = 0 WHERE item_id = ${sqlId(11)}`,
+        );
+        for (const n of [23, 25, 27])
+          await db.run(
+            'INSERT OR REPLACE INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+              `changed_at) VALUES (${sqlId(1)}, ${sqlId(n)}, 0, 1, 1, 9)`,
+          );
+      },
+      ['watch_state', uid(1), uid(11)],
+      ['watch_state', uid(1), uid(23)],
+      ['watch_state', uid(1), uid(25)],
+      ['watch_state', uid(1), uid(27)],
+    ),
+  );
+  await until(() => expect(marks('Antenna')).toHaveLength(0));
+  await until(() => expect(marks('Orbit')).toHaveLength(0));
 }, 30000);
