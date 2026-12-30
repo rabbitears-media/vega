@@ -4,6 +4,7 @@
 // model keeps the lobby: who is here, joining and leaving, and the start.
 import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {ApiError, ok, type Api} from '@rabbit-ears/core';
+import {follow as followLive} from '@rabbit-ears/core/live';
 import {
   join,
   listed,
@@ -391,6 +392,7 @@ export class TogetherBannerModel {
   private open: Together[] = [];
   private dismissed = new Set<string>();
   private listeners = new Set<() => void>();
+  private drawn = '';
 
   constructor(private o: {api: Api; profileId: string}) {}
 
@@ -424,6 +426,16 @@ export class TogetherBannerModel {
     this.pick();
   }
 
+  /** Lists now, then again on each Watch Together event and resync, until the function returned is called. */
+  follow(): () => void {
+    this.refresh();
+    return followLive(this.o.api, {
+      onEvents: (events) => {
+        if (!events.length || events.some((e) => e.kind === 'watch_together')) this.refresh();
+      },
+    });
+  }
+
   dismiss() {
     if (this.shown) this.dismissed.add(this.shown.id);
     this.pick();
@@ -441,7 +453,7 @@ export class TogetherBannerModel {
       return joined;
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
-      this.listeners.forEach((l) => l());
+      this.changed();
       return undefined;
     }
   }
@@ -451,6 +463,14 @@ export class TogetherBannerModel {
       (w) =>
         isOpen(w) && !this.dismissed.has(w.id) && !w.members.some((m) => m.thisDevice === true),
     );
+    this.changed();
+  }
+
+  /** Tells listeners only when what the banner draws changed, by value. */
+  private changed() {
+    const drawn = JSON.stringify([this.text, this.faces, this.error]);
+    if (drawn === this.drawn) return;
+    this.drawn = drawn;
     this.listeners.forEach((l) => l());
   }
 }

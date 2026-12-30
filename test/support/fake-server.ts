@@ -49,4 +49,10 @@ const json = (status: number, body: unknown) =>
     headers: {'Content-Type': 'application/json'},
   });
 
+/** A quiet event stream, for `GET /events`: the cursor at once, then held with nothing to tell. */
+export const quietEvents = (url: URL): Answer | Promise<Answer> =>
+  url.searchParams.has('after')
+    ? new Promise(() => {})
+    : {body: {cursor: '0', resync: false, events: []}};
+
 export const RANGES = {apiMin: '0.40.0', apiMax: '0.99.0', schemaMin: 1, schemaMax: 1};

@@ -6,7 +6,7 @@ import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {Stack} from '../src/ui/Shell';
-import {BASE, FakeServer} from './support/fake-server';
+import {BASE, FakeServer, quietEvents} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -38,7 +38,7 @@ function Grab() {
 
 async function draw() {
   const replica = await fixture.v1(undefined, true);
-  const server = new FakeServer();
+  const server = new FakeServer().on('GET /events', quietEvents);
   server.on(`GET /profiles/${uid(0x65)}/home`, () => ({body: {rows: []}}));
   server.on('GET /watch-together', () => ({body: {items: []}}));
   const model = {

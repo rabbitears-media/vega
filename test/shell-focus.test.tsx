@@ -7,7 +7,7 @@ import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider} from '../src/ui/nav';
 import {Stack} from '../src/ui/Shell';
-import {BASE, FakeServer} from './support/fake-server';
+import {BASE, FakeServer, quietEvents} from './support/fake-server';
 import {askedFocus, trappingRow} from './support/focus';
 import {Fixture, account, sqlId, uid} from './support/fixture';
 import {takeMarkers} from './support/ready';
@@ -35,7 +35,7 @@ test('Dismiss with focus on it sends focus to the shown tab, then into its scree
     );
   });
   replica.profile = uid(1);
-  const server = new FakeServer();
+  const server = new FakeServer().on('GET /events', quietEvents);
   const at = '2026-01-01T00:00:00Z';
   server.on(`GET /profiles/${uid(1)}/home`, () => ({
     body: {

@@ -6,6 +6,7 @@ import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {PLATFORM} from '../src/app/link';
 import type {Together} from '../src/app/together';
+import {Shown} from '../src/ui/focus';
 import {Icon} from '../src/ui/icon';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
@@ -16,14 +17,19 @@ import {
   WaitingCard,
   useTogether,
 } from '../src/ui/screens/account';
-import {BASE, FakeServer} from './support/fake-server';
+import {BASE, FakeServer, quietEvents} from './support/fake-server';
 import {uid} from './support/fixture';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
 
 let server: FakeServer;
-beforeEach(() => (server = new FakeServer()));
+let app: AppModel;
+beforeEach(() => {
+  server = new FakeServer().on('GET /events', quietEvents);
+  app = {...model, api: server.api()} as unknown as AppModel;
+});
+afterEach(() => jest.useRealTimers());
 
 const member = (
   n: number,
@@ -81,15 +87,22 @@ function Pushed() {
   return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
 }
 
-const mount = (ui: React.ReactNode) =>
-  render(
-    <ModelContext.Provider value={{...model, api: server.api()} as unknown as AppModel}>
-      <NavProvider>
-        {ui}
-        <Pushed />
-      </NavProvider>
-    </ModelContext.Provider>,
-  );
+const wrap = (ui: React.ReactNode) => (
+  <ModelContext.Provider value={app}>
+    <NavProvider>
+      {ui}
+      <Pushed />
+    </NavProvider>
+  </ModelContext.Provider>
+);
+
+const mount = (ui: React.ReactNode) => render(wrap(ui));
+
+/** As the app is hidden or shown again. */
+const showing = (shown: boolean, ui: React.ReactNode) =>
+  wrap(<Shown.Provider value={shown}>{ui}</Shown.Provider>);
+
+const asked = (path: string) => server.paths('GET').filter((p) => p === path).length;
 
 function Details({itemId}: {itemId: number}) {
   const t = useTogether(uid(itemId));
@@ -178,6 +191,22 @@ test('a video’s banner opens the video, and Dismiss hides it', async () => {
   expect(await screen.findByText('Helga is in a Watch Together for A talk.')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Dismiss'));
   await waitFor(() => expect(screen.queryByTestId('together-banner')).toBeNull());
+});
+
+test('a hidden banner asks nothing, and lists once on showing again', async () => {
+  server.on('GET /watch-together', () => ({body: {items: [together(26)]}}));
+  const {rerender} = render(showing(false, <TogetherBanner />));
+  await act(() => new Promise((r) => setTimeout(r, 50)));
+  expect(server.sent).toEqual([]);
+  rerender(showing(true, <TogetherBanner />));
+  expect(await screen.findByText('Helga is in a Watch Together for Dune.')).toBeTruthy();
+  await waitFor(() => expect(asked('/events')).toBe(2));
+  expect(asked('/watch-together')).toBe(1);
+  rerender(showing(false, <TogetherBanner />));
+  await act(() => new Promise((r) => setTimeout(r, 50)));
+  expect([asked('/watch-together'), asked('/events')]).toEqual([1, 2]);
+  rerender(showing(true, <TogetherBanner />));
+  await waitFor(() => expect(asked('/watch-together')).toBe(2));
 });
 
 test('Leave, End for All and Keep Watching are the leaving dialog’s three ways out', () => {

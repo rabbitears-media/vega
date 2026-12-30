@@ -8,7 +8,7 @@ import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {Stack} from '../src/ui/Shell';
 import {MusicPlayerContext} from '../src/ui/screens/music/context';
-import {BASE, FakeServer} from './support/fake-server';
+import {BASE, FakeServer, quietEvents} from './support/fake-server';
 import {uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -37,7 +37,7 @@ function Push({route}: {route: string}) {
 }
 
 function draw(route: string, state: MusicState) {
-  const server = new FakeServer();
+  const server = new FakeServer().on('GET /events', quietEvents);
   server.on('GET /watch-together', () => ({body: {items: []}}));
   const model = {
     api: server.api(),

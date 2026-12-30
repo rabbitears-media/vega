@@ -3,7 +3,15 @@
 // that offers one this device is not in; and the parts the player draws.
 import {PLAY_TOGETHER, WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {HOLD_DETAILS, type HoldRow} from '@rabbit-ears/core/together';
-import React, {useEffect, useMemo, useReducer, useRef, useState, type ReactNode} from 'react';
+import React, {
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {Image, Text, View} from 'react-native';
 import {
   TogetherBannerModel,
@@ -13,7 +21,7 @@ import {
   type Together,
 } from '../../../app/together';
 import {playRoute} from '../../../app/watch';
-import {Button, FocusRow} from '../../focus';
+import {Button, FocusRow, Shown} from '../../focus';
 import {Icon} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
@@ -151,10 +159,11 @@ export function MemberNotice({text}: {text: string}) {
   );
 }
 
-/** The banner model for the active profile, asked again every 15 seconds while it shows. */
+/** The banner model for the active profile, following Watch Together events while the app shows. */
 function useTogetherBanner(): TogetherBannerModel | undefined {
   const model = useModel();
   const profileId = model.profile?.id;
+  const shown = useContext(Shown);
   const banner = useMemo(
     () => (profileId ? new TogetherBannerModel({api: model.api, profileId}) : undefined),
     [model, profileId],
@@ -163,13 +172,11 @@ function useTogetherBanner(): TogetherBannerModel | undefined {
   useEffect(() => {
     if (!banner) return;
     const off = banner.subscribe(redraw);
-    banner.refresh();
-    const timer = setInterval(() => banner.refresh(), 15000);
     return () => {
       off();
-      clearInterval(timer);
     };
   }, [banner]);
+  useEffect(() => (banner && shown ? banner.follow() : undefined), [banner, shown]);
   return banner;
 }
 
