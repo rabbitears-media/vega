@@ -13,7 +13,7 @@ import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
 import {TogetherBanner} from './screens/account/together';
-import {MusicPlayerContext, useMusicSelect} from './screens/music/context';
+import {MusicPlayerContext, useMusicPlayer, useMusicSelect} from './screens/music/context';
 import {NowPlayingChip} from './screens/music/parts';
 import {color} from '@rabbit-ears/core/data';
 import {Icon} from './icon';
@@ -122,9 +122,11 @@ export function Stack() {
     covered.current = !!top;
   }, [top, shown.key]);
   const Screen = top && ROUTES[top.name];
+  const music = useMusicPlayer();
   return (
     <View style={styles.page}>
-      <RemoteKeys />
+      {/* The video player hears its own keys. */}
+      <RemoteKeys rest={top?.name === 'player' ? undefined : (key) => musicKey(music, key)} />
       {top?.name === 'player' ? null : (
         // Above the screen, as on Apple TV, not over its top bar.
         <TogetherBanner onLeave={top ? undefined : () => setReclaim(true)} />
@@ -165,6 +167,17 @@ export function Stack() {
       {Screen ? <Screen params={top.params ?? {}} /> : null}
     </View>
   );
+}
+
+/**
+ * A media key no control took goes to the music while it has a song, as on the other TV
+ * clients; a station takes none.
+ */
+function musicKey(player: MusicPlayer | undefined, key: string) {
+  if (!player?.state.song || player.state.station) return;
+  if (key === 'playpause') player.toggle();
+  else if (key === 'skip_forward' || key === 'forward') player.next();
+  else if (key === 'skip_backward' || key === 'rewind') player.previous();
 }
 
 /**
