@@ -4,7 +4,7 @@
 // model keeps the lobby: who is here, joining and leaving, and the start.
 import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {ApiError, ok, type Api} from '@rabbit-ears/core';
-import {follow as followLive} from '@rabbit-ears/core/live';
+import {follow as followLive, type LiveEvent} from '@rabbit-ears/core/live';
 import {
   join,
   listed,
@@ -28,7 +28,7 @@ const inIt = (wt: Together, me: string) => wt.members.some((m) => mine(m, me));
 /** A member as the lobby names them: this device as You, else as core names them. */
 const called = (m: Member, me: string) => (mine(m, me) ? 'You' : named(m, me));
 
-/** A held read stays open this long at most before the server answers unchanged. */
+/** The wait before a list that failed is asked again. */
 const POLL_MS = 5000;
 /** A viewer that closes and comes back within this keeps its place, as a player rebuilt in place does. */
 const GRACE_MS = 500;
@@ -65,6 +65,8 @@ export class TogetherModel {
   /** Bumped to stop the poll: only the loop started with the latest value goes on. */
   private generation = 0;
   private abort: AbortController | undefined;
+  /** Ends the poll's wait for an event; set while it waits. */
+  private wake: (() => void) | undefined;
   private startRequested = false;
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private sleep: (ms: number) => Promise<void>;
@@ -147,8 +149,11 @@ export class TogetherModel {
       : undefined;
   }
 
-  /** Lists the title's open ones, taking this device's own as current and another as the invite. */
-  async refresh(): Promise<void> {
+  /**
+   * Lists the title's open ones, taking this device's own as current and
+   * another as the invite; whether the server answered.
+   */
+  async refresh(): Promise<boolean> {
     try {
       const page = await ok(
         this.o.api.GET('/watch-together', {params: {query: {itemId: this.o.itemId}}}),
@@ -159,8 +164,9 @@ export class TogetherModel {
       if (mineNow) this.receive(mineNow);
       this.invite = this.current ? undefined : found.find((w) => !inIt(w, this.o.profileId));
       if (this.offer !== before) this.changed();
+      return true;
     } catch {
-      // Listed again at the next poll.
+      return false;
     }
   }
 
@@ -263,22 +269,41 @@ export class TogetherModel {
     this.running = false;
     this.generation++;
     this.abort?.abort();
+    this.wake?.();
   }
 
-  /** Lists the title until this device is in one, then reads it for each change. */
+  /**
+   * Lists the title at once, and again on each Watch Together event on it and
+   * each resync, until this device is in one; then reads it for each change.
+   */
   private async poll(generation: number) {
     const on = () => generation === this.generation;
-    while (on()) {
-      if (!this.current) {
-        await this.refresh();
-        if (on()) await this.sleep(POLL_MS);
-      } else {
-        const version = this.current.version;
-        const began = Date.now();
-        const answered = await this.read(true);
-        if (on() && this.current?.version === version && !(answered && Date.now() - began >= 1000))
-          await this.sleep(1000);
+    let stale = true;
+    const stop = listen(this.o.api, (events) => {
+      const onTitle = events.some((e) => e.kind === 'watch_together' && e.itemId === this.o.itemId);
+      if (events.length && !onTitle) return;
+      stale = true;
+      this.wake?.();
+    });
+    try {
+      while (on()) {
+        if (this.current) {
+          const version = this.current.version;
+          const began = Date.now();
+          const answered = await this.read(true);
+          if (
+            on() &&
+            this.current?.version === version &&
+            !(answered && Date.now() - began >= 1000)
+          )
+            await this.sleep(1000);
+        } else if (stale) {
+          stale = !(await this.refresh());
+          if (stale && on()) await this.sleep(POLL_MS);
+        } else await new Promise<void>((resolve) => (this.wake = resolve));
       }
+    } finally {
+      stop();
     }
   }
 
@@ -347,6 +372,7 @@ export class TogetherModel {
     }
     if (before?.id === next.id) this.heardLeaving(before, next);
     this.current = next;
+    this.wake?.();
     this.invite = undefined;
     this.ending = undefined;
     if (next.playing || next.hold) this.start(next);
@@ -395,6 +421,27 @@ function kept<T>(cache: WeakMap<Api, Map<string, T>>, api: Api, key: string, mak
   let model = onApi.get(key);
   if (!model) onApi.set(key, (model = make()));
   return model;
+}
+
+/** Each server client's one follow of its events, open while one listens. */
+const follows = new WeakMap<
+  Api,
+  {listeners: Set<(events: LiveEvent[]) => void>; stop?: () => void}
+>();
+
+/** Hears each batch of the server's events, as `follow` tells them, until the function returned is called. */
+function listen(api: Api, listener: (events: LiveEvent[]) => void): () => void {
+  const shared = follows.get(api) ?? {listeners: new Set()};
+  follows.set(api, shared);
+  shared.listeners.add(listener);
+  shared.stop ??= followLive(api, {
+    onEvents: (events) => shared.listeners.forEach((l) => l(events)),
+  });
+  return () => {
+    if (!shared.listeners.delete(listener) || shared.listeners.size) return;
+    shared.stop?.();
+    shared.stop = undefined;
+  };
 }
 
 /** One model per title and profile on a server client, shared by the screens that show it. */
@@ -456,10 +503,8 @@ export class TogetherBannerModel {
   /** Lists now, then again on each Watch Together event and resync, until the function returned is called. */
   follow(): () => void {
     this.refresh();
-    return followLive(this.o.api, {
-      onEvents: (events) => {
-        if (!events.length || events.some((e) => e.kind === 'watch_together')) this.refresh();
-      },
+    return listen(this.o.api, (events) => {
+      if (!events.length || events.some((e) => e.kind === 'watch_together')) this.refresh();
     });
   }
 

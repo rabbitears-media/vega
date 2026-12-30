@@ -2,7 +2,7 @@
 // other profiles the server lets Avery see, and it names no one else.
 import {TogetherBannerModel, TogetherModel, type Together} from '../src/app/together';
 import {PLATFORM} from '../src/app/link';
-import {FakeServer} from './support/fake-server';
+import {FakeServer, quietEvents} from './support/fake-server';
 import {uid} from './support/fixture';
 
 let server: FakeServer;
@@ -52,6 +52,28 @@ const together = (extra: Partial<Together> = {}): Together =>
 const mine = (n = 1) => member(n, 'Avery', {thisDevice: true});
 
 const model = () => new TogetherModel({api: server.api(), itemId: uid(20), profileId: uid(1)});
+
+/** The title's lists, with `itemId`, and the banner's, without. */
+const lists = () => server.sent.filter((s) => s.method === 'GET' && s.path === '/watch-together');
+const listed = () => lists().filter((s) => s.query.has('itemId')).length;
+
+/** `GET /events` answering the cursor at once, then holding each poll until heard tells it a batch. */
+function eventStream() {
+  let tell: (a: {body: unknown}) => void = () => {};
+  server.on('GET /events', (url) =>
+    url.searchParams.has('after')
+      ? new Promise((r) => (tell = r))
+      : {body: {cursor: '0', resync: false, events: []}},
+  );
+  const polls = () => server.paths('GET').filter((p) => p === '/events').length;
+  const heard = async (events: unknown[], resync = false) => {
+    tell({body: {cursor: String(polls()), resync, events}});
+    await jest.advanceTimersByTimeAsync(0);
+  };
+  return {polls, heard};
+}
+
+const opened = (itemId: string) => ({kind: 'watch_together', change: 'opened', itemId});
 
 test('an open one this device is not in is an invite that says whom to join', async () => {
   server.on('GET /watch-together', () => ({body: {items: [together()]}}));
@@ -259,7 +281,10 @@ test('the profile’s own other device is named by its device, and lists beside 
 test('a screen that shows it keeps it current, and the last to close leaves after a moment', async () => {
   server.on('GET /watch-together', () => ({body: {items: [together()]}}));
   server.on('POST /watch-together', () => ({status: 201, body: together({members: [mine()]})}));
+  // A member's held read, which nothing changes.
+  server.on(`GET /watch-together/${uid(50)}`, () => new Promise(() => {}));
   server.on(`DELETE /watch-together/${uid(50)}`, () => ({status: 204}));
+  server.on('GET /events', quietEvents);
   const t = new TogetherModel({
     api: server.api(),
     itemId: uid(20),
@@ -282,40 +307,96 @@ test('a screen that shows it keeps it current, and the last to close leaves afte
   expect(server.sent.at(-1)!.method).toBe('DELETE');
 });
 
-test('a screen reopened just after it closed polls once over, and a closed one asks nothing more', async () => {
+test('details list the title once, then only on a Watch Together event on it or a resync', async () => {
   server.on('GET /watch-together', () => ({body: {items: []}}));
+  const {heard} = eventStream();
+  model().acquire();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(listed()).toBe(1);
+  await jest.advanceTimersByTimeAsync(15000);
+  await heard([opened(uid(21)), {kind: 'playback', change: 'started', itemId: uid(20)}]);
+  expect(listed()).toBe(1);
+  await heard([opened(uid(20))]);
+  expect(listed()).toBe(2);
+  await heard([], true);
+  expect(listed()).toBe(3);
+});
+
+test('a list that fails is asked again after a wait, as no event may come', async () => {
+  let up = false;
+  server.on('GET /watch-together', () =>
+    up ? {body: {items: [together()]}} : {status: 503, body: {code: 'unavailable', message: ''}},
+  );
+  eventStream();
   const t = model();
-  const asked = () => server.paths('GET').length;
+  t.acquire();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(listed()).toBe(1);
+  up = true;
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(listed()).toBe(2);
+  expect(t.joinLabel).toBe('Join Helga');
+  await jest.advanceTimersByTimeAsync(15000);
+  expect(listed()).toBe(2);
+});
+
+test('the banner and the details on one server client share one event poll', async () => {
+  server.on('GET /watch-together', () => ({body: {items: []}}));
+  const {heard, polls} = eventStream();
+  const api = server.api();
+  const stopBanner = new TogetherBannerModel({api, profileId: uid(1)}).follow();
+  const release = new TogetherModel({api, itemId: uid(20), profileId: uid(1)}).acquire();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(polls()).toBe(2);
+  await heard([opened(uid(20))]);
+  expect([lists().length - listed(), listed()]).toEqual([2, 2]);
+  stopBanner();
+  await heard([opened(uid(20))]);
+  expect([lists().length - listed(), listed()]).toEqual([2, 3]);
+  release();
+  await jest.advanceTimersByTimeAsync(600);
+  const closed = polls();
+  await heard([opened(uid(20))]);
+  expect([listed(), polls()]).toEqual([3, closed]);
+});
+
+test('a screen reopened just after it closed lists once over, and a closed one asks nothing more', async () => {
+  server.on('GET /watch-together', () => ({body: {items: []}}));
+  const {heard, polls} = eventStream();
+  const t = model();
   t.acquire()();
-  // Past the grace, while the first poll still sleeps.
+  // Past the grace, while the first waits for an event.
   await jest.advanceTimersByTimeAsync(600);
   const release = t.acquire();
   await jest.advanceTimersByTimeAsync(0);
-  const from = asked();
-  await jest.advanceTimersByTimeAsync(14000);
-  expect(asked() - from).toBe(2);
+  const from = listed();
+  await heard([opened(uid(20))]);
+  expect(listed() - from).toBe(1);
   release();
   await jest.advanceTimersByTimeAsync(600);
-  const closed = asked();
+  const closed = [listed(), polls()];
+  await heard([opened(uid(20))]);
   await jest.advanceTimersByTimeAsync(20000);
-  expect(asked()).toBe(closed);
+  expect([listed(), polls()]).toEqual(closed);
 });
 
 test('nothing is asked while the screen is hidden, and it lists at once on showing again', async () => {
   server.on('GET /watch-together', () => ({body: {items: []}}));
+  const {heard, polls} = eventStream();
   const t = model();
-  const asked = () => server.paths('GET').length;
   t.acquire();
   await jest.advanceTimersByTimeAsync(0);
-  expect(asked()).toBe(1);
+  expect(listed()).toBe(1);
   const resume = t.pause();
+  const hidden = polls();
+  await heard([opened(uid(20))]);
   await jest.advanceTimersByTimeAsync(30000);
-  expect(asked()).toBe(1);
+  expect([listed(), polls()]).toEqual([1, hidden]);
   resume();
   await jest.advanceTimersByTimeAsync(0);
-  expect(asked()).toBe(2);
+  expect(listed()).toBe(2);
   await jest.advanceTimersByTimeAsync(5000);
-  expect(asked()).toBe(3);
+  expect(listed()).toBe(2);
 });
 
 test('an attached player is the only poll, and the lobby is read again at once when it detaches', async () => {
@@ -430,37 +511,26 @@ test('the banner redraws only when what it shows changes', async () => {
 
 test('the banner asks on following, then only on a Watch Together event or a resync, until stopped', async () => {
   server.on('GET /watch-together', () => ({body: {items: [together({id: uid(52)})]}}));
-  let tell: (a: {body: unknown}) => void = () => {};
-  server.on('GET /events', (url) =>
-    url.searchParams.has('after')
-      ? new Promise((r) => (tell = r))
-      : {body: {cursor: '0', resync: false, events: []}},
-  );
-  const listed = () => server.paths('GET').filter((p) => p === '/watch-together').length;
-  const polls = () => server.paths('GET').filter((p) => p === '/events').length;
-  const heard = async (events: unknown[], resync = false) => {
-    tell({body: {cursor: String(polls()), resync, events}});
-    await jest.advanceTimersByTimeAsync(0);
-  };
+  const {heard, polls} = eventStream();
   const b = banner();
   const stop = b.follow();
   await jest.advanceTimersByTimeAsync(0);
-  expect(listed()).toBe(1);
+  expect(lists().length).toBe(1);
   expect(b.shown?.id).toBe(uid(52));
   expect(polls()).toBe(2);
   await heard([{kind: 'playback', change: 'started', itemId: uid(20)}]);
-  expect(listed()).toBe(1);
+  expect(lists().length).toBe(1);
   await heard([{kind: 'watch_together', change: 'joined', watchTogetherId: uid(52)}]);
-  expect(listed()).toBe(2);
+  expect(lists().length).toBe(2);
   await heard([], true);
-  expect(listed()).toBe(3);
+  expect(lists().length).toBe(3);
   // Nothing is asked over 15 seconds of quiet.
   await jest.advanceTimersByTimeAsync(15000);
-  expect(listed()).toBe(3);
+  expect(lists().length).toBe(3);
   stop();
   const stopped = polls();
   await heard([{kind: 'watch_together', change: 'ended', watchTogetherId: uid(52)}]);
-  expect([listed(), polls()]).toEqual([3, stopped]);
+  expect([lists().length, polls()]).toEqual([3, stopped]);
 });
 
 test('dismissing a banner moves to the next, and none left hides it', async () => {

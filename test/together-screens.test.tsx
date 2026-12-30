@@ -102,6 +102,9 @@ const mount = (ui: React.ReactNode) => render(wrap(ui));
 const showing = (shown: boolean, ui: React.ReactNode) =>
   wrap(<Shown.Provider value={shown}>{ui}</Shown.Provider>);
 
+/** A member's held read, which nothing changes while the test runs. */
+const held = () => new Promise<never>(() => {});
+
 const asked = (path: string) => server.paths('GET').filter((p) => p === path).length;
 
 function Details({itemId}: {itemId: number}) {
@@ -118,6 +121,7 @@ test('details offers Join naming the earliest member, under the usual actions', 
   server.on(`POST /watch-together/${uid(71)}/join`, () => ({
     body: together(21, {members: [member(2, 'Helga'), me], version: 2}),
   }));
+  server.on(`GET /watch-together/${uid(71)}`, held);
   mount(<Details itemId={21} />);
   expect(screen.getByText('Play')).toBeTruthy();
   const join = await screen.findByLabelText('Join Helga');
@@ -139,6 +143,7 @@ test('the lobby lists only those the server names, and Play together and Leave a
     body: {...lobby, playing: true, started: true, version: 2},
   }));
   server.on(`DELETE /watch-together/${uid(72)}`, () => ({status: 204}));
+  server.on(`GET /watch-together/${uid(72)}`, held);
   mount(<Details itemId={22} />);
   expect(await screen.findByTestId('lobby-member-1')).toBeTruthy();
   expect(screen.queryByTestId('lobby-member-2')).toBeNull();
