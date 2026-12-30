@@ -22,8 +22,8 @@ import {TabViewsContext} from './tab-view';
 import {colors, sheet} from './theme';
 import {useReady} from './ready';
 
-/** The library kinds the household has, as the replica holds them. */
-function useLibraryKinds(): Set<string> | undefined {
+/** The library kinds the household has, as the replica holds them; the same set until they change. */
+export function useLibraryKinds(): Set<string> | undefined {
   const model = useModel();
   const replica = model.session?.replica;
   const [kinds, setKinds] = useState<Set<string>>();
@@ -32,7 +32,12 @@ function useLibraryKinds(): Set<string> | undefined {
     const read = () =>
       replica
         .read((db) => db.all('SELECT DISTINCT kind FROM library'))
-        .then((rows) => setKinds(new Set(rows.map((r) => String(r.kind)))))
+        .then((rows) => {
+          const next = rows.map((r) => String(r.kind));
+          setKinds((k) =>
+            k?.size === next.length && next.every((n) => k.has(n)) ? k : new Set(next),
+          );
+        })
         .catch(() => {});
     read();
     return replica.subscribe((g) => g === 'library' && read());

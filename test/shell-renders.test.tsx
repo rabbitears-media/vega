@@ -1,13 +1,13 @@
 // What the shell draws again over Ada's (101) seeded replica: Home stands in for every tab's
 // screen, saying whether it is shown each time it is drawn.
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
-import React from 'react';
+import {act, fireEvent, render, renderHook, screen, waitFor} from '@testing-library/react-native';
+import React, {type ReactNode} from 'react';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider} from '../src/ui/nav';
-import {Stack} from '../src/ui/Shell';
+import {Stack, useLibraryKinds} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {Visibility} from './support/shown';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -83,4 +83,27 @@ test('moving along the bar draws again only the tabs it shows and hides', async 
   await focus('movies');
   await blur('movies');
   expect(mockDrawn).toEqual([false]);
+});
+
+test('a library change that leaves the kinds as they were keeps the tabs as they are', async () => {
+  const replica = await fixture.v1(undefined, true);
+  const model = modelOf(replica);
+  const {result} = renderHook(() => useLibraryKinds(), {
+    wrapper: ({children}: {children: ReactNode}) => (
+      <ModelContext.Provider value={model}>{children}</ModelContext.Provider>
+    ),
+  });
+  await waitFor(() => expect(result.current).toBeDefined());
+  const first = result.current!;
+  expect([...first].sort()).toEqual(['movies', 'music', 'tv', 'youtube']);
+  await act(() => poke(replica, async () => 0, ['library', uid(1)]));
+  await act(() => replica.read(async () => {}));
+  expect(result.current).toBe(first);
+  await act(() =>
+    poke(replica, (db) => db.run(`DELETE FROM library WHERE id = ${sqlId(4)}`), [
+      'library',
+      uid(4),
+    ]),
+  );
+  await waitFor(() => expect([...result.current!].sort()).toEqual(['movies', 'music', 'tv']));
 });
