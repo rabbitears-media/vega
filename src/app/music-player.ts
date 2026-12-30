@@ -494,8 +494,11 @@ export class MusicPlayer {
   }
 
   private async finish() {
-    await this.endSession();
+    // endSession lets go of the session and takes its position before its first await, so the
+    // output stops at once rather than once the server answers.
+    const ending = this.endSession();
     await this.o.output.stop();
+    await ending;
     this.playing = false;
     this.loading = false;
     this.starting = false;

@@ -418,6 +418,24 @@ test('stop ends the session and empties the queue; a start that finishes after i
   expect(sent('DELETE', `/playback/sessions/${uid(950)}`)).toHaveLength(1);
 });
 
+test('stop silences the song before the server answers its session end, ending it where it was', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  audio.emit({kind: 'playing', positionMs: 7000, durationMs: 60000});
+  let answer!: () => void;
+  server.on(
+    `DELETE /playback/sessions/${uid(901)}`,
+    () => new Promise((r) => (answer = () => r({status: 204}))),
+  );
+  const stopping = p.stop();
+  await flush();
+  expect(audio.calls.at(-1)).toBe('stop');
+  answer();
+  await stopping;
+  expect(sent('DELETE', /sessions\//)[0].query.get('positionMs')).toBe('7000');
+  expect(p.state).toMatchObject({song: undefined, active: false, playing: false});
+});
+
 test('subscribers hear each change until they let go', async () => {
   const p = player();
   const heard: string[] = [];
