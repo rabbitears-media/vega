@@ -82,6 +82,7 @@ export class AppModel {
   private token: string | undefined;
   private client: Api | undefined;
   private listeners = new Set<() => void>();
+  private background = false;
   /** Proves answers by the server's id in the kept Me, which sign-in and each read of /me keep. */
   private check = new ServerCheck({
     fetch: (req) => this.send(req),
@@ -302,6 +303,17 @@ export class AppModel {
     this.changed();
   }
 
+  /**
+   * The platform put the app in the background, or brought it back: sync
+   * waits on no doorbell there, and catches up once back.
+   */
+  setBackground(background: boolean) {
+    if (background === this.background) return;
+    this.background = background;
+    if (background) this.session?.engine.suspend();
+    else this.session?.engine.resume();
+  }
+
   /** Reports e, and shows message when given. */
   fail(context: string, e: unknown, message?: string) {
     this.o.reporter.report(context, e);
@@ -349,6 +361,7 @@ export class AppModel {
       notice: (m) => this.tell(m),
       report: (c, e) => this.o.reporter.report(c, e),
     });
+    if (this.background) this.session.engine.suspend();
   }
 
   /**

@@ -5,6 +5,7 @@ import {Reporter} from '@rabbit-ears/core/report';
 import {ProfileMemory} from '../src/app/account';
 import {AppModel, type Storage} from '../src/app/model';
 import {findServer} from '../src/app/server';
+import {SyncEngine} from '../src/sync/engine';
 import {APP_VERSION, CLIENT_NAME} from '../src/app/version';
 import {API_VERSION} from '../src/sync/version';
 import {BASE, FakeServer, RANGES} from './support/fake-server';
@@ -148,6 +149,27 @@ test('choosing a profile is remembered, and a launch that remembers continues as
   await launch.start();
   expect(launch.phase).toEqual({kind: 'browsing'});
   expect(launch.profile?.id).toBe(uid(1));
+});
+
+test('in the background no session waits on the doorbell, one opened there included', async () => {
+  const suspend = jest.spyOn(SyncEngine.prototype, 'suspend');
+  const resume = jest.spyOn(SyncEngine.prototype, 'resume');
+  try {
+    const m = model();
+    await m.signedIn(found, {token: 't', me: me() as never, households: []});
+    m.setBackground(true);
+    m.setBackground(true);
+    expect(suspend.mock.contexts).toEqual([m.session!.engine]);
+    m.setBackground(false);
+    expect(resume.mock.contexts).toEqual([m.session!.engine]);
+    m.setBackground(true);
+    await m.clearLocalData();
+    expect(suspend.mock.contexts.at(-1)).toBe(m.session!.engine);
+    expect(suspend).toHaveBeenCalledTimes(3);
+  } finally {
+    suspend.mockRestore();
+    resume.mockRestore();
+  }
 });
 
 test('refreshing the profile reads /me again and points the active profile at its new entry', async () => {

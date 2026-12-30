@@ -53,7 +53,10 @@ export class SyncEngine {
 
   private pass: Promise<void> | undefined;
   private stopped = false;
+  private suspended = false;
   private abort = new AbortController();
+  /** The doorbell's poll in flight. */
+  private polling: AbortController | undefined;
   private wakers = new Set<() => void>();
 
   constructor(private o: EngineOptions) {}
@@ -94,23 +97,36 @@ export class SyncEngine {
     this.wakers.forEach((w) => w());
   }
 
+  /** The app went to the background: the doorbell's poll ends, and none is waited on until resume. */
+  suspend() {
+    this.suspended = true;
+    this.polling?.abort();
+  }
+
+  /** Back in the foreground: a follow catches up once, then waits on the doorbell again. */
+  resume() {
+    this.suspended = false;
+    this.wake();
+  }
+
   /**
    * Catches up, then again on each ring of the server's doorbell, until
    * stopped or unsupported. Only the server's own unauthorized, in its error
    * format, stops it, signing the device out. Any other failure, a refusal or
    * a proxy's 401 among them, is tried again after a wait that doubles up to LONGEST_WAIT,
    * cut short by wake; `device_locked` comes of a pass begun at Who's
-   * watching until a profile is picked.
+   * watching until a profile is picked. Suspended, it waits for resume.
    */
   async follow(): Promise<void> {
     let wait = FIRST_WAIT;
     while (!this.stopped) {
       try {
+        await this.foreground();
         await this.catchUp();
         if (this.unsupported) return;
         wait = FIRST_WAIT;
         let rang = false;
-        while (!this.stopped && !rang) rang = await this.rang();
+        while (!this.stopped && !this.suspended && !rang) rang = await this.rang();
       } catch (e) {
         if (this.stopped) return;
         if (e instanceof ApiError && e.code === 'unauthorized') {
@@ -180,9 +196,10 @@ export class SyncEngine {
     });
   }
 
-  /** Whether the doorbell rang; not when it went unanswered for DOORBELL_LIMIT. */
+  /** Whether the doorbell rang; not when it went unanswered for DOORBELL_LIMIT or was let go. */
   private async rang(): Promise<boolean> {
     const poll = new AbortController();
+    this.polling = poll;
     const abort = () => poll.abort();
     this.abort.signal.addEventListener('abort', abort);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -197,16 +214,28 @@ export class SyncEngine {
           }),
         ).then((bell) => bell.changed),
         new Promise<boolean>((resolve) => {
-          timer = setTimeout(() => {
-            poll.abort();
-            resolve(false);
-          }, DOORBELL_LIMIT);
+          poll.signal.addEventListener('abort', () => resolve(false));
+          timer = setTimeout(() => poll.abort(), DOORBELL_LIMIT);
         }),
       ]);
     } finally {
       clearTimeout(timer);
+      this.polling = undefined;
       this.abort.signal.removeEventListener('abort', abort);
     }
+  }
+
+  /** Resolves in the foreground, or once stopped. */
+  private foreground(): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const done = () => {
+        if (this.suspended && !this.stopped) return;
+        this.wakers.delete(done);
+        resolve();
+      };
+      this.wakers.add(done);
+      done();
+    });
   }
 
   private async adopt(schema: number) {

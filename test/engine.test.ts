@@ -367,6 +367,71 @@ test('a doorbell unanswered for 35 s is let go as not rung, leaving no timer', a
   }
 });
 
+// Vega pauses a backgrounded app's timers, and its long poll would only be lost to a sleep.
+test('follow waits on no doorbell in the background, and catches up once back', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  let signedOut = false;
+  server.queue('GET /sync/changes', diff(600), diff(601), {
+    status: 401,
+    body: {code: 'unauthorized', message: 'no'},
+  });
+  const polls: Request[] = [];
+  server.on('GET /sync/version', () =>
+    polls.length === 1 ? new Promise(() => {}) : {body: {changed: true, ranges: RANGES}},
+  );
+  const e = new SyncEngine({
+    replica,
+    api: createApi({
+      baseUrl: BASE + API_BASE,
+      fetch: (req) => {
+        if (req.url.includes('/sync/version')) polls.push(req);
+        return server.fetch(req);
+      },
+    }),
+    flush: async () => {},
+    signOut: async () => {
+      signedOut = true;
+    },
+    snapshot: async () => {},
+    sleep: async () => {},
+  });
+  const ticks = async (n: number) => {
+    for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+  };
+  const following = e.follow();
+  for (let i = 0; i < 500 && polls.length < 1; i++) await ticks(1);
+  e.suspend();
+  await ticks(50);
+  expect(polls[0].signal.aborted).toBe(true);
+  expect(server.paths()).toEqual(['/sync/changes', '/sync/version']);
+  e.resume();
+  await following;
+  expect(signedOut).toBe(true);
+  expect(server.paths()).toEqual([
+    '/sync/changes',
+    '/sync/version',
+    '/sync/changes',
+    '/sync/version',
+    '/sync/changes',
+  ]);
+});
+
+test('a resume after stop starts nothing', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  server.queue('GET /sync/changes', diff(600));
+  const e = engine(replica);
+  e.suspend();
+  const following = e.follow();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(server.paths()).toEqual([]);
+  e.stop();
+  e.resume();
+  await following;
+  expect(server.paths()).toEqual([]);
+});
+
 test('the queue’s writes reach the replica at once and the server as a replayed batch', async () => {
   const replica = await fixture.open();
   await replica.adopt(fixture.served());
