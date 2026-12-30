@@ -34,11 +34,13 @@ export function AddToPlaylist(p: {target: AddTarget; onClose: () => void}) {
   const [asking, setAsking] = useState<{playlist: Playlist; editions: Edition[]}>();
   const profile = model.profile!;
 
+  // Keyed on who the profile is, not its object, which every /me read replaces.
+  const {id, kind} = profile;
   useEffect(() => {
-    editablePlaylists(model.api, profile, p.target.kind)
+    editablePlaylists(model.api, {id, kind}, p.target.kind)
       .then(setPlaylists)
       .catch(() => setError('Couldn’t reach your server.'));
-  }, [model, profile, p.target.kind]);
+  }, [model, id, kind, p.target.kind]);
 
   const add = async (playlist: Playlist, editionId?: string) => {
     try {

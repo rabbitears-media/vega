@@ -74,21 +74,24 @@ const GROUP_TINTS = ['#7fb0e8', '#f2b33d', '#c7c7cc'];
 
 /** The active profile's settings as the replica holds them, read again as it changes. */
 function useSettings(model: AppModel) {
-  const profile = model.profile;
+  // Keyed on who the profile is, not its object, which every /me read replaces.
+  const id = model.profile?.id;
+  const kind = model.profile?.kind;
   const replica = model.session?.replica;
   const [settings, setSettings] = useState<ProfileSettings>();
-  const reload = useCallback(
-    () =>
+  const reload = useCallback(() => {
+    const profile = model.profile;
+    return (
       profile &&
       readProfile(model, profile)
         .then(setSettings)
-        .catch((e) => model.fail('preferences.read', e)),
-    [model, profile],
-  );
+        .catch((e) => model.fail('preferences.read', e))
+    );
+  }, [model]);
   useEffect(() => {
     reload();
     return replica?.subscribe((g) => g === 'household' && reload());
-  }, [reload, replica]);
+  }, [reload, replica, id, kind]);
   return {settings, reload};
 }
 

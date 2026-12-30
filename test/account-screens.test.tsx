@@ -12,6 +12,7 @@ import {ActionQueue} from '../src/sync/queue';
 import type {SyncSession} from '../src/sync/session';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
+import * as accountApp from '../src/app/account';
 import {changelog} from '../src/app/account';
 import * as account from '../src/ui/screens/account';
 import * as parts from '../src/ui/screens/account/parts';
@@ -345,6 +346,25 @@ test('Settings: a focus move draws again only the rows it touches and registers 
     .filter((id) => !id.startsWith('preview-'));
   expect(redrawn.sort()).toEqual(['autoplay', 'skip-forward']);
   expect(registered.count).toBe(registrations);
+});
+
+test('Settings: a replaced profile object, the same profile, does not read the settings again', async () => {
+  const listeners = new Set<() => void>();
+  const {model} = await appModel(avery, {
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  });
+  const read = jest.spyOn(accountApp, 'readProfile');
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-playback'));
+  expect(await screen.findByText('Autoplay')).toBeTruthy();
+  read.mockClear();
+  model.profile = {...model.profile} as Profile;
+  act(() => listeners.forEach((l) => l()));
+  expect(screen.getByText('Autoplay')).toBeTruthy();
+  expect(read).not.toHaveBeenCalled();
 });
 
 test('Intros and Credits show only while the server finds them, for a kid too, and save at once', async () => {
