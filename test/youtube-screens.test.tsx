@@ -34,6 +34,7 @@ const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
 async function draw(ui: React.ReactElement, more?: (db: Db) => Promise<unknown>) {
   const {replica, queue, server, model: youtube} = await build(fixture);
   if (more) await poke(replica, more);
+  replica.profile = uid(1);
   const model = {
     api: server.api(),
     base: BASE,
@@ -97,6 +98,19 @@ test('the videos grid reads on a page at a time, appending each to those shown',
   expect(read.mock.calls.map(([q]) => [q?.offset ?? 0, q?.limit])).toEqual([[100, 100]]);
   const whole = (await youtube.videos({limit: 1000})).items;
   expect(grid().props.data).toEqual(whole);
+  read.mockRestore();
+}, 30000);
+
+test('a video shown marked watched changes in place, without reading the grid again', async () => {
+  const {youtube} = await draw(<YouTubeScreen />);
+  await screen.findByLabelText('Hush', {}, wait);
+  const read = jest.spyOn(YouTubeModel.prototype, 'videos');
+  const hush = () =>
+    screen.UNSAFE_getByType(FlatList).props.data.find((v: {id: string}) => v.id === uid(24));
+  expect(hush().watched).toBe(false);
+  await act(() => youtube.setWatched({id: uid(24)}, true));
+  await waitFor(() => expect(hush().watched).toBe(true), wait);
+  expect(read).not.toHaveBeenCalled();
   read.mockRestore();
 }, 30000);
 

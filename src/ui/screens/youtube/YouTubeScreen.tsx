@@ -1,5 +1,5 @@
 // The YouTube tab: every video the profile may browse, or its channels.
-import React, {useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {FlatList, ScrollView, View} from 'react-native';
 import {
   patchVideos,
@@ -14,7 +14,7 @@ import {useModel} from '../../model-context';
 import {useTabView} from '../../tab-view';
 import {gutter, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
-import {useLive} from '../lists/use-live';
+import {useLive, type Watch} from '../lists/use-live';
 import {ChannelTile, COLUMNS, Message, useYouTube, VideoTile} from './parts';
 
 type Show = 'videos' | 'channels' | ListView;
@@ -66,9 +66,9 @@ export function YouTubeScreen() {
     `${base}/${pages}`,
     {
       // Channels show unwatched counts; Videos only order or filter by watch state in these two cases.
-      watch: (v) => {
+      watch: (v): Watch => {
         if (view === 'channels' || unwatched || sort.sort === 'played') return 'aggregate';
-        const shown = new Set(v?.videos?.items.map((x) => x.id));
+        // Asked only after this render, when shown is set.
         return v ? (id) => shown.has(id) : undefined;
       },
       patch: async (replica, profileId, v, ids) => {
@@ -79,6 +79,7 @@ export function YouTubeScreen() {
     },
   );
   const videos = data?.videos;
+  const shown = useMemo(() => new Set(videos?.items.map((x) => x.id)), [videos?.items]);
   const channels = data?.channels?.filter((c) => !unwatched || c.unwatchedCount > 0);
   const empty = videos
     ? !videos.items.length && (unwatched ? 'No videos match.' : 'No videos yet.')
