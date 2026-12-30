@@ -200,6 +200,26 @@ test('a watch-row reload a whole load overtakes keeps nothing over that load’s
   expect(shown(home.rows)).toEqual(AS_NEWER);
 });
 
+test('an answer the same as the one kept is not kept again', async () => {
+  slowServer();
+  const replica = household();
+  const home = await model(replica);
+  const keep = jest.spyOn(await replica, 'keep');
+  await home.load();
+  await home.load();
+  expect(keep).toHaveBeenCalledTimes(1);
+  await home.reloadWatchRows();
+  await home.reloadWatchRows();
+  expect(keep).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(keep.mock.calls[1][1]).rows.map((r: HomeRow) => r.kind)).toEqual([
+    'continue_watching',
+    'recently_added',
+  ]);
+  await (await model(replica)).load();
+  await (await model(replica)).load();
+  expect(keep).toHaveBeenCalledTimes(3);
+});
+
 test('home shows the items of the rows it holds, and none else', async () => {
   server.queue(`GET /profiles/${uid(1)}/home`, {body: HOME});
   const home = await model();

@@ -234,6 +234,8 @@ export class HomeModel {
    * no patch of an older answer stands over it.
    */
   private whole = true;
+  /** The answer as last read from or written to the replica's queue. */
+  private keptText: string | undefined;
   private listeners = new Set<() => void>();
 
   constructor(private o: HomeOptions) {}
@@ -264,7 +266,7 @@ export class HomeModel {
       if (mine === this.loads) this.set(this.rows, true);
       return false;
     }
-    await this.o.replica.keep(this.key, JSON.stringify(fresh));
+    await this.keep(fresh);
     if (!(await this.show(mine, fresh))) return false;
     this.whole = false;
     return true;
@@ -296,7 +298,7 @@ export class HomeModel {
       patched.splice(at === -1 ? patched.length : at, 0, row);
     }
     const home = {...kept, rows: patched};
-    await this.o.replica.keep(this.key, JSON.stringify(home));
+    await this.keep(home);
     return this.show(mine, home);
   }
 
@@ -312,12 +314,19 @@ export class HomeModel {
   }
 
   private async kept(): Promise<Schemas['Home'] | undefined> {
-    const text = await this.o.replica.kept(this.key);
+    const text = (this.keptText = await this.o.replica.kept(this.key));
     try {
       return text ? JSON.parse(text) : undefined;
     } catch {
       return undefined;
     }
+  }
+
+  private async keep(home: Schemas['Home']) {
+    const text = JSON.stringify(home);
+    if (text === this.keptText) return;
+    this.keptText = text;
+    await this.o.replica.keep(this.key, text);
   }
 
   private async show(mine: number, home: Schemas['Home']): Promise<boolean> {
