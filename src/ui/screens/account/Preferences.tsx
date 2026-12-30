@@ -59,6 +59,16 @@ const ICONS: Record<Section, IconName> = {
   'whats-new': 'sparkles',
 };
 
+/**
+ * Reads /me for the avatar the server alone derives from useGravatar, once the
+ * queued save has reached it; /me answers with the old setting before.
+ */
+async function rereadAvatar(model: AppModel, patch: Patch) {
+  if (patch.useGravatar === undefined) return;
+  if (model.session && (await model.session.queue.flush()).kind !== 'done') return;
+  await model.refreshProfile();
+}
+
 /** The glyph color of each group of sections, in order. */
 const GROUP_TINTS = ['#7fb0e8', '#f2b33d', '#c7c7cc'];
 
@@ -153,7 +163,7 @@ export function Preferences() {
     if (!profile) return;
     setError(undefined);
     savePreferences(model, profile, patch)
-      .then(() => model.refreshProfile())
+      .then(() => rereadAvatar(model, patch))
       .then(() => reload())
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   };

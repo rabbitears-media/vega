@@ -228,6 +228,11 @@ test('Account: the Gravatar switch saves at once and brings the color picker bac
 
 test('Account: the Gravatar switch refetches the profile, so the avatar shows its new picture', async () => {
   const {model, replica, calls} = await appModel(avery);
+  server.on('POST /sync/actions', (_, body) => {
+    calls.push('sent');
+    const {actions} = body as {actions: {id: string}[]};
+    return {body: {results: actions.map((a) => ({id: a.id, result: 'applied'}))}};
+  });
   await poke(replica, (db) => db.run("UPDATE account SET no_gravatar = 1 WHERE name = 'Avery'"));
   (model.me as {gravatar: boolean}).gravatar = true;
   mount(model, <account.Preferences />);
@@ -239,7 +244,18 @@ test('Account: the Gravatar switch refetches the profile, so the avatar shows it
   await waitFor(() =>
     expect(screen.UNSAFE_getByType(Image).props.source.uri).toMatch(/avery-gravatar$/),
   );
-  expect(calls).toEqual(['refresh']);
+  // /me is read after the server has the change, or it answers with the old one.
+  expect(calls).toEqual(['sent', 'refresh']);
+});
+
+test('Account: a save the server does not derive from keeps the model’s profile, with no /me read', async () => {
+  const {model, calls} = await appModel(avery);
+  mount(model, <account.Preferences />);
+  fireEvent.press(await screen.findByTestId('section-playback'));
+  fireEvent.press(await screen.findByTestId('autoplay'));
+  await waitFor(() => expect(screen.getByLabelText('Autoplay, Off')).toBeTruthy());
+  expect(model.profile?.autoplay).toBe(false);
+  expect(calls).toEqual([]);
 });
 
 test('Account: a kid picks their own color from the grid of discs', async () => {

@@ -423,7 +423,7 @@ export class AppModel {
     this.changed();
   }
 
-  private changed() {
+  changed() {
     this.listeners.forEach((l) => l());
   }
 }

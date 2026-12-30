@@ -180,6 +180,14 @@ test('before the first snapshot the server is asked alone, and the kept profile 
   expect(avery.autoplay).toBe(false);
 });
 
+test('the model hears a saved preference changed the profile it keeps', async () => {
+  const changed = jest.fn();
+  const h = host(await fixture.open(), {changed});
+  server.on(`PUT /profiles/${uid(1)}/preferences`, () => ({status: 204}));
+  await savePreferences(h, {...avery}, {autoplay: false});
+  expect(changed).toHaveBeenCalledTimes(1);
+});
+
 test('a server refusal is thrown and nothing is changed here', async () => {
   const replica = await fixture.open();
   server.on(`PUT /profiles/${uid(1)}/preferences`, () => ({

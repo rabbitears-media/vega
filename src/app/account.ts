@@ -51,6 +51,8 @@ export interface PrefsHost {
   session?: SyncSession;
   profile?: Profile;
   me?: Schemas['Me'];
+  /** Tells the model's listeners that the profile it keeps changed. */
+  changed?: () => void;
 }
 
 /** profile's settings as the replica holds them, else as the kept Me did, before the first snapshot. */
@@ -155,6 +157,7 @@ export async function savePreferences(
   }
   for (const p of [profile, host.me?.profiles.find((m) => m.id === profile.id)])
     if (p) Object.assign(p, patch);
+  host.changed?.();
 }
 
 /** The replica's column each scalar preference lands in, with its stored form. */
