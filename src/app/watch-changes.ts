@@ -36,8 +36,30 @@ export function watchIds(group: Group, scope: Scope): string[] | undefined {
     .map((key) => String(key[1]));
 }
 
-/** ids with the parents and grandparents of those that have them: an episode's season and show. */
-export async function withAncestors(replica: Replica, ids: string[]): Promise<string[]> {
+/** Per replica, the ids last asked and what they reach, until the replica next changes. */
+const reached = new WeakMap<Replica, {key?: string; reach?: Promise<string[]>}>();
+
+/**
+ * ids with the parents and grandparents of those that have them: an episode's
+ * season and show. Read once for every caller that asks for the same ids
+ * between two changes of the replica, as every screen settling on one burst does.
+ */
+export function withAncestors(replica: Replica, ids: string[]): Promise<string[]> {
+  let last = reached.get(replica);
+  if (!last) {
+    const fresh: {key?: string} = {};
+    replica.subscribe(() => (fresh.key = undefined));
+    reached.set(replica, (last = fresh));
+  }
+  const key = JSON.stringify([...ids].sort());
+  if (last.key !== key || !last.reach) {
+    last.key = key;
+    last.reach = readAncestors(replica, ids);
+  }
+  return last.reach;
+}
+
+async function readAncestors(replica: Replica, ids: string[]): Promise<string[]> {
   if (!ids.length) return ids;
   const rows = await replica.read((db) =>
     db.all(

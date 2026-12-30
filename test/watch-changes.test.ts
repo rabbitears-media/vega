@@ -153,3 +153,36 @@ test('a screen with no item scope reads on any change to the profile, a minute a
   expect(reads).toBe(1);
   off();
 });
+
+test('screens settling on one burst share one read of what it reaches', async () => {
+  const replica = await fixture.v1(world);
+  replica.profile = uid(1);
+  const c = clock();
+  const items: (string[] | undefined)[] = [];
+  const offs = [uid(20), uid(11)].map((shown) =>
+    onWatch(replica, {shows: (id) => id === shown, item: (ids) => items.push(ids)}, c),
+  );
+  const reads = jest.spyOn(replica, 'read');
+  const burst = () =>
+    poke(
+      replica,
+      async () => 0,
+      ['watch_state', uid(1), uid(22)],
+      ['watch_state', uid(1), uid(11)],
+    );
+  await burst();
+  c.advance(300);
+  await settle();
+  expect(reads).toHaveBeenCalledTimes(1);
+  expect(items).toEqual([
+    [uid(22), uid(11)],
+    [uid(22), uid(11)],
+  ]);
+  // The next burst reads again: what it reaches may have changed since.
+  await burst();
+  c.advance(300);
+  await settle();
+  expect(reads).toHaveBeenCalledTimes(2);
+  expect(items).toHaveLength(4);
+  offs.forEach((off) => off());
+});
