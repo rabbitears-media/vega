@@ -51,8 +51,8 @@ export function WhoScreen() {
         e instanceof ApiError && e.code === 'pin_locked'
           ? 'Too many tries. Try again in 15 minutes.'
           : e instanceof ApiError && e.status === 403
-            ? 'That PIN isn’t right.'
-            : String(e),
+          ? 'That PIN isn’t right.'
+          : String(e),
       );
     }
   };
