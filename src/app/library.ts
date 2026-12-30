@@ -105,6 +105,20 @@ export function grid(titles: Title[], filters: Filters, sort: Sort, reversed: bo
     });
 }
 
+/** The line under a movie's or show's tile, as other clients draw it: `2h 46m · 2024`, `50m · 2 seasons`. */
+export const titleLine = (kind: string, minutes?: number, year?: number, seasons?: number) =>
+  kind === 'show'
+    ? join(runtime(minutes), !!seasons && plural(seasons, 'season'))
+    : join(runtime(minutes), kind === 'movie' && year);
+
+/** A title's year from the replica's columns: its parsed year, else its release date's. */
+export const yearOf = (parsedYear: unknown, releaseDate: unknown) =>
+  parsedYear !== null
+    ? Number(parsedYear)
+    : /^\d{4}/.test(String(releaseDate ?? ''))
+    ? Number(String(releaseDate).slice(0, 4))
+    : undefined;
+
 export type Scope = {kind: ItemKind} | {ids: string[]};
 
 const ME = '(SELECT id FROM me)';
@@ -190,12 +204,7 @@ export async function readTitles(
     return rows.map((r): Title => {
       const id = String(r.id);
       const minutes = r.runtime_minutes === null ? undefined : Number(r.runtime_minutes);
-      const year =
-        r.parsed_year !== null
-          ? Number(r.parsed_year)
-          : /^\d{4}/.test(String(r.release_date ?? ''))
-          ? Number(String(r.release_date).slice(0, 4))
-          : undefined;
+      const year = yearOf(r.parsed_year, r.release_date);
       const title = String(r.title || r.parsed_title);
       const base = {
         id,
@@ -214,7 +223,7 @@ export async function readTitles(
         const eps = episodes.get(id) ?? {total: 0, watched: 0, started: false};
         return {
           ...base,
-          line: join(runtime(minutes), seasons.has(id) && plural(seasons.get(id)!, 'season')),
+          line: titleLine('show', minutes, year, seasons.get(id)),
           unwatched: eps.total - eps.watched,
           step: containerStep(eps),
           lastPlayedAt: eps.lastPlayedAt,
@@ -224,7 +233,7 @@ export async function readTitles(
       const position = Number(r.position_ms ?? 0);
       return {
         ...base,
-        line: join(runtime(minutes), r.kind === 'movie' && year),
+        line: titleLine(String(r.kind), minutes, year),
         unwatched: watched ? 0 : 1,
         step: titleStep(watched, position, r.duration_ms === null ? null : Number(r.duration_ms)),
         progress:

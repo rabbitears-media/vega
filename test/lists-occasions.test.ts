@@ -62,3 +62,19 @@ test('a show among its titles is marked over its episodes, not its own state', a
   );
   expect(saga).toMatchObject({kind: 'show', step: 50});
 });
+
+test('each title has the line other grids give it: a movie its runtime and year, a show its seasons', async () => {
+  await poke(replica, (db) =>
+    db.run(`INSERT INTO occasion_item VALUES (${sqlId(81)}, ${sqlId(25)})`),
+  );
+  const lines = (await readOccasionTitles(replica, uid(1), uid(81), 10, 0)).map((t) => [
+    t.title,
+    t.line,
+  ]);
+  expect(lines).toEqual([
+    ['Antenna', '1h 30m · 2020'],
+    ['Bunny', '2h · 2021'],
+    ['Comet', '1h 40m · 2019'],
+    ['Saga', '40m · 1 season'],
+  ]);
+});

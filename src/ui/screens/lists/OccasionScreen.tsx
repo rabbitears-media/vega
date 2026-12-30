@@ -67,6 +67,7 @@ export function OccasionScreen({params}: {params: Params}) {
           <View style={styles.cell}>
             <Tile
               title={item.title}
+              line={item.line}
               art={item.posterUrl}
               step={item.step}
               progress={item.progress}

@@ -10,6 +10,7 @@ import {ID, uuid, type Db} from '../sync/db';
 import type {ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
 import {inView} from './in-view';
+import {titleLine, yearOf} from './library';
 import {ENTRY_KINDS, PLAYLIST_KINDS, known} from './known';
 import {playOrder} from './play-order';
 import {stepRuntime} from './watch';
@@ -882,6 +883,8 @@ export interface OccasionTitle {
   kind: string;
   title: string;
   posterUrl?: string;
+  /** What other grids say under its title, as `titleLine`. */
+  line: string;
   step: WatchStep;
   progress?: number;
 }
@@ -911,6 +914,9 @@ export async function readOccasionTitles(
        SELECT ${uuid('i.id')} AS id, i.kind, ${NAME} AS title,
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id = i.id) AS poster_url,
          w.watched AS watched, w.position_ms AS position_ms, m.runtime_minutes AS runtime_minutes,
+         i.parsed_year, m.release_date,
+         (SELECT COUNT(*) FROM item s WHERE i.kind = 'show' AND s.parent_id = i.id AND s.kind = 'season'
+            AND s.season_number IS NOT 0 AND ${seen('s.id')}) AS seasons,
          ${stepRuntime('w', 'i.id')} AS duration_ms,
          (SELECT json_array(COUNT(*), COALESCE(SUM(ew.watched), 0), COALESCE(MAX(ew.position_ms > 0), 0))
             FROM item es JOIN item e ON e.parent_id = es.id
@@ -936,6 +942,12 @@ export async function readOccasionTitles(
       kind: String(r.kind),
       title: String(r.title ?? ''),
       ...(r.poster_url !== null && {posterUrl: String(r.poster_url)}),
+      line: titleLine(
+        String(r.kind),
+        r.runtime_minutes === null ? undefined : Number(r.runtime_minutes),
+        yearOf(r.parsed_year, r.release_date),
+        Number(r.seasons),
+      ),
       // A show's over the episodes the profile may see, a movie's its own.
       step:
         r.kind === 'show'

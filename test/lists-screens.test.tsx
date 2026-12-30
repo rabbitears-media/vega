@@ -1,6 +1,6 @@
 // The lists screens over Avery's household: the weekend playlist (31), the
 // stations Movie night (51) and Weeknights (52), and Halloween (81).
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
 import {takeHandoff} from '../src/app/lists-stations';
@@ -318,6 +318,9 @@ test('playlist tiles list the kind’s playlists, or say there are none', async 
 test('an occasion lists its titles and opens one', async () => {
   show(<Occasion params={{id: uid(81)}} />);
   expect(await screen.findByText('Halloween', {}, {timeout: 10000})).toBeTruthy();
+  expect(
+    within(screen.getByRole('button', {name: 'Comet'})).getByText('1h 40m · 2019'),
+  ).toBeTruthy();
   fireEvent.press(screen.getByRole('button', {name: 'Comet'}));
   expect(pushed()).toEqual([{name: 'detail', params: {id: uid(23)}}]);
   expect(screen.getByRole('button', {name: 'Antenna'})).toBeTruthy();
