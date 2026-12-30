@@ -3,15 +3,17 @@
 // playing a video pushing the player.
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
-import {ScrollView, Text} from 'react-native';
+import {FlatList, ScrollView, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {ChannelScreen} from '../src/ui/screens/youtube/ChannelScreen';
 import {VideoScreen} from '../src/ui/screens/youtube/VideoScreen';
 import {YouTubeScreen} from '../src/ui/screens/youtube/YouTubeScreen';
+import {YouTubeModel} from '../src/app/youtube';
+import type {Db} from '../src/sync/db';
 import {BASE} from './support/fake-server';
-import {Fixture, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {build} from './support/youtube-fixture';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -29,8 +31,9 @@ function Pushed() {
 }
 const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
 
-async function draw(ui: React.ReactElement) {
-  const {replica, queue, server} = await build(fixture);
+async function draw(ui: React.ReactElement, more?: (db: Db) => Promise<unknown>) {
+  const {replica, queue, server, model: youtube} = await build(fixture);
+  if (more) await poke(replica, more);
   const model = {
     api: server.api(),
     base: BASE,
@@ -51,7 +54,7 @@ async function draw(ui: React.ReactElement) {
       </NavProvider>
     </ModelContext.Provider>,
   );
-  return {server};
+  return {server, youtube};
 }
 
 const wait = {timeout: 10000};
@@ -73,6 +76,28 @@ test('the tab lists videos newest first, opens one, and switches to channels', a
   fireEvent.press(await screen.findByLabelText('Workbench', {}, wait));
   expect(pushed().at(-1)).toEqual({name: 'channel', params: {id: uid(11)}});
   expect(screen.getByText('3 videos')).toBeTruthy();
+}, 30000);
+
+test('the videos grid reads on a page at a time, appending each to those shown', async () => {
+  // 150 more on Quiet, added after the five and unpublished, so last by Newest.
+  const {youtube} = await draw(<YouTubeScreen />, (db) =>
+    db.run(
+      'WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 149) ' +
+        'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, added_at) ' +
+        `SELECT unhex(printf('00000000000070008000%012X', 1000 + i)), ${sqlId(100)}, ` +
+        `${sqlId(12)}, 'video', printf('Clip %03d', i), 1000 + i FROM n`,
+    ),
+  );
+  await screen.findByLabelText('Secret', {}, wait);
+  const read = jest.spyOn(YouTubeModel.prototype, 'videos');
+  const grid = () => screen.UNSAFE_getByType(FlatList);
+  expect(grid().props.data).toHaveLength(100);
+  await act(async () => grid().props.onEndReached());
+  await waitFor(() => expect(grid().props.data).toHaveLength(155), wait);
+  expect(read.mock.calls.map(([q]) => [q?.offset ?? 0, q?.limit])).toEqual([[100, 100]]);
+  const whole = (await youtube.videos({limit: 1000})).items;
+  expect(grid().props.data).toEqual(whole);
+  read.mockRestore();
 }, 30000);
 
 test('the Unwatched filter leaves out watched videos', async () => {

@@ -1,6 +1,6 @@
 // The YouTube catalog read from the replica of test/support/youtube-fixture.ts.
 import {ID} from '../src/sync/db';
-import {patchVideos} from '../src/app/youtube';
+import {patchVideos, VIDEO_SORTS, type Video} from '../src/app/youtube';
 import {Changes} from '../src/sync/replica';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {build as buildWith} from './support/youtube-fixture';
@@ -42,6 +42,22 @@ test('videos list the newest first with the profile’s watch state, and page by
     durationMs: 1_200_000,
     watchStep: 25,
   });
+});
+
+test('pages read one after another are the rows of one read, in every sort and its reverse', async () => {
+  const {model} = await build();
+  for (const sort of VIDEO_SORTS.map((s) => s.sort))
+    for (const reversed of [false, true])
+      for (const unwatched of [false, true]) {
+        const q = {sort, reversed, unwatched};
+        const pages: Video[] = [];
+        for (let offset: number | undefined = 0; offset !== undefined; ) {
+          const page = await model.videos({...q, limit: 2, offset});
+          pages.push(...page.items);
+          offset = page.next;
+        }
+        expect(pages).toEqual((await model.videos({...q, limit: 50})).items);
+      }
 });
 
 test('videos sort by title, length and oldest, reversed, and keep the unwatched', async () => {

@@ -1,7 +1,13 @@
 // The YouTube tab: every video the profile may browse, or its channels.
 import React, {useState} from 'react';
 import {FlatList, ScrollView, View} from 'react-native';
-import {patchVideos, VIDEO_SORTS, type ChannelSort} from '../../../app/youtube';
+import {
+  patchVideos,
+  VIDEO_SORTS,
+  type Channel,
+  type ChannelSort,
+  type VideoPage,
+} from '../../../app/youtube';
 import {Tabs} from '../../controls';
 import {Button, FocusRow} from '../../focus';
 import {useModel} from '../../model-context';
@@ -12,6 +18,10 @@ import {useLive} from '../lists/use-live';
 import {ChannelTile, COLUMNS, Message, useYouTube, VideoTile} from './parts';
 
 type Show = 'videos' | 'channels' | ListView;
+/** The videos read for base, as far as pages of them; or the channels. */
+type Shown =
+  | {videos: VideoPage; base: string; pages: number; channels?: never}
+  | {channels: Channel[]; videos?: never};
 
 const PAGE = 100;
 const CHANNEL_SORTS: {sort: ChannelSort; title: string}[] = [
@@ -27,12 +37,13 @@ export function YouTubeScreen() {
   const lists = useListViews('youtube');
   const [sortAt, setSortAt] = useState({videos: 0, channels: 0});
   const [unwatched, setUnwatched] = useState(false);
-  const [want, setWant] = useState(PAGE);
+  const [pages, setPages] = useState(1);
   const sorts = view === 'videos' ? VIDEO_SORTS : CHANNEL_SORTS;
   const sort = sorts[sortAt[view]];
+  const base = `${!!youtube}/${view}/${sort.sort}/${unwatched}`;
   const {value: data, loaded} = useLive(
     app,
-    async () => {
+    async (): Promise<Shown | undefined> => {
       if (!youtube) return undefined;
       // Not `cond ? {videos: await …} : {channels: await …}`: the Vega release
       // build turns that into an empty object.
@@ -40,15 +51,19 @@ export function YouTubeScreen() {
         const channels = await youtube.channels(sort.sort as ChannelSort);
         return {channels};
       }
-      const videos = await youtube.videos({
-        sort: sort.sort as (typeof VIDEO_SORTS)[number]['sort'],
-        unwatched,
-        limit: want,
-      });
-      return {videos};
+      const q = {sort: sort.sort as (typeof VIDEO_SORTS)[number]['sort'], unwatched};
+      // A page read on is appended to those held; any other read reads them all again.
+      const held =
+        data?.videos && data.base === base && data.pages === pages - 1 ? data.videos : undefined;
+      if (held?.next !== undefined) {
+        const page = await youtube.videos({...q, limit: PAGE, offset: held.next});
+        return {videos: {...page, items: [...held.items, ...page.items]}, base, pages};
+      }
+      const videos = await youtube.videos({...q, limit: pages * PAGE});
+      return {videos, base, pages};
     },
     ['library', 'favorites'],
-    `${!!youtube}/${view}/${sort.sort}/${unwatched}/${want}`,
+    `${base}/${pages}`,
     {
       // Channels show unwatched counts; Videos only order or filter by watch state in these two cases.
       watch: (v) => {
@@ -59,7 +74,7 @@ export function YouTubeScreen() {
       patch: async (replica, profileId, v, ids) => {
         if (!v?.videos) return v;
         const items = await patchVideos(replica, profileId, v.videos.items, ids);
-        return {videos: {...v.videos, items}};
+        return {...v, videos: {...v.videos, items}};
       },
     },
   );
@@ -122,7 +137,7 @@ export function YouTubeScreen() {
           numColumns={COLUMNS}
           keyExtractor={(v) => v.id}
           renderItem={({item}) => <VideoTile video={item} />}
-          onEndReached={() => videos.next !== undefined && setWant((n) => n + PAGE)}
+          onEndReached={() => videos.next !== undefined && setPages(pages + 1)}
           onEndReachedThreshold={1}
           contentContainerStyle={styles.grid}
           showsVerticalScrollIndicator={false}

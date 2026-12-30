@@ -93,12 +93,15 @@ const NEWEST: Term[] = [
   ['v.id', true],
 ];
 const OLDEST: Term[] = [['m.published_at IS NULL'], ['m.published_at'], ['v.added_at'], ['v.id']];
+const DURATION =
+  `(SELECT f.duration_ms FROM ${ITEM_FILE} x JOIN media_file f ON f.id = x.media_file_id ` +
+  'WHERE x.item_id = v.id ORDER BY f.id LIMIT 1)';
 const SORTS: Record<VideoSort, Term[]> = {
   newest: NEWEST,
   oldest: OLDEST,
   title: [['v.parsed_title COLLATE NOCASE'], ['v.id']],
   channel: [['c.parsed_title COLLATE NOCASE'], ['c.id'], ...NEWEST],
-  length: [['dur IS NULL'], ['dur', true], ['v.id']],
+  length: [[`${DURATION} IS NULL`], [DURATION, true], ['v.id']],
   played: [['w.last_played_at IS NULL'], ['w.last_played_at', true], ['v.id']],
 };
 
@@ -128,7 +131,7 @@ export class YouTubeModel {
   async videos(q: VideoQuery = {}): Promise<VideoPage> {
     const limit = q.limit ?? 100;
     const where: string[] = [];
-    const args: Value[] = [this.me, this.me, this.me, this.me];
+    const args: Value[] = [this.me, this.me, this.me, this.me, this.me];
     const view = q.open ? 'profile_item_open' : 'profile_item';
     if (q.channelId) {
       where.push(`v.parent_id = ${ID}`);
@@ -139,6 +142,13 @@ export class YouTubeModel {
       args.push(q.id);
     }
     if (q.unwatched) where.push('COALESCE(w.watched, 0) = 0');
+    const from =
+      'FROM item v JOIN item c ON c.id = v.parent_id ' +
+      "LEFT JOIN item_metadata m ON m.item_id = v.id AND m.source = 'local' " +
+      `LEFT JOIN watch_state w ON w.item_id = v.id AND w.account_id = ${ID} `;
+    const by = order(SORTS[q.sort ?? 'newest'], q.reversed);
+    // The page's ids are sorted and cut first, so each column below is worked
+    // out for the page alone and not for every video.
     const rows = await this.o.replica.read((db) =>
       db.all(
         `SELECT ${uuid('v.id')} AS id, ${uuid('v.library_id')} AS library_id, ` +
@@ -147,21 +157,17 @@ export class YouTubeModel {
           `${art('v.id')} AS poster_url, ${art('c.id')} AS channel_poster_url, ` +
           `(SELECT ms.overview FROM shown_metadata ms WHERE ms.item_id = v.id) AS overview, ` +
           `(SELECT ms.external_id FROM shown_metadata ms WHERE ms.item_id = v.id) AS external_id, ` +
-          `(SELECT f.duration_ms FROM ${ITEM_FILE} x JOIN media_file f ON f.id = x.media_file_id ` +
-          `WHERE x.item_id = v.id ORDER BY f.id LIMIT 1) AS dur, ` +
+          `${DURATION} AS dur, ` +
           `COALESCE(w.watched, 0) AS watched, COALESCE(w.position_ms, 0) AS position_ms, ` +
           `w.last_played_at, ` +
           `(SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM ${ITEM_FILE} ux ` +
           `JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = v.id) AS unavailable ` +
-          `FROM item v JOIN item c ON c.id = v.parent_id ` +
-          `LEFT JOIN item_metadata m ON m.item_id = v.id AND m.source = 'local' ` +
-          `LEFT JOIN watch_state w ON w.item_id = v.id AND w.account_id = ${ID} ` +
-          `WHERE v.kind = 'video' AND ${inView(view, ID, 'v.id')} ` +
+          `${from}WHERE v.id IN (SELECT v.id ${from}WHERE v.kind = 'video' AND ` +
+          `${inView(view, ID, 'v.id')} ` +
           where.map((w) => `AND ${w} `).join('') +
-          `ORDER BY ${order(SORTS[q.sort ?? 'newest'], q.reversed)} LIMIT ${limit + 1} OFFSET ${
-            q.offset ?? 0
-          }`,
-        // Bound in statement order: the two art ids, the watch join, the view, then the filters.
+          `ORDER BY ${by} LIMIT ${limit + 1} OFFSET ${q.offset ?? 0}) ORDER BY ${by}`,
+        // Bound in statement order: the two art ids, the watch join, then the page's watch join,
+        // view and filters.
         args,
       ),
     );
