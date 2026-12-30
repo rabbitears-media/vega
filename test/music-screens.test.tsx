@@ -373,7 +373,7 @@ test('Play/Pause on a search hit plays its song alone, or its album or artist', 
   await playKey('Two, Beta Band · Zed');
   await waitFor(() => expect(audio.loaded).toHaveLength(1));
   expect(sentIds()).toEqual([ids.two]);
-  expect(player.state.from).toBe('Zed');
+  expect(player.state.from).toBe('Search');
   expect(player.state.upNext).toHaveLength(0);
   await playKey('Zed');
   await waitFor(() => expect(player.state.from).toBe('Zed'));
