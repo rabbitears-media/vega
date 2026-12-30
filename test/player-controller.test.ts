@@ -482,6 +482,48 @@ test('Back ends the session at its position and releases the player', async () =
   expect(output.stopped).toBe(true);
 });
 
+test('Back stops the player at once, before the server answers the session’s end', async () => {
+  const {server, output, c} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  let answer!: () => void;
+  server.on(
+    'DELETE /playback/sessions/' + uid(201),
+    () => new Promise((r) => (answer = () => r({status: 204}))),
+  );
+  await c.open();
+  output.position = 61_000;
+  const closed = c.close();
+  await settle();
+  expect(output.stopped).toBe(true);
+  expect(server.sent.find((s) => s.method === 'DELETE')?.query.get('positionMs')).toBe('61000');
+  answer();
+  await closed;
+});
+
+test('Back in a Watch Together stops the player before leaving it', async () => {
+  let leave!: () => void;
+  const shared = {
+    current: together({playing: false}) as never,
+    ending: undefined,
+    attach: () => ({local() {}, ready() {}, stop() {}} as never),
+    detach() {},
+    leave: () => new Promise<void>((r) => (leave = r)),
+    endForAll: async () => {},
+    subscribe: () => () => {},
+  };
+  const {server, output, c} = setup({together: uid(90)}, {}, {shared});
+  server.on(`GET /watch-together/${uid(90)}`, () => ({body: together({playing: false})}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  await c.open();
+  await settle();
+  const closed = c.close();
+  await settle();
+  expect(output.stopped).toBe(true);
+  leave();
+  await closed;
+});
+
 test('closed while the stream loads, a Watch Together starts no report, clock or sync', async () => {
   jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
   const ports: unknown[] = [];

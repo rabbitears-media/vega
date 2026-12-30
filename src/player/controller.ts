@@ -310,6 +310,9 @@ export class PlayerController {
     clearInterval(this.segmentClock);
     this.offLive?.();
     this.answered?.(undefined);
+    // Silent at once; the server hears of it after.
+    this.off();
+    const released = this.o.output.stop().catch(() => {});
     const shared = this.o.shared;
     if (this.offShared && shared) {
       this.offShared();
@@ -318,8 +321,7 @@ export class PlayerController {
     } else if (this.sync) await this.sync.leave(scope).catch(() => {});
     else if (this.together) await quit(this.o.api, this.together.id, scope).catch(() => {});
     await this.endSession(at);
-    this.off();
-    await this.o.output.stop().catch(() => {});
+    await released;
   }
 
   // Playback ---------------------------------------------------------------
