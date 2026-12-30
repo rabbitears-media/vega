@@ -24,7 +24,7 @@ import {colors, gutter, type, sheet} from '../../theme';
 import {Tile, WatchDot} from '../library/Tile';
 import {Art, px, StationIdentity} from './art';
 import {useTune} from './tune';
-import {useLive} from './use-live';
+import {useLive, useShownGate} from './use-live';
 import {useReady} from '../../ready';
 
 /** A tile's art, as in a grid of six on Android TV; Home's On now row is wider. */
@@ -203,7 +203,7 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
   );
 }
 
-/** The stations of one kind, read again each minute so what is on stays true. */
+/** The stations of one kind, read again each minute while shown so what is on stays true. */
 export function StationTiles(p: {kind: PlaylistKind}) {
   const model = useModel();
   const {value, reload} = useLive(
@@ -213,10 +213,14 @@ export function StationTiles(p: {kind: PlaylistKind}) {
     ['stations', 'library', 'playlists'],
     p.kind,
   );
+  const gate = useShownGate();
   useEffect(() => {
-    const timer = setInterval(reload, 60000);
-    return () => clearInterval(timer);
-  }, [reload]);
+    const timer = setInterval(() => gate.run(reload), 60000);
+    return () => {
+      clearInterval(timer);
+      gate.drop(reload);
+    };
+  }, [reload, gate]);
   useReady(!!value && `stations ${p.kind}`);
   if (!value) return <Text style={styles.empty}>Loading…</Text>;
   if (!value.length) return <Text style={styles.empty}>No stations yet.</Text>;

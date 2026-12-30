@@ -15,6 +15,7 @@ import {Occasion, Playlist, PlaylistTiles, Station, StationTiles} from '../src/u
 import {household} from './lists-support';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, sqlId, uid, poke} from './support/fixture';
+import {Visibility, shown} from './support/shown';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -272,6 +273,35 @@ test('Play/Pause on a station tile on the air tunes in, and on one off schedule 
   await waitFor(() => expect(pushed()).toHaveLength(1));
   expect(pushed()[0]).toEqual({name: 'player', params: {station: uid(51)}});
   expect(takeHandoff(uid(51))).toMatchObject({state: 'on_air'});
+}, 30000);
+
+// What is on changes as time passes, so the tiles read again each minute, but only while shown.
+test('station tiles read again each minute while shown, and once on showing after a minute hidden', async () => {
+  jest.useFakeTimers({doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']});
+  try {
+    show(
+      <Visibility>
+        <StationTiles kind="movies" />
+      </Visibility>,
+    );
+    expect(await screen.findByLabelText('Movie night', {}, {timeout: 10000})).toBeTruthy();
+    const read = jest.spyOn(replica, 'read');
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    // One reading of the stations, in as many reads of the replica as it takes.
+    const once = read.mock.calls.length;
+    expect(once).toBeGreaterThan(0);
+    await shown(false);
+    await act(() => jest.advanceTimersByTimeAsync(30_000));
+    await shown(true);
+    expect(read).toHaveBeenCalledTimes(once);
+    await shown(false);
+    await act(() => jest.advanceTimersByTimeAsync(180_000));
+    expect(read).toHaveBeenCalledTimes(once);
+    await shown(true);
+    expect(read).toHaveBeenCalledTimes(2 * once);
+  } finally {
+    jest.useRealTimers();
+  }
 }, 30000);
 
 test('playlist tiles list the kind’s playlists, or say there are none', async () => {
