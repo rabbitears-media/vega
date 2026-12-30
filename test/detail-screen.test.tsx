@@ -401,3 +401,37 @@ test('a collection shuffles its movies when Shuffle is pressed, not as it draws'
   expect(shuffle).toHaveBeenCalledTimes(1);
   expect(pushed()[0].params.run.split(',').sort()).toEqual([uid(11), uid(12), uid(13)]);
 }, 30000);
+
+test('a long season mounts its rows down to its Play episode’s, not every row, and redraws their marks', async () => {
+  await open(24, new FakeServer(), false, Detail, async (db) => {
+    await world(db);
+    for (let n = 2; n <= 60; n++)
+      await db.run(
+        'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, season_number, ' +
+          `episode_number, sort_title, added_at) VALUES (${sqlId(1000 + n)}, ${sqlId(101)}, ${sqlId(
+            24,
+          )}, 'episode', ?, 2, ?, ?, 0)`,
+        [`Part ${n}`, n, `Part ${n}`],
+      );
+    await db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
+        `VALUES (${sqlId(1)}, ${sqlId(1040)}, 60000, 0, 0, 5)`,
+    );
+  });
+  await until(() => screen.getByLabelText('40. Part 40'));
+  expect(screen.queryByLabelText('60. Part 60')).toBeNull();
+  const marks = () => within(screen.getByLabelText('40. Part 40')).queryAllByLabelText(/watched/i);
+  expect(marks()).toHaveLength(1);
+  await act(() =>
+    poke(
+      shown,
+      (db) =>
+        db.run(
+          `UPDATE watch_state SET watched = 1, position_ms = 0 WHERE item_id = ${sqlId(1040)}`,
+        ),
+      ['watch_state', uid(1), uid(1040)],
+    ),
+  );
+  await until(() => expect(screen.getByText('S2 E41 · Part 41')).toBeTruthy());
+  expect(marks()).toHaveLength(0);
+}, 30000);

@@ -20,7 +20,7 @@ import {
 import {shuffled} from '@rabbit-ears/core/shuffle';
 import {containerStep, countsOf} from '@rabbit-ears/core/watched';
 import React, {useMemo, useState, type ReactNode} from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {FlatList, ScrollView, Text, View} from 'react-native';
 import {
   audioLabel,
   episodeCode,
@@ -784,18 +784,27 @@ function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
           </Text>
         ) : null}
       </ScrollView>
-      <ScrollView style={L.episodes} contentContainerStyle={L.episodesContent}>
-        {d.episodes.map((e) => (
+      <FlatList
+        style={L.episodes}
+        contentContainerStyle={L.episodesContent}
+        data={d.episodes}
+        keyExtractor={(e) => e.id}
+        // The row Play focuses mounts with the first, however far down it is.
+        initialNumToRender={Math.max(8, d.episodes.findIndex((e) => e.id === target) + 1)}
+        windowSize={5}
+        removeClippedSubviews
+        maxToRenderPerBatch={8}
+        updateCellsBatchingPeriod={50}
+        renderItem={({item: e}) => (
           <EpisodeRow
-            key={e.id}
             d={d}
             item={e}
             preferred={e.id === target}
             onPlayKey={plays.title(e.id)}
             onPress={() => go.open(e)}
           />
-        ))}
-      </ScrollView>
+        )}
+      />
     </View>
   );
 }
