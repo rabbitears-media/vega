@@ -1,8 +1,8 @@
 // Settings → Credits: the services the server credits, each with its notice and host, then
 // the open-source packages this app ships, each opening to its version, license and text.
 // Each block takes the remote's focus, so the list scrolls to the next.
-import React, {useCallback, useEffect, useState} from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {FlatList, ScrollView, Text, View} from 'react-native';
 import {
   creditSources,
   licenseParagraphs,
@@ -14,6 +14,26 @@ import {useModel} from '../../model-context';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Block, Heading, Row, detailColor, useBack} from './parts';
 import packages from '../../../../generated/open-source.json';
+
+type Entry =
+  | {key: string; kind: 'heading'; text: string}
+  | {key: string; kind: 'source'; source: CreditSource}
+  | {key: string; kind: 'package'; pkg: OpenSourcePackage; first: boolean}
+  | {key: string; kind: 'error'; text: string};
+
+const PACKAGES: Entry[] = (packages as OpenSourcePackage[]).length
+  ? [
+      {key: 'packages', kind: 'heading', text: 'Open-source software'},
+      ...(packages as OpenSourcePackage[]).map(
+        (pkg, i): Entry => ({
+          key: `${pkg.name}@${pkg.version}`,
+          kind: 'package',
+          pkg,
+          first: i === 0,
+        }),
+      ),
+    ]
+  : [];
 
 export function Credits() {
   const model = useModel();
@@ -32,56 +52,90 @@ export function Credits() {
     };
   }, [model]);
 
-  if (open)
+  const entries = useMemo<Entry[]>(
+    () => [
+      ...(sources.length
+        ? [{key: 'services', kind: 'heading', text: 'Data and services'} as Entry]
+        : []),
+      ...sources.map((source): Entry => ({key: source.name, kind: 'source', source})),
+      ...PACKAGES,
+      ...(error ? [{key: 'error', kind: 'error', text: error} as Entry] : []),
+    ],
+    [sources, error],
+  );
+
+  if (open) {
+    const paragraphs = licenseParagraphs(open.text);
     return (
       <View style={styles.page}>
         <Text style={styles.title}>{open.name}</Text>
         <Text style={styles.meta}>{`Version ${open.version} · ${open.license}`}</Text>
         <ScrollView style={styles.list} contentContainerStyle={styles.content}>
           <Row testID="credits-back" preferred title="Back" onPress={close} />
-          {(licenseParagraphs(open.text).length
-            ? licenseParagraphs(open.text)
-            : ['This package ships no license text.']
-          ).map((p, i) => (
-            <Block key={i}>
-              {(lit) => <Text style={[styles.text, lit && {color: colors.ground}]}>{p}</Text>}
-            </Block>
-          ))}
+          {(paragraphs.length ? paragraphs : ['This package ships no license text.']).map(
+            (p, i) => (
+              <Block key={i}>
+                {(lit) => <Text style={[styles.text, lit && {color: colors.ground}]}>{p}</Text>}
+              </Block>
+            ),
+          )}
         </ScrollView>
       </View>
     );
+  }
 
   return (
     <View style={styles.page}>
       <Text style={styles.title}>Credits</Text>
-      <ScrollView style={styles.list} contentContainerStyle={styles.content}>
-        {sources.length ? <Heading text="Data and services" /> : null}
-        {sources.map((s) => (
-          <Block key={s.name} testID={`source-${s.name}`}>
-            {(lit) => (
-              <View style={styles.source}>
-                <View style={styles.sourceText}>
-                  <Text style={[styles.name, lit && {color: colors.ground}]}>{s.name}</Text>
-                  <Text style={[styles.notice, {color: detailColor(lit)}]}>{s.notice}</Text>
-                </View>
-                <Text style={[styles.host, {color: detailColor(lit)}]}>{sourceHost(s.url)}</Text>
-              </View>
-            )}
-          </Block>
-        ))}
-        {(packages as OpenSourcePackage[]).length ? <Heading text="Open-source software" /> : null}
-        {(packages as OpenSourcePackage[]).map((p, i) => (
-          <Row
-            key={`${p.name}@${p.version}`}
-            testID={`package-${p.name}`}
-            preferred={i === 0 && !sources.length}
-            title={p.name}
-            value={p.license}
-            onPress={() => setOpen(p)}
-          />
-        ))}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </ScrollView>
+      <FlatList
+        style={styles.list}
+        contentContainerStyle={styles.content}
+        data={entries}
+        keyExtractor={(e) => e.key}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        updateCellsBatchingPeriod={50}
+        removeClippedSubviews
+        windowSize={5}
+        renderItem={({item}) => {
+          switch (item.kind) {
+            case 'heading':
+              return <Heading text={item.text} />;
+            case 'source':
+              return (
+                <Block testID={`source-${item.source.name}`}>
+                  {(lit) => (
+                    <View style={styles.source}>
+                      <View style={styles.sourceText}>
+                        <Text style={[styles.name, lit && {color: colors.ground}]}>
+                          {item.source.name}
+                        </Text>
+                        <Text style={[styles.notice, {color: detailColor(lit)}]}>
+                          {item.source.notice}
+                        </Text>
+                      </View>
+                      <Text style={[styles.host, {color: detailColor(lit)}]}>
+                        {sourceHost(item.source.url)}
+                      </Text>
+                    </View>
+                  )}
+                </Block>
+              );
+            case 'package':
+              return (
+                <Row
+                  testID={`package-${item.pkg.name}`}
+                  preferred={item.first && !sources.length}
+                  title={item.pkg.name}
+                  value={item.pkg.license}
+                  onPress={() => setOpen(item.pkg)}
+                />
+              );
+            case 'error':
+              return <Text style={styles.error}>{item.text}</Text>;
+          }
+        }}
+      />
     </View>
   );
 }
