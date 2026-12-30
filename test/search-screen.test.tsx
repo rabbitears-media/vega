@@ -8,6 +8,7 @@ import type {MusicPlayer} from '../src/app/music-player';
 import {forgetSearchMemory} from '../src/app/search';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
+import {RemoteKeys} from '../src/ui/focus';
 import {NavProvider, useNav} from '../src/ui/nav';
 import * as playKeys from '../src/ui/play-key';
 import {Search} from '../src/ui/screens/library';
@@ -78,6 +79,7 @@ const draw = (replica: Replica, player?: MusicPlayer) => {
     <ModelContext.Provider value={model}>
       <MusicPlayerContext.Provider value={player}>
         <NavProvider>
+          <RemoteKeys />
           <Search />
           <Pushed />
         </NavProvider>

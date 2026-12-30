@@ -8,7 +8,7 @@ import {audioOutput} from '../player/audio';
 import {snapshot} from '../player/capabilities';
 import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
-import {BarFocus, Focusable, FocusRow, Refocus, Shown} from './focus';
+import {BarFocus, Focusable, FocusRow, Refocus, RemoteKeys, Shown} from './focus';
 import {useModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
@@ -124,6 +124,7 @@ export function Stack() {
   const Screen = top && ROUTES[top.name];
   return (
     <View style={styles.page}>
+      <RemoteKeys />
       {top?.name === 'player' ? null : (
         // Above the screen, as on Apple TV, not over its top bar.
         <TogetherBanner onLeave={top ? undefined : () => setReclaim(true)} />

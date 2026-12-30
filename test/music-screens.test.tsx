@@ -6,6 +6,7 @@ import {FlatList} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {MusicPlayer} from '../src/app/music-player';
 import {ActionQueue} from '../src/sync/queue';
+import {RemoteKeys} from '../src/ui/focus';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {Album, Artist, Music, NowPlaying} from '../src/ui/screens/music';
@@ -113,6 +114,7 @@ async function show(
     <ModelContext.Provider value={model}>
       <MusicPlayerContext.Provider value={player}>
         <NavProvider>
+          <RemoteKeys />
           <Stack open={open} />
         </NavProvider>
       </MusicPlayerContext.Provider>

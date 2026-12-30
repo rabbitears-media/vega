@@ -9,6 +9,7 @@ import type {MusicPlayer} from '../src/app/music-player';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
+import {RemoteKeys} from '../src/ui/focus';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {MusicPlayerContext} from '../src/ui/screens/music/context';
 import {Occasion, Playlist, PlaylistTiles, Station, StationTiles} from '../src/ui/screens/lists';
@@ -54,6 +55,7 @@ function show(ui: React.ReactElement) {
   return render(
     <ModelContext.Provider value={model}>
       <NavProvider>
+        <RemoteKeys />
         {ui}
         <Pushed />
       </NavProvider>
@@ -268,6 +270,7 @@ test('Play/Pause on a station tile on the air tunes in, and on one off schedule 
   for (const name of ['Weeknights', 'Movie night']) {
     fireEvent(screen.getByLabelText(name), 'focus');
     await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
+    await act(async () => remote({eventType: 'playpause', eventKeyAction: 1}));
     fireEvent(screen.getByLabelText(name), 'blur');
   }
   await waitFor(() => expect(pushed()).toHaveLength(1));

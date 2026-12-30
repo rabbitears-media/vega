@@ -6,7 +6,16 @@ import {Text} from 'react-native';
 // @ts-expect-error The mock's own helper, absent from the platform's types.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {remote} from '@amazon-devices/react-native-kepler';
-import {BarFocus, Button, Field, FocusRow, Focusable, Refocus, Shown} from '../src/ui/focus';
+import {
+  BarFocus,
+  Button,
+  Field,
+  FocusRow,
+  Focusable,
+  Refocus,
+  RemoteKeys,
+  Shown,
+} from '../src/ui/focus';
 import {askedFocus, trappingRow} from './support/focus';
 
 afterEach(() => jest.restoreAllMocks());
@@ -166,6 +175,7 @@ test('Play/Pause presses the focused play Button and no other', () => {
   const press = (title: string) => () => pressed.push(title);
   render(
     <>
+      <RemoteKeys />
       <Button title="Play" icon="play-filled" testID="play" onPress={press('Play')} />
       <Button title="Resume" icon="play-filled" testID="resume" onPress={press('Resume')} />
       <Button title="Shuffle" icon="shuffle" testID="shuffle" onPress={press('Shuffle')} />
@@ -185,11 +195,67 @@ test('Play/Pause presses the focused play Button and no other', () => {
   expect(pressed).toEqual(['Play']);
 });
 
+test('focus moving between play keys adds and removes no key listener', () => {
+  const handlers = keyHandlers();
+  const pressed: string[] = [];
+  render(
+    <>
+      <RemoteKeys />
+      <Button title="Play" icon="play-filled" testID="a" onPress={() => pressed.push('a')} />
+      <Focusable testID="b" onPlayKey={() => pressed.push('b')}>
+        {() => <Text>Antenna</Text>}
+      </Focusable>
+    </>,
+  );
+  for (const id of ['a', 'b', 'a']) {
+    fireEvent(screen.getByTestId(id), 'focus');
+    playPause();
+    fireEvent(screen.getByTestId(id), 'blur');
+  }
+  expect(pressed).toEqual(['a', 'b', 'a']);
+  expect(handlers.size).toBe(1);
+});
+
+// A screen hidden with its control still drawn focused never hears a blur; the focus that lands
+// next has the key.
+test('a key the focused control leaves goes on to rest, once a press', () => {
+  const rest: string[] = [];
+  const pressed = jest.fn();
+  render(
+    <>
+      <RemoteKeys rest={(key) => rest.push(key)} />
+      <Button title="Play" icon="play-filled" testID="play" onPress={pressed} />
+      <Button title="Shuffle" icon="shuffle" testID="shuffle" onPress={() => {}} />
+    </>,
+  );
+  playPause();
+  fireEvent(screen.getByTestId('play'), 'focus');
+  playPause();
+  fireEvent(screen.getByTestId('shuffle'), 'focus');
+  playPause();
+  act(() => {
+    remote({eventType: 'skip_forward', eventKeyAction: 0});
+    remote({eventType: 'skip_forward', eventKeyAction: 0});
+    remote({eventType: 'skip_forward', eventKeyAction: 1});
+  });
+  expect(pressed).toHaveBeenCalledTimes(1);
+  expect(rest).toEqual(['playpause', 'playpause', 'skip_forward']);
+});
+
 // A control that disables itself once pressed, as Watch now while it tunes, keeps focus.
 test('Play/Pause leaves a focused play Button alone while it is disabled', () => {
   const pressed = jest.fn();
   const view = (disabled: boolean) => (
-    <Button title="Watch now" icon="play-filled" testID="b" disabled={disabled} onPress={pressed} />
+    <>
+      <RemoteKeys />
+      <Button
+        title="Watch now"
+        icon="play-filled"
+        testID="b"
+        disabled={disabled}
+        onPress={pressed}
+      />
+    </>
   );
   render(view(false));
   fireEvent(screen.getByTestId('b'), 'focus');
@@ -203,9 +269,12 @@ test('a Focusable opts into Play/Pause with its own action', () => {
   const pressed = jest.fn();
   const played = jest.fn();
   render(
-    <Focusable onPlayKey={played} testID="tile" onPress={pressed}>
-      {() => <Text>Antenna</Text>}
-    </Focusable>,
+    <>
+      <RemoteKeys />
+      <Focusable onPlayKey={played} testID="tile" onPress={pressed}>
+        {() => <Text>Antenna</Text>}
+      </Focusable>
+    </>,
   );
   fireEvent(screen.getByTestId('tile'), 'focus');
   act(() => remote({eventType: 'playpause', eventKeyAction: 0}));
@@ -216,7 +285,12 @@ test('a Focusable opts into Play/Pause with its own action', () => {
 // A held key may arrive as repeated key-downs; one press is one action.
 test('a held Play/Pause presses once until it is released', () => {
   const pressed = jest.fn();
-  render(<Button title="Play" icon="play-filled" testID="b" onPress={pressed} />);
+  render(
+    <>
+      <RemoteKeys />
+      <Button title="Play" icon="play-filled" testID="b" onPress={pressed} />
+    </>,
+  );
   fireEvent(screen.getByTestId('b'), 'focus');
   act(() => {
     remote({eventType: 'playpause', eventKeyAction: 0});
@@ -236,6 +310,7 @@ test('a focused play Button in a screen kept but not shown leaves Play/Pause alo
   const pressed = jest.fn();
   const view = (shown: boolean) => (
     <Shown.Provider value={shown}>
+      <RemoteKeys />
       <Button title="Play" icon="play-filled" testID="b" onPress={pressed} />
     </Shown.Provider>
   );

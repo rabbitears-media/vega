@@ -7,6 +7,7 @@ import {forgetLibraryMemory} from '../src/app/library';
 import type {AppModel} from '../src/app/model';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
+import {RemoteKeys} from '../src/ui/focus';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {Library} from '../src/ui/screens/library';
 import {BASE} from './support/fake-server';
@@ -48,6 +49,7 @@ const draw = (replica: Replica, kind = 'movies', profileKind = 'adult') => {
   return render(
     <ModelContext.Provider value={model}>
       <NavProvider>
+        <RemoteKeys />
         <Library params={{kind}} />
         <Pushed />
       </NavProvider>

@@ -8,6 +8,7 @@ import {StyleSheet} from 'react-native';
 import {remote} from '@amazon-devices/react-native-kepler';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
+import {RemoteKeys} from '../src/ui/focus';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {PlayerScreen} from '../src/ui/screens/PlayerScreen';
 import {BASE, FakeServer} from './support/fake-server';
@@ -84,6 +85,7 @@ async function play(
   const view = render(
     <ModelContext.Provider value={model}>
       <NavProvider>
+        <RemoteKeys />
         <Push params={params} />
       </NavProvider>
     </ModelContext.Provider>,

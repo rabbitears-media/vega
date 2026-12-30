@@ -78,6 +78,9 @@ export interface FocusableProps {
   children: (focused: boolean) => ReactNode;
 }
 
+/** The focused Focusable's play key, for RemoteKeys; true when it took the press. */
+const focusedPlay: {current?: () => boolean} = {};
+
 export function Focusable(p: FocusableProps) {
   const [focused, setFocused] = useState(false);
   // Kepler re-applies hasTVPreferredFocus whenever the Pressable's props change
@@ -102,6 +105,21 @@ export function Focusable(p: FocusableProps) {
     setHeld(false);
     ref.current?.requestTVFocus?.();
   }, [refocus, p.preferred]);
+  // What Play/Pause presses while this holds focus, as last drawn: a screen kept but not shown
+  // leaves the key to the screen shown.
+  const play = useRef<(() => void) | undefined>(undefined);
+  play.current = shown && !p.disabled ? p.onPlayKey : undefined;
+  const take = useCallback(() => {
+    const press = play.current;
+    press?.();
+    return !!press;
+  }, []);
+  useEffect(
+    () => () => {
+      if (focusedPlay.current === take) focusedPlay.current = undefined;
+    },
+    [take],
+  );
   return (
     <Pressable
       ref={ref}
@@ -115,32 +133,42 @@ export function Focusable(p: FocusableProps) {
       onFocus={() => {
         setFocused(true);
         setHeld(true);
+        focusedPlay.current = take;
         header?.();
         p.onFocus?.();
       }}
       onBlur={() => {
         setFocused(false);
+        if (focusedPlay.current === take) focusedPlay.current = undefined;
         p.onBlur?.();
       }}
       style={[p.style, focused && (p.focusedStyle ?? styles.lift)]}>
       {p.children(focused)}
-      {p.onPlayKey && focused && shown && !p.disabled ? <PlayKey onPress={p.onPlayKey} /> : null}
     </Pressable>
   );
 }
 
-/** Every mounted key handler hears every key, so only a focused control mounts this one. */
-function PlayKey({onPress}: {onPress: () => void}) {
-  // A held key may repeat its key-down; only the first before a key-up presses.
-  const down = useRef(false);
-  useTVEventHandler((e) => {
-    if (e.eventType !== 'playpause') return;
-    if (e.eventKeyAction === 1) down.current = false;
-    else if (e.eventKeyAction === 0 && !down.current) {
-      down.current = true;
-      onPress();
-    }
-  });
+/**
+ * The app's one listener for the remote's keys, which every mounted listener hears: Play/Pause
+ * presses the focused control's play key, and every key that control does not take goes to
+ * `rest`. A held key may repeat its key-down; only the first before its key-up acts.
+ */
+export function RemoteKeys(p: {rest?: (key: HWEvent['eventType']) => void}) {
+  const rest = useRef(p.rest);
+  rest.current = p.rest;
+  const down = useRef<string | undefined>(undefined);
+  useTVEventHandler(
+    useCallback((e: HWEvent) => {
+      if (e.eventKeyAction === 1) {
+        if (down.current === e.eventType) down.current = undefined;
+        return;
+      }
+      if (e.eventKeyAction !== 0 || down.current === e.eventType) return;
+      down.current = e.eventType;
+      if (e.eventType === 'playpause' && focusedPlay.current?.()) return;
+      rest.current?.(e.eventType);
+    }, []),
+  );
   return null;
 }
 

@@ -5,6 +5,7 @@ import React from 'react';
 import {ScrollView, StyleSheet, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
+import {RemoteKeys} from '../src/ui/focus';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {colors} from '../src/ui/theme';
 import {Collection, Detail, Person} from '../src/ui/screens/detail';
@@ -82,6 +83,7 @@ async function open(
   render(
     <ModelContext.Provider value={model}>
       <NavProvider>
+        <RemoteKeys />
         <Page params={{id: uid(id)}} />
         <Pushed />
       </NavProvider>

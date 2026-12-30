@@ -6,6 +6,7 @@ import React from 'react';
 import {FlatList, ScrollView, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
+import {RemoteKeys} from '../src/ui/focus';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {ChannelScreen} from '../src/ui/screens/youtube/ChannelScreen';
 import {VideoScreen} from '../src/ui/screens/youtube/VideoScreen';
@@ -50,6 +51,7 @@ async function draw(ui: React.ReactElement, more?: (db: Db) => Promise<unknown>)
   render(
     <ModelContext.Provider value={model}>
       <NavProvider>
+        <RemoteKeys />
         {ui}
         <Pushed />
       </NavProvider>

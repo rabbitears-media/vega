@@ -5,6 +5,7 @@ import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
+import {RemoteKeys} from '../src/ui/focus';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {BASE, FakeServer} from './support/fake-server';
@@ -68,6 +69,7 @@ test('Home shows the replica’s items in the server’s rows and opens one on p
   render(
     <ModelContext.Provider value={model}>
       <NavProvider>
+        <RemoteKeys />
         <HomeScreen />
         <Pushed />
       </NavProvider>
@@ -113,6 +115,7 @@ test('an On now station opens its tuning screen', async () => {
   render(
     <ModelContext.Provider value={model}>
       <NavProvider>
+        <RemoteKeys />
         <HomeScreen />
         <Pushed />
       </NavProvider>
@@ -175,6 +178,7 @@ test('Home leads with the title in progress, resumes it, and lists the others un
   render(
     <ModelContext.Provider value={model}>
       <NavProvider>
+        <RemoteKeys />
         <HomeScreen />
         <Pushed />
       </NavProvider>
