@@ -372,16 +372,27 @@ export class TogetherModel {
   }
 }
 
+/** The model kept under key on a server client, made the first time it is asked for. */
+function kept<T>(cache: WeakMap<Api, Map<string, T>>, api: Api, key: string, make: () => T): T {
+  let onApi = cache.get(api);
+  if (!onApi) cache.set(api, (onApi = new Map()));
+  let model = onApi.get(key);
+  if (!model) onApi.set(key, (model = make()));
+  return model;
+}
+
 /** One model per title and profile on a server client, shared by the screens that show it. */
 const models = new WeakMap<Api, Map<string, TogetherModel>>();
 
 export function togetherFor(o: TogetherOptions): TogetherModel {
-  const key = `${o.profileId}:${o.itemId}`;
-  let onApi = models.get(o.api);
-  if (!onApi) models.set(o.api, (onApi = new Map()));
-  let model = onApi.get(key);
-  if (!model) onApi.set(key, (model = new TogetherModel(o)));
-  return model;
+  return kept(models, o.api, `${o.profileId}:${o.itemId}`, () => new TogetherModel(o));
+}
+
+/** One banner per profile on a server client, so what was dismissed stays so over every screen. */
+const banners = new WeakMap<Api, Map<string, TogetherBannerModel>>();
+
+export function bannerFor(o: {api: Api; profileId: string}): TogetherBannerModel {
+  return kept(banners, o.api, o.profileId, () => new TogetherBannerModel(o));
 }
 
 /** What the banner says of an open Watch Together this device is not in. */

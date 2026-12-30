@@ -36,11 +36,14 @@ function Grab() {
   return null;
 }
 
-async function draw() {
+let server: FakeServer;
+
+/** The shell for Ada, with the Watch Together ones the server lists for her. */
+async function draw(together: unknown[] = []) {
   const replica = await fixture.v1(undefined, true);
-  const server = new FakeServer().on('GET /events', quietEvents);
+  server = new FakeServer().on('GET /events', quietEvents);
   server.on(`GET /profiles/${uid(0x65)}/home`, () => ({body: {rows: []}}));
-  server.on('GET /watch-together', () => ({body: {items: []}}));
+  server.on('GET /watch-together', () => ({body: {items: together}}));
   const model = {
     api: server.api(),
     base: BASE,
@@ -119,4 +122,37 @@ test('the player opened over a tab leaves the tabs built', async () => {
   expect(screen.getByText('5 shows')).toBe(tv);
   await shown('movies');
   expect(screen.getByText('9 movies')).toBe(movies);
+});
+
+test('the Watch Together banner is one across pushes: a dismissal holds and nothing is asked again', async () => {
+  const at = '2026-01-01T00:00:00Z';
+  await draw([
+    {
+      id: uid(50),
+      itemId: uid(11),
+      kind: 'movie',
+      title: 'Antenna',
+      status: 'open',
+      members: [{accountId: uid(2), name: 'Helga', role: 'host', present: true, joinedAt: at}],
+    },
+  ]);
+  const listed = () => server.paths('GET').filter((p) => p === '/watch-together').length;
+  await screen.findByTestId('together-banner', {}, wait);
+  expect(listed()).toBe(1);
+  fireEvent.press(screen.getByLabelText('Profile: Ada'));
+  await act(async () => fireEvent.press(screen.getByLabelText('Settings')));
+  await act(() => new Promise((r) => setTimeout(r, 100)));
+  expect(screen.getByTestId('together-banner')).toBeTruthy();
+  await act(async () => fireEvent.press(screen.getByLabelText('Dismiss')));
+  expect(screen.queryByTestId('together-banner')).toBeNull();
+  await act(async () => pressBack());
+  await act(() => new Promise((r) => setTimeout(r, 100)));
+  expect(screen.queryByTestId('together-banner')).toBeNull();
+  expect(listed()).toBe(1);
+  // Over the player there is none; back from it, it lists once more, the dismissal still held.
+  await act(async () => nav.push({name: 'player', params: {id: uid(2)}}));
+  await act(async () => nav.stack.length && pressBack());
+  await act(() => new Promise((r) => setTimeout(r, 100)));
+  expect(screen.queryByTestId('together-banner')).toBeNull();
+  expect(listed()).toBe(2);
 });

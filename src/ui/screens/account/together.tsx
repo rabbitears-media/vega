@@ -16,6 +16,7 @@ import {Image, Text, View} from 'react-native';
 import {
   TogetherBannerModel,
   TogetherModel,
+  bannerFor,
   togetherFor,
   type Member,
   type Together,
@@ -165,7 +166,7 @@ function useTogetherBanner(): TogetherBannerModel | undefined {
   const profileId = model.profile?.id;
   const shown = useContext(Shown);
   const banner = useMemo(
-    () => (profileId ? new TogetherBannerModel({api: model.api, profileId}) : undefined),
+    () => (profileId ? bannerFor({api: model.api, profileId}) : undefined),
     [model, profileId],
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -188,17 +189,24 @@ function useTogetherBanner(): TogetherBannerModel | undefined {
  * as the platform would otherwise hand focus to the first tab.
  */
 export function TogetherBanner({onLeave}: {onLeave?: () => void}) {
-  const nav = useNav();
   const banner = useTogetherBanner();
+  // Drawn anew where onLeave comes or goes, so focus it held over one screen is not taken for the other's.
+  return banner ? (
+    <BannerView key={onLeave ? 'tabs' : 'pushed'} banner={banner} onLeave={onLeave} />
+  ) : null;
+}
+
+function BannerView({banner, onLeave}: {banner: TogetherBannerModel; onLeave?: () => void}) {
+  const nav = useNav();
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [held, setHeld] = useState(false);
   const last = useRef<{text: string; faces: Member[]}>(undefined);
-  if (banner?.text) last.current = {text: banner.text, faces: banner.faces};
-  const leaving = !banner?.text && held && !!onLeave;
+  if (banner.text) last.current = {text: banner.text, faces: banner.faces};
+  const leaving = !banner.text && held && !!onLeave;
   useEffect(() => {
     if (leaving) onLeave?.();
   }, [leaving, onLeave]);
-  if (!banner || !last.current || !(banner.text || leaving)) return null;
+  if (!last.current || !(banner.text || leaving)) return null;
   const {text, faces} = last.current;
   const join = async () => {
     const joined: Together | undefined = await banner.join();

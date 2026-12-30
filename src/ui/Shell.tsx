@@ -121,10 +121,7 @@ export function Stack() {
     <View style={styles.page}>
       {top?.name === 'player' ? null : (
         // Above the screen, as on Apple TV, not over its top bar.
-        <TogetherBanner
-          key={top ? 'pushed' : 'tabs'}
-          onLeave={top ? undefined : () => setReclaim(true)}
-        />
+        <TogetherBanner onLeave={top ? undefined : () => setReclaim(true)} />
       )}
       {top && top.name !== 'player' && top.name !== 'now-playing' ? <MiniPlayer /> : null}
       <View style={[styles.page, top && styles.gone]}>
