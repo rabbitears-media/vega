@@ -26,7 +26,7 @@ test('a preferred Focusable asks for focus only until it first has it', () => {
 // pull focus off the bar as it shows, or Right never reaches the next tab.
 test('a preferred Focusable shown while the bar holds focus waits until preferred again', () => {
   const view = (preferred: boolean) => (
-    <BarFocus.Provider value>
+    <BarFocus.Provider value={{current: true}}>
       <Focusable preferred={preferred} testID="f">
         {() => <Text>Videos</Text>}
       </Focusable>

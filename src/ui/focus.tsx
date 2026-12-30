@@ -26,10 +26,12 @@ import {Icon, type IconName} from './icon';
 import {colors, type, sheet} from './theme';
 
 /**
- * True while the tab bar holds focus: a tab's screen shown then leaves focus
- * on the bar, its preferred controls asking only when preferred again.
+ * Whether the tab bar holds focus, as a Focusable reads it when it mounts: a
+ * tab's screen shown then leaves focus on the bar, its preferred controls
+ * asking only when preferred again. A ref, so moving along the bar draws
+ * nothing again.
  */
-export const BarFocus = createContext(false);
+export const BarFocus = createContext<{readonly current: boolean}>({current: false});
 
 /**
  * Bumped to send focus back into the shown screen, as at launch: each
@@ -80,7 +82,7 @@ export function Focusable(p: FocusableProps) {
   // (its focused style among them), pulling focus back as the remote moves on,
   // so the prop holds only until first focus; turning preferred later asks
   // for focus outright.
-  const quiet = useRef(useContext(BarFocus));
+  const quiet = useRef(useContext(BarFocus).current);
   const [held, setHeld] = useState(quiet.current);
   const ref = useRef<View & {requestTVFocus?: () => void}>(null);
   useEffect(() => {

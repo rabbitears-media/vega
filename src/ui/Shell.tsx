@@ -1,6 +1,6 @@
 // Browsing: the top bar of tabs over the tab's screen, and screens pushed
 // over both. The D-pad's up from a tab's first row reaches the bar.
-import React, {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import React, {memo, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {Text, View} from 'react-native';
 import {stationSeam} from '../app/lists-stations';
 import {MusicPlayer} from '../app/music-player';
@@ -89,7 +89,7 @@ function Playback({children}: {children: ReactNode}) {
 export function Stack() {
   const nav = useNav();
   const [tab, setTab] = useState('home');
-  const [onBar, setOnBar] = useState(false);
+  const onBar = useRef(false);
   // The banner leaving with focus hands it to the shown tab, then to the tab's screen.
   const [reclaim, setReclaim] = useState(false);
   // Bumped per tab to send focus back into it: the banner leaving, or Back uncovering it.
@@ -112,7 +112,7 @@ export function Stack() {
   // A screen pushed from the bar leaves it; Back shows the tab with focus restored.
   const covered = useRef(false);
   useEffect(() => {
-    if (top) setOnBar(false);
+    if (top) onBar.current = false;
     else if (covered.current) bump(shown.key);
     covered.current = !!top;
   }, [top, shown.key]);
@@ -134,7 +134,7 @@ export function Stack() {
               if (k.startsWith(`${key}:`)) kept.current.delete(k);
             setRoots((r) => ({...r, [key]: (r[key] ?? 0) + 1}));
           }}
-          onBar={setOnBar}
+          onBar={(on) => (onBar.current = on)}
           reclaim={reclaim}
           onReclaimed={() => {
             setReclaim(false);
@@ -161,8 +161,11 @@ export function Stack() {
   );
 }
 
-/** A tab's screen, kept while hidden; only the shown one takes the remote's keys. */
-function TabPage(p: {
+/**
+ * A tab's screen, kept while hidden; only the shown one takes the remote's keys. Drawn again only
+ * when its own props change.
+ */
+const TabPage = memo(function TabPage(p: {
   tab: (typeof TABS)[number];
   kept: Map<string, string>;
   shown: boolean;
@@ -182,7 +185,7 @@ function TabPage(p: {
       </Shown.Provider>
     </View>
   );
-}
+});
 
 /** What the Bar's chip is on a tab: in a row of its own above a pushed screen, so the screen never lies under it. */
 function MiniPlayer() {
