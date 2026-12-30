@@ -111,6 +111,22 @@ test('the output’s position and length reach the state; a pause there shows as
   expect(p.state.loading).toBe(true);
 });
 
+// The output tells the position twice a second; a queue of thousands must not be copied each time.
+test('the play state and position change Up next nothing, and a queue change makes it anew', async () => {
+  const p = player();
+  await p.play(SONGS, {from: 'Zed'});
+  const upNext = p.state.upNext;
+  audio.emit({kind: 'playing', positionMs: 500, durationMs: 60000});
+  audio.emit({kind: 'loading'});
+  audio.emit({kind: 'playing', positionMs: 1000, durationMs: 60000});
+  await p.pause();
+  await p.resume();
+  expect(p.state).toMatchObject({positionMs: 1000, durationMs: 60000, playing: true});
+  expect(p.state.upNext).toBe(upNext);
+  p.removeFromUpNext(upNext[1]);
+  expect(titles(p)).toEqual(['One', 'Two']);
+});
+
 test('a song that ends ends its session at its position and the next song starts', async () => {
   const p = player();
   await p.play(SONGS, {from: 'Zed'});

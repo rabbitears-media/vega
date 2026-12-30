@@ -24,6 +24,19 @@ import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
 
+// Each Art drawn, by size: Now playing's is 500.
+const mockArt: number[] = [];
+jest.mock('../src/ui/screens/music/parts', () => {
+  const actual = jest.requireActual('../src/ui/screens/music/parts');
+  return {
+    ...actual,
+    Art: (p: {size: number}) => {
+      mockArt.push(p.size);
+      return actual.Art(p);
+    },
+  };
+});
+
 jest.setTimeout(60000);
 // A cold transform cache spends most of the first render on React Native.
 configure({asyncUtilTimeout: 15000});
@@ -275,6 +288,25 @@ test('Now playing follows the song, pauses, jumps, removes and stops', async () 
   // Back to the album it was opened over.
   expect(await screen.findByText('Disc 1')).toBeTruthy();
   expect(player.state.song).toBeUndefined();
+});
+
+// The output tells the position twice a second; the page around the times must not draw again.
+test('the position ticking draws Now playing’s times again and not the page', async () => {
+  await show({name: 'album', params: {id: ids.zed}});
+  await screen.findByText('Disc 1');
+  press('Play');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  act(() => audio.emit({kind: 'playing', positionMs: 30000, durationMs: 60000}));
+  fireEvent.press(await screen.findByLabelText('Now playing: One, Beta Band'));
+  expect(await screen.findByText('Playing from Zed')).toBeTruthy();
+  mockArt.length = 0;
+  act(() => audio.emit({kind: 'playing', positionMs: 31000, durationMs: 60000}));
+  expect(screen.getByText('0:31')).toBeTruthy();
+  expect(screen.getByText('-0:29')).toBeTruthy();
+  expect(screen.getByTestId('progress').props.style).toContainEqual(
+    expect.objectContaining({width: `${(31 / 60) * 100}%`}),
+  );
+  expect(mockArt).toEqual([]);
 });
 
 test('with nothing playing, Now playing says so', async () => {

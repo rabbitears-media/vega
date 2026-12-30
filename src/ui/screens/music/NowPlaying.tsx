@@ -9,7 +9,7 @@ import {StarButton} from '../../controls';
 import {Button, Focusable} from '../../focus';
 import {useNav} from '../../nav';
 import {colors, type, sheet} from '../../theme';
-import {useMusicPlayer, useMusicState} from './context';
+import {useMusicPlayer, useMusicSelect} from './context';
 import {useCatalog, useFavorites} from './hooks';
 import {Art, BareButton, LIT_DETAIL} from './parts';
 import {useReady} from '../../ready';
@@ -20,14 +20,22 @@ const UP_NEXT = 8;
 const WARM = '#2d2326';
 const REPEAT = {off: 'Repeat: Off', all: 'Repeat: All', one: 'Repeat: One'};
 
+/** Reads each part of the state on its own, so the position's ticks draw only Progress again. */
 export function NowPlaying() {
   const nav = useNav();
   const player = useMusicPlayer();
-  const state = useMusicState();
+  const song = useMusicSelect((s) => s.song);
+  const audio = useMusicSelect((s) => s.audio);
+  const station = useMusicSelect((s) => s.station);
+  const playing = useMusicSelect((s) => s.playing);
+  const shuffle = useMusicSelect((s) => s.shuffle);
+  const repeat = useMusicSelect((s) => s.repeat);
+  const alert = useMusicSelect((s) => s.alert);
+  const from = useMusicSelect((s) => s.from);
+  const upNext = useMusicSelect((s) => s.upNext);
   const favorites = useFavorites(useCatalog());
   const [details, setDetails] = useState(false);
   const had = useRef(false);
-  const {song} = state;
   useReady(!!player && !!song && `now-playing ${song.id}`);
 
   // Stop, or the queue running out, leaves nothing to show.
@@ -42,15 +50,13 @@ export function NowPlaying() {
         <Text style={styles.nothing}>Nothing is playing</Text>
       </View>
     );
-  const duration = song.durationMs ?? state.durationMs ?? 0;
-  const position = Math.min(state.positionMs, duration || state.positionMs);
   const starred = favorites.has(song.id);
-  const groups = state.audio ? audioDetails(state.audio) : [];
+  const groups = audio ? audioDetails(audio) : [];
   return (
     <View style={styles.page}>
       <Backdrop />
       <View style={styles.now}>
-        {state.audio ? (
+        {audio ? (
           <Focusable
             label={details ? 'File details' : 'Album art'}
             hint={details ? 'Shows the album art' : 'Shows file details'}
@@ -96,27 +102,9 @@ export function NowPlaying() {
         <Text numberOfLines={1} style={styles.album}>
           {song.albumTitle}
         </Text>
-        {state.station ? null : (
-          <>
-            <View style={styles.track}>
-              <View
-                testID="progress"
-                style={[
-                  styles.fill,
-                  {width: `${duration ? Math.min(100, (position / duration) * 100) : 0}%`},
-                ]}
-              />
-            </View>
-            <View style={styles.times}>
-              <Text style={styles.time}>{clock(position / 1000)}</Text>
-              <Text style={styles.time}>{`-${clock(
-                Math.max(0, duration - position) / 1000,
-              )}`}</Text>
-            </View>
-          </>
-        )}
+        {station ? null : <Progress length={song.durationMs} />}
         <View style={styles.controls}>
-          {state.station ? null : (
+          {station ? null : (
             <>
               <Button
                 iconOnly
@@ -129,9 +117,9 @@ export function NowPlaying() {
               <Button
                 iconOnly
                 round
-                icon={state.playing ? 'pause-filled' : 'play-filled'}
-                title={state.playing ? 'Pause' : 'Play'}
-                hint={state.playing ? 'Pauses the song' : 'Plays the song'}
+                icon={playing ? 'pause-filled' : 'play-filled'}
+                title={playing ? 'Pause' : 'Play'}
+                hint={playing ? 'Pauses the song' : 'Plays the song'}
                 preferred
                 onPress={() => player.toggle()}
               />
@@ -147,18 +135,18 @@ export function NowPlaying() {
                 iconOnly
                 round
                 icon="shuffle"
-                title={state.shuffle ? 'Shuffle: On' : 'Shuffle: Off'}
+                title={shuffle ? 'Shuffle: On' : 'Shuffle: Off'}
                 hint="Turns shuffle on or off"
-                tint={state.shuffle ? colors.accent : undefined}
-                onPress={() => player.setShuffle(!state.shuffle)}
+                tint={shuffle ? colors.accent : undefined}
+                onPress={() => player.setShuffle(!shuffle)}
               />
               <Button
                 iconOnly
                 round
-                icon={state.repeat === 'one' ? 'repeat-1' : 'repeat'}
-                title={REPEAT[state.repeat]}
+                icon={repeat === 'one' ? 'repeat-1' : 'repeat'}
+                title={REPEAT[repeat]}
                 hint="Changes the repeat mode"
-                tint={state.repeat !== 'off' ? colors.accent : undefined}
+                tint={repeat !== 'off' ? colors.accent : undefined}
                 onPress={() => player.cycleRepeat()}
               />
               <StarButton
@@ -176,23 +164,20 @@ export function NowPlaying() {
             icon="square-filled"
             title="Stop"
             hint="Stops playback"
-            preferred={!!state.station}
+            preferred={!!station}
             onPress={() => player.stop()}
           />
         </View>
-        {state.alert ? (
-          <Focusable
-            label={state.alert}
-            hint="Dismisses this"
-            onPress={() => player.dismissAlert()}>
-            {() => <Text style={styles.error}>{state.alert}</Text>}
+        {alert ? (
+          <Focusable label={alert} hint="Dismisses this" onPress={() => player.dismissAlert()}>
+            {() => <Text style={styles.error}>{alert}</Text>}
           </Focusable>
         ) : null}
       </View>
       <View style={styles.next}>
         <View style={styles.nextHeader}>
           <Text style={styles.heading}>Up next</Text>
-          {state.upNext.length ? (
+          {upNext.length ? (
             <Button
               round
               title="Clear"
@@ -201,9 +186,9 @@ export function NowPlaying() {
             />
           ) : null}
         </View>
-        <Text style={styles.from}>{`Playing from ${state.from}`}</Text>
+        <Text style={styles.from}>{`Playing from ${from}`}</Text>
         <ScrollView style={styles.list}>
-          {state.upNext.slice(0, UP_NEXT).map((entry, index) => (
+          {upNext.slice(0, UP_NEXT).map((entry, index) => (
             <View key={`${index}-${entry.id}`} style={styles.entry}>
               <Focusable
                 label={entry.title}
@@ -231,10 +216,35 @@ export function NowPlaying() {
               />
             </View>
           ))}
-          {!state.upNext.length ? <Text style={styles.from}>Nothing after this</Text> : null}
+          {!upNext.length ? <Text style={styles.from}>Nothing after this</Text> : null}
         </ScrollView>
       </View>
     </View>
+  );
+}
+
+/** The song's place in the track, drawn again on each of the position's ticks. */
+function Progress({length}: {length?: number}) {
+  const positionMs = useMusicSelect((s) => s.positionMs);
+  const durationMs = useMusicSelect((s) => s.durationMs);
+  const duration = length ?? durationMs ?? 0;
+  const position = Math.min(positionMs, duration || positionMs);
+  return (
+    <>
+      <View style={styles.track}>
+        <View
+          testID="progress"
+          style={[
+            styles.fill,
+            {width: `${duration ? Math.min(100, (position / duration) * 100) : 0}%`},
+          ]}
+        />
+      </View>
+      <View style={styles.times}>
+        <Text style={styles.time}>{clock(position / 1000)}</Text>
+        <Text style={styles.time}>{`-${clock(Math.max(0, duration - position) / 1000)}`}</Text>
+      </View>
+    </>
   );
 }
 

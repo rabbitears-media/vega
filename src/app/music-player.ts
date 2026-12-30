@@ -219,7 +219,7 @@ export class MusicPlayer {
     if (!this.stream || !this.playing) return;
     this.o.output.pause();
     this.playing = false;
-    this.emit();
+    this.tell();
     await this.report(true).catch(() => {});
   }
 
@@ -240,7 +240,7 @@ export class MusicPlayer {
     if (ended) return this.begin(copy(this.queue), true, {positionMs: this.position});
     this.o.output.play();
     this.playing = true;
-    this.emit();
+    this.tell();
   }
 
   toggle(): Promise<void> {
@@ -456,10 +456,10 @@ export class MusicPlayer {
         if (s.kind === 'paused' && this.playing) this.report(true).catch(() => {});
         this.playing = s.kind === 'playing';
         this.loading = false;
-        return this.emit();
+        return this.tell();
       case 'loading':
         this.loading = true;
-        return this.emit();
+        return this.tell();
       case 'ended':
         this.songEnded().catch(() => {});
         return;
@@ -532,16 +532,14 @@ export class MusicPlayer {
     return this.session?.position(this.position, paused);
   }
 
+  /** Builds the state again, the queue's Up next among it, and tells the listeners. */
   private emit() {
     const q = this.queue;
     const st = this.station;
     this.state = {
+      ...this.state,
       song: st ? st.onAir?.now?.song : q.current,
       active: !!this.stream || this.starting,
-      playing: this.playing,
-      loading: this.loading || this.starting,
-      positionMs: this.stream ? this.position : 0,
-      durationMs: this.duration,
       audio: this.stream?.audio,
       shuffle: q.shuffle,
       repeat: this.repeat,
@@ -549,6 +547,21 @@ export class MusicPlayer {
       upNext: !st && q.current ? q.upNext : [],
       alert: this.alert,
       station: st?.name,
+    };
+    this.tell();
+  }
+
+  /**
+   * Tells the listeners of the play state and position, which the output reports twice a second,
+   * keeping the rest of the state as last built, so a tick copies no queue.
+   */
+  private tell() {
+    this.state = {
+      ...this.state,
+      playing: this.playing,
+      loading: this.loading || this.starting,
+      positionMs: this.stream ? this.position : 0,
+      durationMs: this.duration,
     };
     this.listeners.forEach((l) => l());
   }

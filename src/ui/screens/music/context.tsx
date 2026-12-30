@@ -18,14 +18,6 @@ const IDLE: MusicState = {
   upNext: [],
 };
 
-/** The player's state, drawing again on each change. */
-export function useMusicState(): MusicState {
-  const player = useMusicPlayer();
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => player?.subscribe(redraw), [player]);
-  return player?.state ?? IDLE;
-}
-
 /** One value of the player's state, drawing again only when it changes: a row asks the one thing it shows. */
 export function useMusicSelect<T>(select: (s: MusicState) => T): T {
   const player = useMusicPlayer();
