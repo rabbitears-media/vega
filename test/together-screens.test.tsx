@@ -209,6 +209,20 @@ test('a hidden banner asks nothing, and lists once on showing again', async () =
   await waitFor(() => expect(asked('/watch-together')).toBe(2));
 });
 
+test('hidden details ask nothing, and list at once on showing again', async () => {
+  jest.useFakeTimers({doNotFake: ['nextTick', 'setImmediate']});
+  server.on('GET /watch-together', () => ({body: {items: []}}));
+  const {rerender} = render(showing(true, <Details itemId={27} />));
+  await act(() => jest.advanceTimersByTimeAsync(0));
+  expect(asked('/watch-together')).toBe(1);
+  rerender(showing(false, <Details itemId={27} />));
+  await act(() => jest.advanceTimersByTimeAsync(20000));
+  expect(asked('/watch-together')).toBe(1);
+  rerender(showing(true, <Details itemId={27} />));
+  await act(() => jest.advanceTimersByTimeAsync(0));
+  expect(asked('/watch-together')).toBe(2);
+});
+
 test('Leave, End for All and Keep Watching are the leaving dialog’s three ways out', () => {
   const calls: string[] = [];
   render(

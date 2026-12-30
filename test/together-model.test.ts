@@ -301,6 +301,54 @@ test('a screen reopened just after it closed polls once over, and a closed one a
   expect(asked()).toBe(closed);
 });
 
+test('nothing is asked while the screen is hidden, and it lists at once on showing again', async () => {
+  server.on('GET /watch-together', () => ({body: {items: []}}));
+  const t = model();
+  const asked = () => server.paths('GET').length;
+  t.acquire();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(asked()).toBe(1);
+  const resume = t.pause();
+  await jest.advanceTimersByTimeAsync(30000);
+  expect(asked()).toBe(1);
+  resume();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(asked()).toBe(2);
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(asked()).toBe(3);
+});
+
+test('an attached player is the only poll, and the lobby is read again at once when it detaches', async () => {
+  const lobby = together({members: [mine()]});
+  server.on('POST /watch-together', () => ({status: 201, body: lobby}));
+  server.on(`GET /watch-together/${uid(50)}`, () => ({body: lobby}));
+  const naps: number[] = [];
+  const t = new TogetherModel({
+    api: server.api(),
+    itemId: uid(20),
+    profileId: uid(1),
+    sleep: (ms) => {
+      naps.push(ms);
+      return new Promise((r) => setTimeout(r, ms));
+    },
+  });
+  await t.open();
+  t.acquire();
+  await jest.advanceTimersByTimeAsync(0);
+  const port = {paused: () => true, ms: () => 0, play() {}, pause() {}, seek() {}};
+  t.attach(port);
+  await jest.advanceTimersByTimeAsync(1000);
+  naps.length = 0;
+  await jest.advanceTimersByTimeAsync(20000);
+  expect(naps).toEqual([]);
+  t.detach();
+  const reads = () =>
+    server.sent.filter((s) => s.query.has('afterVersion') && !s.query.has('rttMs'));
+  const from = reads().length;
+  await jest.advanceTimersByTimeAsync(0);
+  expect(reads().length).toBe(from + 1);
+});
+
 test('an attached player follows the shared state through the core sync and leaves with the model', async () => {
   jest.useRealTimers();
   const lobby = together({members: [mine()], serverTimeMs: Date.now()});

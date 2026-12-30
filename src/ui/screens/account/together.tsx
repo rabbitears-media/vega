@@ -34,6 +34,7 @@ import {useReady} from '../../ready';
 export function useTogether(itemId: string | undefined): TogetherModel | undefined {
   const model = useModel();
   const profileId = model.profile?.id;
+  const shown = useContext(Shown);
   const together = useMemo(
     () => (profileId && itemId ? togetherFor({api: model.api, itemId, profileId}) : undefined),
     [model, itemId, profileId],
@@ -48,6 +49,7 @@ export function useTogether(itemId: string | undefined): TogetherModel | undefin
       release();
     };
   }, [together]);
+  useEffect(() => (together && !shown ? together.pause() : undefined), [together, shown]);
   return together;
 }
 

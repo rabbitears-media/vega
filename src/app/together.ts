@@ -59,6 +59,8 @@ export class TogetherModel {
   private left = new Set<string>();
   private listeners = new Set<() => void>();
   private viewers = 0;
+  /** Screens that show it while hidden; while there is one, nothing is asked. */
+  private hidden = 0;
   private running = false;
   /** Bumped to stop the poll: only the loop started with the latest value goes on. */
   private generation = 0;
@@ -218,11 +220,24 @@ export class TogetherModel {
     };
   }
 
-  /** The player this device shows; it follows the shared state from here on. */
+  /** Asks nothing while a screen that shows it is hidden; the function returned resumes, asking at once. */
+  pause(): () => void {
+    this.hidden++;
+    this.halt();
+    let resumed = false;
+    return () => {
+      if (resumed) return;
+      resumed = true;
+      if (--this.hidden === 0) this.run();
+    };
+  }
+
+  /** The player this device shows; it follows the shared state from here on, in place of the poll. */
   attach(port: Port): Sync | undefined {
     const wt = this.current;
     if (!wt) return undefined;
     this.sync?.stop();
+    this.halt();
     const sync = new Sync(this.o.api, wt, port, (next) => this.receive(next));
     this.sync = sync;
     sync.start().catch(() => {});
@@ -233,10 +248,12 @@ export class TogetherModel {
     this.sync?.stop();
     this.sync = undefined;
     this.startRequested = false;
+    this.run();
   }
 
+  /** Starts the poll for those who show it, unless one runs, they are hidden or a player's sync reads it. */
   private run() {
-    if (this.running) return;
+    if (this.running || !this.viewers || this.hidden || (this.sync && !this.sync.stopped)) return;
     this.running = true;
     this.poll(++this.generation).catch(() => {});
   }
@@ -248,12 +265,11 @@ export class TogetherModel {
     this.abort?.abort();
   }
 
-  /** Lists the title until this device is in one, then reads it for each change, unless a player's sync does. */
+  /** Lists the title until this device is in one, then reads it for each change. */
   private async poll(generation: number) {
     const on = () => generation === this.generation;
     while (on()) {
-      if (this.sync && !this.sync.stopped) await this.sleep(POLL_MS);
-      else if (!this.current) {
+      if (!this.current) {
         await this.refresh();
         if (on()) await this.sleep(POLL_MS);
       } else {
