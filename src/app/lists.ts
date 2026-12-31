@@ -521,18 +521,11 @@ const headLength = (head: string) => {
   return i < 26 ? 26 - i + 1 : i - 26 + 2;
 };
 
-/** The midpoint of fractions a (maybe empty) and b (maybe undefined), neither ending in a zero digit. */
-function midpoint(a: string, b: string | undefined): string {
-  if (b !== undefined) {
-    let n = 0;
-    while (n < b.length && (a[n] ?? '0') === b[n]) n++;
-    if (n > 0) return b.slice(0, n) + midpoint(a.slice(n), b.slice(n));
-  }
+/** A fraction after a (maybe empty), which does not end in a zero digit. */
+function midpoint(a: string): string {
   const da = a ? DIGITS.indexOf(a[0]) : 0;
-  const db = b !== undefined ? DIGITS.indexOf(b[0]) : DIGITS.length;
-  if (db - da > 1) return DIGITS[Math.round((da + db) / 2)];
-  if (b !== undefined && b.length > 1) return b[0];
-  return DIGITS[da] + midpoint(a.slice(1), undefined);
+  if (DIGITS.length - da > 1) return DIGITS[Math.round((da + DIGITS.length) / 2)];
+  return DIGITS[da] + midpoint(a.slice(1));
 }
 
 function increment(integer: string): string | undefined {
@@ -555,69 +548,19 @@ function increment(integer: string): string | undefined {
   return head + digits.join('');
 }
 
-function decrement(integer: string): string | undefined {
-  const digits = integer.slice(1).split('');
-  let borrow = true;
-  for (let i = digits.length - 1; borrow && i >= 0; i--) {
-    const d = DIGITS.indexOf(digits[i]) - 1;
-    if (d === -1) digits[i] = DIGITS[DIGITS.length - 1];
-    else {
-      digits[i] = DIGITS[d];
-      borrow = false;
-    }
-  }
-  if (!borrow) return integer[0] + digits.join('');
-  if (integer[0] === 'a') return 'Zz';
-  if (integer[0] === 'A') return undefined;
-  const head = HEADS[HEADS.indexOf(integer[0]) - 1];
-  if (head < 'Z') digits.push(DIGITS[DIGITS.length - 1]);
-  else digits.pop();
-  return head + digits.join('');
+/** A rank after `last`, as rocicorp/fractional-indexing makes it; `a0` for the first. */
+export function rankAfter(last: string | undefined): string {
+  if (last === undefined) return 'a0';
+  const integer = last.slice(0, headLength(last[0]));
+  return increment(integer) ?? integer + midpoint(last.slice(integer.length));
 }
 
-/** A rank between a and b (each maybe undefined for an end), as rocicorp/fractional-indexing makes it. */
-export function rankBetween(a: string | undefined, b: string | undefined): string {
-  const integerOf = (k: string) => k.slice(0, headLength(k[0]));
-  if (a === undefined && b === undefined) return 'a0';
-  if (a === undefined) {
-    const ib = integerOf(b!);
-    const fb = b!.slice(ib.length);
-    if (ib === 'A' + '0'.repeat(26)) return ib + midpoint('', fb);
-    if (ib < b!) return ib;
-    const res = decrement(ib);
-    if (res === undefined) throw new Error('Out of ranks');
-    return res;
-  }
-  if (b === undefined) {
-    const ia = integerOf(a);
-    const i = increment(ia);
-    return i === undefined ? ia + midpoint(a.slice(ia.length), undefined) : i;
-  }
-  const ia = integerOf(a);
-  const fa = a.slice(ia.length);
-  const ib = integerOf(b);
-  const fb = b.slice(ib.length);
-  if (ia === ib) return ia + midpoint(fa, fb);
-  const i = increment(ia);
-  if (i === undefined) throw new Error('Out of ranks');
-  return i < b ? i : ia + midpoint(fa, undefined);
-}
-
-/** A rank for position `at` among the playlist's entries other than `except`; past the end is last. */
-async function rankAt(db: Db, playlistId: string, except: string | undefined, at: number) {
-  const ranks = (
-    await db.all(
-      `SELECT rank FROM playlist_entry WHERE playlist_id = ${ID}
-       AND (? IS NULL OR id <> ${ID}) ORDER BY rank, id`,
-      [playlistId, except ?? null, except ?? playlistId],
-    )
-  ).map((r) => String(r.rank));
-  const i = Math.min(Math.max(0, at), ranks.length);
-  const lower = i > 0 ? ranks[i - 1] : undefined;
-  return rankBetween(
-    lower,
-    ranks.slice(i).find((r) => r !== lower),
+async function lastRank(db: Db, playlistId: string) {
+  const [last] = await db.all(
+    `SELECT rank FROM playlist_entry WHERE playlist_id = ${ID} ORDER BY rank DESC LIMIT 1`,
+    [playlistId],
   );
+  return last && String(last.rank);
 }
 
 const row = (table: string, ...key: string[]) => ({table, key});
@@ -649,62 +592,14 @@ export class PlaylistWrites {
     return playlist;
   }
 
-  rename(playlist: PlaylistSummary, name: string) {
-    const profileId = this.profileId;
-    return this.queue.act(
-      'replacePlaylist',
-      profileId,
-      [row('playlist', playlist.id)],
-      (api) =>
-        api.PUT('/profiles/{profileId}/playlists/{playlistId}', {
-          params: {path: {profileId, playlistId: playlist.id}},
-          body: {name, kind: playlist.kind},
-        }),
-      (db, at) =>
-        db.run(
-          `UPDATE playlist SET name = ?, modified_at = ?, modified_by = ${ID} WHERE id = ${ID}`,
-          [name, at, profileId, playlist.id],
-        ),
-    );
-  }
-
-  /** Refused at once while one of the owner's stations plays it, as the server refuses. */
-  delete(playlistId: string) {
-    const profileId = this.profileId;
-    return this.queue.act(
-      'deletePlaylist',
-      profileId,
-      [row('playlist', playlistId)],
-      (api) =>
-        api.DELETE('/profiles/{profileId}/playlists/{playlistId}', {
-          params: {path: {profileId, playlistId}},
-        }),
-      async (db) => {
-        const [played] = await db.all(
-          `SELECT 1 AS played FROM station s JOIN playlist p ON p.id = s.playlist_id
-           WHERE p.id = ${ID} AND s.owner_id = p.owner_id`,
-          [playlistId],
-        );
-        if (played)
-          throw new Error(
-            'A station plays this playlist. Delete the station or give it another playlist first.',
-          );
-        await db.run(`DELETE FROM playlist WHERE id = ${ID}`, [playlistId]);
-      },
-    );
-  }
-
-  /** Adds a title or a collection at `position`, or last, taking the edition given. */
+  /** Adds a title or a collection last, taking the edition given. */
   async add(
     playlistId: string,
     what: {itemId: string; editionId?: string} | {collectionId: string},
-    position?: number,
   ) {
     const profileId = this.profileId;
     const entry = newId();
-    const rank = await this.replica.read((db) =>
-      rankAt(db, playlistId, undefined, position ?? 1e9),
-    );
+    const rank = rankAfter(await this.replica.read((db) => lastRank(db, playlistId)));
     const itemId = 'itemId' in what ? what.itemId : undefined;
     const collectionId = 'collectionId' in what ? what.collectionId : undefined;
     const editionId = 'editionId' in what ? what.editionId : undefined;
@@ -721,45 +616,6 @@ export class PlaylistWrites {
         insertEntry(db, entry, playlistId, {itemId, collectionId, editionId, rank}, profileId, at),
     );
     return entry;
-  }
-
-  remove(entryId: string, playlistId: string) {
-    const profileId = this.profileId;
-    return this.queue.act(
-      'removePlaylistEntry',
-      profileId,
-      [row('playlist_entry', entryId)],
-      (api) =>
-        api.DELETE('/profiles/{profileId}/playlists/{playlistId}/entries/{entryId}', {
-          params: {path: {profileId, playlistId, entryId}},
-        }),
-      (db) => db.run(`DELETE FROM playlist_entry WHERE id = ${ID}`, [entryId]),
-    );
-  }
-
-  /** Moves the entry to `position`, counted from 0 at the top. */
-  async move(
-    entry: Pick<EntryRow, 'id' | 'itemId' | 'collectionId'>,
-    playlistId: string,
-    position: number,
-  ) {
-    const profileId = this.profileId;
-    const rank = await this.replica.read((db) => rankAt(db, playlistId, entry.id, position));
-    await this.queue.act(
-      'replacePlaylistEntry',
-      profileId,
-      [row('playlist_entry', entry.id)],
-      (api) =>
-        api.PUT('/profiles/{profileId}/playlists/{playlistId}/entries/{entryId}', {
-          params: {path: {profileId, playlistId, entryId: entry.id}},
-          body: {itemId: entry.itemId, collectionId: entry.collectionId, rank},
-        }),
-      (db, at) =>
-        db.run(
-          `UPDATE playlist_entry SET rank = ?, modified_at = ?, modified_by = ${ID} WHERE id = ${ID}`,
-          [rank, at, profileId, entry.id],
-        ),
-    );
   }
 
   /**

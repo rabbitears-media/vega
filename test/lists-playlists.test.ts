@@ -5,7 +5,7 @@ import {
   entryRoute,
   hasPlaylists,
   playFrom,
-  rankBetween,
+  rankAfter,
   readEntries,
   readPlace,
   readPlayOrder,
@@ -266,14 +266,12 @@ test('Play resumes from the profile’s place and starts at the top without one'
   });
 });
 
-test('ranks sort between their neighbours as the server makes them', () => {
-  expect(rankBetween(undefined, undefined)).toBe('a0');
-  expect(rankBetween('a0', undefined)).toBe('a1');
-  expect(rankBetween(undefined, 'a0')).toBe('Zz');
-  expect(rankBetween('a0', 'a1')).toBe('a0V');
-  expect(rankBetween('a0', 'a0V')).toBe('a0G');
-  expect(rankBetween('Zz', 'a0')).toBe('ZzV');
-  expect(rankBetween('a0V', 'a1')).toBe('a0l');
+test('a rank after the last sorts past it as the server makes them', () => {
+  expect(rankAfter(undefined)).toBe('a0');
+  expect(rankAfter('a0')).toBe('a1');
+  expect(rankAfter('a0V')).toBe('a1');
+  expect(rankAfter('Zz')).toBe('a0');
+  expect(rankAfter('z' + 'z'.repeat(26))).toBe('z' + 'z'.repeat(26) + 'V');
 });
 
 describe('edits', () => {
@@ -314,40 +312,15 @@ describe('edits', () => {
     });
   });
 
-  test('an added title lands where asked, a moved one after its new neighbours', async () => {
+  test('an added title lands last and reaches the server', async () => {
     const order = async () => (await readEntries(replica, uid(1), uid(31))).map((e) => e.title);
-    await writes.add(uid(31), {itemId: uid(23)}, 1);
-    expect(await order()).toEqual(['Antenna', 'Comet', 'Bunny', 'Saga']);
-    const [antenna] = await readEntries(replica, uid(1), uid(31));
-    await writes.move(antenna, uid(31), 2);
-    expect(await order()).toEqual(['Comet', 'Bunny', 'Antenna', 'Saga']);
-    await writes.remove(antenna.id, uid(31));
-    expect(await order()).toEqual(['Comet', 'Bunny', 'Saga']);
+    expect(await order()).toEqual(['Antenna', 'Bunny', 'Saga']);
+    await writes.add(uid(31), {itemId: uid(23)});
+    expect(await order()).toEqual(['Antenna', 'Bunny', 'Saga', 'Comet']);
     expect(await queue.flush()).toEqual({kind: 'done'});
     const sent = server.sent.find((s) => s.path === '/sync/actions')!;
-    const ops = (sent.body as {actions: {operationId: string}[]}).actions.map((a) => a.operationId);
-    expect(ops).toEqual(['addPlaylistEntry', 'replacePlaylistEntry', 'removePlaylistEntry']);
-  });
-
-  test('rename and delete change the playlist; a station’s own playlist is not deleted', async () => {
-    const [weekend] = await readPlaylists(replica, uid(1), undefined, uid(31));
-    await writes.rename(weekend, 'Weeknight');
-    expect((await readPlaylist(replica, uid(1), uid(31)))?.name).toBe('Weeknight');
-    await poke(replica, (db) =>
-      db.run(
-        `INSERT INTO station(id, account_id, playlist_id, name, owner_id, shuffled, visibility, timing, created_at, modified_at) ` +
-          `VALUES (${sqlId(51)}, ${sqlId(1)}, ${sqlId(31)}, 'S', ${sqlId(
-            1,
-          )}, 0, 'private', 'continuous', 0, 0)`,
-      ),
-    );
-    await expect(writes.delete(uid(31))).rejects.toThrow(/A station plays this playlist/);
-    await writes.delete(uid(32));
-    expect(await readPlaylist(replica, uid(1), uid(32))).toBeUndefined();
-    const queued = await replica.read((db) =>
-      db.all('SELECT operation_id FROM queue.action ORDER BY seq'),
-    );
-    expect(queued.map((r) => r.operation_id)).toEqual(['replacePlaylist', 'deletePlaylist']);
+    const [action] = (sent.body as {actions: {operationId: string}[]}).actions;
+    expect(action.operationId).toBe('addPlaylistEntry');
   });
 
   test('the place moves, skips past a row, starts over and clears', async () => {
