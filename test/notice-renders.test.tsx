@@ -1,18 +1,32 @@
 // What a change to the app model that leaves the replica and the profile as they were draws again:
-// the tab screens and list tiles over Avery's household (lists-support), its station Movie
-// night (51) on the air.
+// the tab screens, list tiles and pushed screens over the replicas of the other screen tests.
 import {act, render, renderHook, screen} from '@testing-library/react-native';
 import {serverUrl} from '@rabbit-ears/core';
 import React, {Profiler, type ReactNode} from 'react';
 import {imageSource, type AppModel} from '../src/app/model';
 import {ModelContext, useSessionModel} from '../src/ui/model-context';
 import {NavProvider} from '../src/ui/nav';
+import {ActionQueue} from '../src/sync/queue';
+import type {Replica} from '../src/sync/replica';
+import {Collection, Detail, Person} from '../src/ui/screens/detail';
 import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {Library, Search} from '../src/ui/screens/library';
 import {PlaylistTiles, StationTiles} from '../src/ui/screens/lists';
 import {household} from './lists-support';
+import {world} from './detail-world';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, sqlId, uid} from './support/fixture';
+
+// The platform's decoders and display, which a title's playback verdict reads.
+jest.mock('../src/player/w3c', () => ({
+  vegaEnv: () => ({
+    decodingInfo: async () => ({supported: true}),
+    displayMode: () => ({width: 1920, height: 1080, refreshRate: 60}),
+    host: 'server.test',
+    hdrFormats: () => [],
+    audioRoute: async () => ({}),
+  }),
+}));
 
 jest.setTimeout(60000);
 
@@ -22,6 +36,68 @@ afterEach(() => fixture.remove());
 
 const wait = {timeout: 20000};
 const settle = () => act(() => new Promise((r) => setTimeout(r, 800)));
+
+/** A model over replica whose notices and /me reads the test sends through `changed`. */
+function over(replica: Replica, server: FakeServer) {
+  const listeners = new Set<() => void>();
+  const queue = new ActionQueue({
+    replica,
+    api: server.api(),
+    debounce: () => new Promise(() => {}),
+  });
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1), kind: 'adult'},
+    session: {replica, queue, catchUp: () => {}},
+    notice: undefined as string | undefined,
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  };
+  return {model, changed: () => act(() => listeners.forEach((l) => l()))};
+}
+
+/** The draws each screen of ui makes while a notice is shown and cleared and /me is read again, once `ready` says they have drawn. */
+async function noticed(
+  model: ReturnType<typeof over>['model'],
+  changed: () => Promise<void>,
+  ui: Record<string, React.ReactElement>,
+  ready: () => Promise<unknown>,
+) {
+  const drawn = new Map<string, number>();
+  const count = (id: string) => drawn.set(id, (drawn.get(id) ?? 0) + 1);
+  render(
+    <ModelContext.Provider value={model as unknown as AppModel}>
+      <NavProvider>
+        {Object.entries(ui).map(([id, screenOf]) => (
+          <Profiler key={id} id={id} onRender={count}>
+            {screenOf}
+          </Profiler>
+        ))}
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  await ready();
+  await settle();
+  drawn.clear();
+  model.notice = 'Couldn’t tune in.';
+  await changed();
+  model.notice = undefined;
+  await changed();
+  // A read of /me: the same profile in a new object.
+  model.profile = {...model.profile};
+  await changed();
+  await settle();
+  return Object.fromEntries(drawn);
+}
 
 test('a notice or a replaced profile object draws no tab screen or list tile again', async () => {
   const replica = await fixture.v1(async (db) => {
@@ -74,26 +150,6 @@ test('a notice or a replaced profile object draws no tab screen or list tile aga
       ],
     },
   }));
-  const listeners = new Set<() => void>();
-  const model = {
-    api: server.api(),
-    base: BASE,
-    profile: {id: uid(1), kind: 'adult'},
-    session: {replica},
-    notice: undefined as string | undefined,
-    image: (p?: string) => imageSource(BASE, 'token', p),
-    url: (p?: string) => serverUrl(BASE, p),
-    subscribe: (l: () => void) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    fail: (_: string, e: unknown) => {
-      throw e;
-    },
-  };
-  const changed = () => act(() => listeners.forEach((l) => l()));
-  const drawn = new Map<string, number>();
-  const count = (id: string) => drawn.set(id, (drawn.get(id) ?? 0) + 1);
   const ui = {
     home: <HomeScreen />,
     library: <Library params={{kind: 'movies'}} />,
@@ -101,34 +157,40 @@ test('a notice or a replaced profile object draws no tab screen or list tile aga
     playlists: <PlaylistTiles kind="movies" />,
     stations: <StationTiles kind="movies" />,
   };
-  render(
-    <ModelContext.Provider value={model as unknown as AppModel}>
-      <NavProvider>
-        {Object.entries(ui).map(([id, screenOf]) => (
-          <Profiler key={id} id={id} onRender={count}>
-            {screenOf}
-          </Profiler>
-        ))}
-      </NavProvider>
-    </ModelContext.Provider>,
+  const {model, changed} = over(replica, server);
+  const drawn = await noticed(model, changed, ui, async () => {
+    await screen.findByText('Continue watching', {}, wait);
+    await screen.findAllByText('Movie night', {}, wait);
+    await screen.findByText('3 movies', {}, wait);
+    await screen.findByLabelText('Search', {}, wait);
+    await screen.findByText('weekend', {}, wait);
+  });
+  expect(drawn).toEqual({});
+});
+
+test('a notice draws no pushed detail, collection or person screen again', async () => {
+  const replica = await fixture.v1(world);
+  replica.profile = uid(1);
+  const server = new FakeServer();
+  for (const n of [11, 20]) server.on(`GET /items/${uid(n)}/related`, () => ({body: {items: []}}));
+  const {model, changed} = over(replica, server);
+  const drawn = await noticed(
+    model,
+    changed,
+    {
+      movie: <Detail params={{id: uid(11)}} />,
+      show: <Detail params={{id: uid(20)}} />,
+      collection: <Collection params={{id: uid(60)}} />,
+      person: <Person params={{id: uid(70)}} />,
+    },
+    async () => {
+      await screen.findByText('A signal.', {}, wait);
+      await screen.findByText('Round and round.', {}, wait);
+      await screen.findAllByText('Trilogy', {}, wait);
+      await screen.findAllByText('Pat Actor', {}, wait);
+    },
   );
-  await screen.findByText('Continue watching', {}, wait);
-  await screen.findAllByText('Movie night', {}, wait);
-  await screen.findByText('3 movies', {}, wait);
-  await screen.findByLabelText('Search', {}, wait);
-  await screen.findByText('weekend', {}, wait);
-  await settle();
-  drawn.clear();
-  // A notice shown, then cleared.
-  model.notice = 'Couldn’t tune in.';
-  await changed();
-  model.notice = undefined;
-  await changed();
-  // A read of /me: the same profile in a new object.
-  model.profile = {...model.profile};
-  await changed();
-  await settle();
-  expect(Object.fromEntries(drawn)).toEqual({});
+  expect(drawn).toEqual({});
 });
 
 test('a screen over the replica draws again for another replica, profile or kind of profile', () => {

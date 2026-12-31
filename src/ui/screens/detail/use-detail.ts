@@ -9,7 +9,7 @@ import {
   setWatched,
   type Audience,
 } from '../../../app/watch';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useReplicaChanges, useWatchChanges} from '../lists/use-live';
 
 /** The page of one title for the active profile, read again as its library changes, and its star and watch states as they do. */
@@ -45,7 +45,7 @@ export function useDetail(
 
 /** The writes a page makes for the active profile; each shows at once and is queued for the server. */
 export function useMarks() {
-  const model = useModel();
+  const model = useSessionModel();
   const session = model.session;
   const profileId = model.profile?.id;
   const run = (context: string, write: () => Promise<void>) =>

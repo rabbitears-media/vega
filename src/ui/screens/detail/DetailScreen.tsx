@@ -50,7 +50,7 @@ import {snapshot} from '../../../player/capabilities';
 import {vegaEnv} from '../../../player/w3c';
 import {StarButton, WatchedButton} from '../../controls';
 import {Button, Focusable, FocusRow, HeaderFocus, useHeaderScroll} from '../../focus';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
@@ -77,7 +77,7 @@ import {useDetail, useMarks} from './use-detail';
 import {useReady} from '../../ready';
 
 export function Detail({params}: {params: Params}) {
-  const model = useModel();
+  const model = useSessionModel();
   const base = model.base;
   const decodes = useMemo(() => base && (() => snapshot(vegaEnv(base))), [base]);
   const d = useDetail(model, params.id, decodes || undefined);
@@ -282,7 +282,7 @@ function Cast(p: {d: DetailModel; episode?: boolean}) {
 
 /** A movie or an episode: the things that play. */
 function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
-  const model = useModel();
+  const model = useSessionModel();
   const go = useOpen();
   const plays = usePlayKey();
   const together = useTogetherDetails(item.id);
@@ -674,7 +674,7 @@ function resumeLeft(d: DetailModel): string | undefined {
 }
 
 function useContainerMore(d: DetailModel, item: Item, subject: Subject) {
-  const model = useModel();
+  const model = useSessionModel();
   const go = useOpen();
   const marks = useMarks();
   const {overlay, open, close} = useOverlay();

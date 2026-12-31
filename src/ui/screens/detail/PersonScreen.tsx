@@ -7,7 +7,7 @@ import {readPerson, type Item, type Person as PersonRow} from '../../../app/deta
 import {readTitles, type Title} from '../../../app/library';
 import {withAncestors} from '../../../app/watch-changes';
 import type {Replica} from '../../../sync/replica';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
@@ -47,7 +47,7 @@ async function patch(replica: Replica, profileId: string, found: Found | null, i
 }
 
 export function Person({params}: {params: Params}) {
-  const model = useModel();
+  const model = useSessionModel();
   const nav = useNav();
   const plays = usePlayKey();
   const {value: found, loaded} = useLive(

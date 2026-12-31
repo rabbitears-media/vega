@@ -24,7 +24,7 @@ import {
 import {playRoute} from '../../../app/watch';
 import {Button, FocusRow, Shown} from '../../focus';
 import {Icon} from '../../icon';
-import {useModel, useStaticModel} from '../../model-context';
+import {useModel, useSessionModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Choice, DialogCard, Face} from './parts';
@@ -32,7 +32,7 @@ import {useReady} from '../../ready';
 
 /** The Watch Together of the title for the active profile, kept current while the screen shows; none without a title. */
 export function useTogether(itemId: string | undefined): TogetherModel | undefined {
-  const model = useModel();
+  const model = useSessionModel();
   const profileId = model.profile?.id;
   const shown = useContext(Shown);
   const together = useMemo(

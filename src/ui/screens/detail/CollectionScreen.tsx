@@ -23,7 +23,7 @@ import {
 } from '../../../app/watch';
 import {StarButton, WatchedButton} from '../../controls';
 import {Button, Focusable, FocusRow} from '../../focus';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
@@ -36,7 +36,7 @@ import {useMarks} from './use-detail';
 type Place = Awaited<ReturnType<typeof collectionPlace>>;
 
 export function Collection({params}: {params: Params}) {
-  const model = useModel();
+  const model = useSessionModel();
   const nav = useNav();
   const marks = useMarks();
   const plays = usePlayKey();
