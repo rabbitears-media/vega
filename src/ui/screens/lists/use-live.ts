@@ -104,6 +104,8 @@ export function useLive<T>(
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
   const [state, setState] = useState<{value?: T; loaded: boolean}>({loaded: false});
+  /** The state set last, drawn or not yet. */
+  const asked = useRef(state);
   const run = useRef(0);
   /**
    * The value made last, by a reload or a patch, undefined when that failed:
@@ -118,10 +120,15 @@ export function useLive<T>(
     const loading = loader.current(replica, profileId);
     made.current = loading.catch(() => undefined);
     loading.then(
-      (value) => mine === run.current && setState({value, loaded: true}),
+      (value) => {
+        const now = asked.current;
+        // A read answering as the last, a boolean or null kept, say, draws nothing again.
+        if (mine === run.current && !(now.loaded && Object.is(now.value, value)))
+          setState((asked.current = {value, loaded: true}));
+      },
       (e) => {
         model.fail('lists.load', e);
-        if (mine === run.current) setState((s) => ({...s, loaded: true}));
+        if (mine === run.current) setState((asked.current = {...asked.current, loaded: true}));
       },
     );
   }, [replica, profileId, model]);
@@ -144,7 +151,7 @@ export function useLive<T>(
     const patching = made.current.then((value) => patch(replica, profileId, value ?? drawn, ids));
     made.current = patching.catch(() => undefined);
     patching.then(
-      (value) => mine === run.current && setState({value, loaded: true}),
+      (value) => mine === run.current && setState((asked.current = {value, loaded: true})),
       (e) => model.fail('lists.load', e),
     );
   });

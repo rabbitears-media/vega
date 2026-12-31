@@ -1,7 +1,7 @@
 // The Movies tab drawn for Ada (101), an adult of household 7, whose replica
 // is the server's seeded fixture: nine movies, G Movie (1) the only one in a genre.
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
-import React from 'react';
+import React, {Profiler} from 'react';
 import {Text} from 'react-native';
 import {forgetLibraryMemory} from '../src/app/library';
 import type {AppModel} from '../src/app/model';
@@ -179,6 +179,42 @@ test('Movies offers Collections after its own view, as Apple TV does, and a coll
     {name: 'collection', params: {id: uid(0x191)}},
   ]);
 });
+
+test.each(['adult', 'kid'])(
+  'a playlists change leaving the views offered as they were draws nothing again (%s)',
+  async (profileKind) => {
+    const replica = await seeded();
+    const model = {
+      base: BASE,
+      profile: {id: uid(0x65), kind: profileKind},
+      session: {replica},
+      image: (p?: string) => imageSource(BASE, 'token', p),
+      url: (p?: string) => serverUrl(BASE, p),
+      subscribe: () => () => {},
+      fail: (_: string, e: unknown) => {
+        throw e;
+      },
+    } as unknown as AppModel;
+    let draws = 0;
+    render(
+      <ModelContext.Provider value={model}>
+        <NavProvider>
+          <Profiler id="library" onRender={() => draws++}>
+            <Library params={{kind: 'movies'}} />
+          </Profiler>
+        </NavProvider>
+      </ModelContext.Provider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('library-caption').props.children).not.toBe(''), {
+      timeout: 20000,
+    });
+    await act(() => new Promise((r) => setTimeout(r, 800)));
+    draws = 0;
+    await act(() => poke(replica, async () => 0, ['playlist', uid(1)]));
+    await act(() => new Promise((r) => setTimeout(r, 800)));
+    expect(draws).toBe(0);
+  },
+);
 
 test('TV has no Collections view', async () => {
   draw(await seeded(), 'tv');
