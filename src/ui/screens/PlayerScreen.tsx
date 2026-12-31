@@ -47,7 +47,7 @@ import {
   subtitleRows,
 } from './player/parts';
 import {VideoSurface} from './player/surface';
-import {FocusRow, Shown, useRemote, useStable} from '../focus';
+import {FocusRow, Refocus, Shown, useRemote, useStable} from '../focus';
 import {useReady} from '../ready';
 
 /** Controls fade this long after the last press while playing. */
@@ -81,6 +81,9 @@ export function PlayerScreen({params}: {params: Params}) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [shown, setShown] = useState(true);
   const [popup, setPopup] = useState<Popup>();
+  /** The button whose menu closed: it, not the seek bar, takes focus, until the bar has it or the controls fade. */
+  const [opener, setOpener] = useState<Popup>();
+  const [barAsked, askBar] = useReducer((n: number) => n + 1, 0);
   const [target, setTarget] = useState<number>();
   const [leaving, setLeaving] = useState<string>();
   const [strip, setStrip] = useState(false);
@@ -184,6 +187,15 @@ export function PlayerScreen({params}: {params: Params}) {
     setTarget(undefined);
   };
 
+  const openMenu = (menu: Popup) => {
+    setOpener(undefined);
+    setPopup(menu);
+  };
+  const closeMenu = () => {
+    setOpener(popup);
+    setPopup(undefined);
+  };
+
   const playNext = useCallback(() => c.playNext(), [c]);
   const cancelUpNext = useCallback(() => c.cancelUpNext(), [c]);
 
@@ -194,10 +206,13 @@ export function PlayerScreen({params}: {params: Params}) {
     else if (strip) setStrip(false);
     else if (c.upNext) {
       c.cancelUpNext();
-    } else if (popup) setPopup(undefined);
+    } else if (popup) closeMenu();
     else if (target !== undefined) {
       setTarget(undefined);
       c.togglePlay();
+    } else if (c.phase === 'playing' && controls && !onBar.current) {
+      setOpener(undefined);
+      askBar();
     } else if (c.stillWatching) setLeaving(c.stillWatching);
     else close();
   };
@@ -205,6 +220,7 @@ export function PlayerScreen({params}: {params: Params}) {
 
   const profile = model.profile;
   const controls = shown || popup || strip || target !== undefined || output.paused();
+  if (opener && !controls) setOpener(undefined);
   // A scrub, the chapter strip, a menu, Up next and the leave question have the screen.
   const segment =
     c.phase === 'playing' && target === undefined && !strip && !popup && !c.upNext && !leaving
@@ -218,6 +234,7 @@ export function PlayerScreen({params}: {params: Params}) {
     // Over hidden controls Select skips, leaving them hidden.
     if (e.eventType === 'select' && onSkip.current && !controls) return;
     poke();
+    if (strip && e.eventType === 'up') return setStrip(false);
     if (popup || leaving || c.upNext || c.error || strip) return;
     const behind = (profile?.skipBackSeconds ?? 10) * 1000;
     const ahead = (profile?.skipForwardSeconds ?? 10) * 1000;
@@ -288,7 +305,7 @@ export function PlayerScreen({params}: {params: Params}) {
               <Menu
                 heading={qualityHeading(stream)}
                 rows={qualityRows(stream, c.pick, (p) => {
-                  setPopup(undefined);
+                  closeMenu();
                   c.selectQuality(p);
                 })}
               />
@@ -296,7 +313,7 @@ export function PlayerScreen({params}: {params: Params}) {
             {popup === 'subtitles' ? (
               <Menu
                 rows={subtitleRows(c.subtitleTracks, c.subtitle, (s) => {
-                  setPopup(undefined);
+                  closeMenu();
                   c.selectSubtitles(s);
                 })}
               />
@@ -333,14 +350,16 @@ export function PlayerScreen({params}: {params: Params}) {
                       <QualityButton
                         stream={stream}
                         adjusting={c.adjusting}
-                        onPress={() => setPopup('quality')}
+                        preferred={opener === 'quality'}
+                        onPress={() => openMenu('quality')}
                         onFocus={() => (onBar.current = false)}
                       />
                     )}
                     <ControlButton
                       title="Subtitles"
                       icon="captions"
-                      onPress={() => setPopup('subtitles')}
+                      preferred={opener === 'subtitles'}
+                      onPress={() => openMenu('subtitles')}
                       onFocus={() => (onBar.current = false)}
                     />
                     {c.next && !c.together ? (
@@ -358,25 +377,30 @@ export function PlayerScreen({params}: {params: Params}) {
             {segment ? <SkipGap /> : null}
             <Playhead c={c} on={!!controls && !c.live}>
               {(ms) => (
-                <SeekBar
-                  positionMs={ms}
-                  durationMs={c.durationMs}
-                  targetMs={target}
-                  scan={scan}
-                  live={c.live}
-                  preferred={!!controls && !popup && !strip}
-                  marks={chapters.map((ch) => ch.startMs)}
-                  preview={
-                    target === undefined
-                      ? undefined
-                      : {
-                          uri: frame(target),
-                          chapter: chapters.length ? chapterLine(chapters, target) : undefined,
-                        }
-                  }
-                  onFocus={() => (onBar.current = true)}
-                  onPress={commit}
-                />
+                <Refocus.Provider value={barAsked}>
+                  <SeekBar
+                    positionMs={ms}
+                    durationMs={c.durationMs}
+                    targetMs={target}
+                    scan={scan}
+                    live={c.live}
+                    preferred={!!controls && !popup && !strip && !opener}
+                    marks={chapters.map((ch) => ch.startMs)}
+                    preview={
+                      target === undefined
+                        ? undefined
+                        : {
+                            uri: frame(target),
+                            chapter: chapters.length ? chapterLine(chapters, target) : undefined,
+                          }
+                    }
+                    onFocus={() => {
+                      onBar.current = true;
+                      setOpener(undefined);
+                    }}
+                    onPress={commit}
+                  />
+                </Refocus.Provider>
               )}
             </Playhead>
             {strip ? (

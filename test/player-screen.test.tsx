@@ -17,6 +17,7 @@ import {uid} from './support/fixture';
 import {FakeOutput, item, settle, stream} from './player-support';
 import {takeMarkers} from './support/ready';
 import {pressBack, trapBack} from './support/back';
+import {askedFocus} from './support/focus';
 
 const remote: {send?: (e: {eventType: string; eventKeyAction?: number}) => void} = {};
 const outputs: FakeOutput[] = [];
@@ -348,6 +349,74 @@ test('scrubbing shows the frame and chapter there; a held key scans; Down opens 
   fireEvent.press(screen.getAllByLabelText('1 · Opening')[0]);
   expect(out.seeks.at(-1)).toBe(0);
   expect(screen.queryByTestId('chapter-strip')).toBeNull();
+  view.unmount();
+  await act(settle);
+}, 30000);
+
+test('Back on a button returns to the seek bar, a closed menu to its button, and Up closes the chapters, as on Apple TV', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({
+    body: {
+      tracks: [],
+      chapters: [
+        {id: uid(701), position: 0, startMs: 0, endMs: 600_000, title: 'Opening'},
+        {id: uid(702), position: 1, startMs: 600_000, endMs: 3_600_000, title: 'Lighthouse'},
+      ],
+    },
+  }));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  const view = render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Push />
+        <Stack />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  await act(settle);
+  const asked = askedFocus();
+  const stack = () => screen.getByTestId('stack').props.children;
+
+  fireEvent(screen.getByLabelText('Subtitles'), 'focus');
+  asked.length = 0;
+  act(() => pressBack());
+  expect(stack()).toBe('player');
+  expect(asked).toEqual(['seek-bar']);
+  fireEvent(screen.getByTestId('seek-bar'), 'focus');
+
+  fireEvent.press(screen.getByLabelText('Subtitles'));
+  asked.length = 0;
+  fireEvent.press(screen.getByLabelText('Off'));
+  expect(asked).toEqual(['Subtitles']);
+  fireEvent.press(screen.getByLabelText('Subtitles'));
+  asked.length = 0;
+  act(() => pressBack());
+  expect(screen.queryByLabelText('Off')).toBeNull();
+  expect(asked).toEqual(['Subtitles']);
+  expect(stack()).toBe('player');
+
+  fireEvent(screen.getByTestId('seek-bar'), 'focus');
+  send('down');
+  expect(screen.getByTestId('chapter-strip')).toBeTruthy();
+  asked.length = 0;
+  send('up');
+  expect(screen.queryByTestId('chapter-strip')).toBeNull();
+  expect(asked).toContain('seek-bar');
   view.unmount();
   await act(settle);
 }, 30000);

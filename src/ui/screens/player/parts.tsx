@@ -244,11 +244,13 @@ function PillText(p: {focused: boolean; children: ReactNode}) {
 export function ControlButton(p: {
   title: string;
   icon?: IconName;
+  /** Takes focus as it turns true. */
+  preferred?: boolean;
   onPress: () => void;
   onFocus: () => void;
 }) {
   return (
-    <Pill label={p.title} onPress={p.onPress} onFocus={p.onFocus}>
+    <Pill label={p.title} preferred={p.preferred} onPress={p.onPress} onFocus={p.onFocus}>
       {(focused) => (
         <>
           {p.icon ? (
@@ -303,12 +305,18 @@ export function StationPause() {
 export function QualityButton(p: {
   stream: Stream;
   adjusting: boolean;
+  /** Takes focus as it turns true. */
+  preferred?: boolean;
   onPress: () => void;
   onFocus: () => void;
 }) {
   const t = pillText(p.stream);
   return (
-    <Pill label={pillLabel(p.stream, p.adjusting)} onPress={p.onPress} onFocus={p.onFocus}>
+    <Pill
+      label={pillLabel(p.stream, p.adjusting)}
+      preferred={p.preferred}
+      onPress={p.onPress}
+      onFocus={p.onFocus}>
       {(focused) =>
         p.adjusting ? (
           <PillText focused={focused}>Adjusting…</PillText>
