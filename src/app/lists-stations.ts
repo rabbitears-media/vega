@@ -93,9 +93,7 @@ async function programs(
          sp.starts_at, sp.ends_at, ${TITLE_COLUMNS},
          ${uuid('sh.id')} AS show_id,
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id = i.id) AS poster_url,
-         (SELECT a.backdrop_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id = i.id) AS backdrop_url,
-         (SELECT CASE WHEN COALESCE(e.tag, '') = '' THEN NULL ELSE e.tag END FROM edition e
-            WHERE e.id = sp.edition_id AND (SELECT COUNT(*) FROM edition x WHERE x.item_id = i.id) > 1) AS edition_name
+         (SELECT a.backdrop_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id = i.id) AS backdrop_url
        FROM station_program sp
        JOIN item i ON i.id = sp.item_id
        LEFT JOIN shown_metadata m ON m.item_id = i.id
@@ -114,7 +112,6 @@ async function programs(
     const base = {
       itemId: id,
       editionId: String(r.edition_id),
-      ...(r.edition_name !== null && {editionName: String(r.edition_name)}),
       kind,
       startsAt: iso(starts),
       endsAt: iso(ends),
