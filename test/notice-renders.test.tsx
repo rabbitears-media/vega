@@ -9,11 +9,13 @@ import {NavProvider} from '../src/ui/nav';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {Collection, Detail, Person} from '../src/ui/screens/detail';
+import {Album, Artist, Music} from '../src/ui/screens/music';
 import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {Library, Search} from '../src/ui/screens/library';
 import {PlaylistTiles, StationTiles} from '../src/ui/screens/lists';
 import {household} from './lists-support';
 import {world} from './detail-world';
+import {musicReplica} from './music-support';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, sqlId, uid} from './support/fixture';
 
@@ -188,6 +190,27 @@ test('a notice draws no pushed detail, collection or person screen again', async
       await screen.findByText('Round and round.', {}, wait);
       await screen.findAllByText('Trilogy', {}, wait);
       await screen.findAllByText('Pat Actor', {}, wait);
+    },
+  );
+  expect(drawn).toEqual({});
+});
+
+test('a notice draws no Music tab, album or artist screen again', async () => {
+  const replica = await musicReplica(fixture);
+  replica.profile = uid(1);
+  const {model, changed} = over(replica, new FakeServer());
+  const drawn = await noticed(
+    model,
+    changed,
+    {
+      tab: <Music />,
+      album: <Album params={{id: uid(30)}} />,
+      artist: <Artist params={{id: uid(20)}} />,
+    },
+    async () => {
+      await screen.findAllByText('Zed', {}, wait);
+      await screen.findAllByText('Disc Two Opener', {}, wait);
+      await screen.findAllByText('Abe', {}, wait);
     },
   );
   expect(drawn).toEqual({});

@@ -6,7 +6,7 @@ import {FlatList, ScrollView, Text, View} from 'react-native';
 import {Pager, type Album, type Artist, type Genre, type Page, type Song} from '../../../app/music';
 import {Tabs} from '../../controls';
 import {Button, FocusRow} from '../../focus';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useTabView} from '../../tab-view';
 import {colors, gutter, type, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
@@ -48,7 +48,7 @@ const MORE_NEAR = 8;
 type Row = Album | Artist | Song;
 
 export function Music() {
-  const model = useModel();
+  const model = useSessionModel();
   const catalog = useCatalog();
   const player = useMusicPlayer();
   const favorites = useFavorites(catalog);

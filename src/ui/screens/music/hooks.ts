@@ -2,12 +2,12 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import {MusicCatalog, NotFound} from '../../../app/music';
 import {setFavorite} from '../../../app/watch';
 import type {Group} from '../../../sync/replica';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useReplicaChanges, useWatchChanges, type Watch} from '../lists/use-live';
 
 /** The catalog of the active profile, over the replica. */
 export function useCatalog(): MusicCatalog | undefined {
-  const model = useModel();
+  const model = useSessionModel();
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
   return useMemo(
@@ -19,7 +19,7 @@ export function useCatalog(): MusicCatalog | undefined {
 
 /** Runs load again, a burst of changes at a time, when the replica changes in one of groups. */
 export function useReload(load: () => Promise<unknown>, groups: Group[]) {
-  const model = useModel();
+  const model = useSessionModel();
   useReplicaChanges(
     model.session?.replica,
     groups,
@@ -35,7 +35,7 @@ export interface Favorites {
 
 /** The profile's stars, shown at once as they are put on or taken off. */
 export function useFavorites(catalog: MusicCatalog | undefined): Favorites {
-  const model = useModel();
+  const model = useSessionModel();
   const [ids, setIds] = useState<Set<string>>(new Set());
   const load = useCallback(() => catalog?.favorites().then(setIds) ?? Promise.resolve(), [catalog]);
   useEffect(() => {
@@ -63,7 +63,7 @@ export function useDetail<T>(
   key: string,
   watch?: Watch,
 ): {value?: T; loaded: boolean} {
-  const model = useModel();
+  const model = useSessionModel();
   const [state, setState] = useState<{value?: T; loaded: boolean}>({loaded: false});
   const load = useCallback(async () => {
     if (!catalog) return;
