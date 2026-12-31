@@ -125,6 +125,24 @@ test('the Unwatched filter leaves out watched videos', async () => {
   expect(screen.getByLabelText('Chisels')).toBeTruthy();
 }, 30000);
 
+test('Order reverses the videos’ and the channels’ sort, each on its own', async () => {
+  await draw(<YouTubeScreen />);
+  await screen.findByLabelText('Secret', {}, wait);
+  const shown = () =>
+    screen.UNSAFE_getByType(FlatList).props.data.map((x: {title: string}) => x.title);
+  fireEvent.press(screen.getByLabelText('Order: Normal'));
+  await screen.findByLabelText('Order: Reversed', {}, wait);
+  await waitFor(
+    () => expect(shown()).toEqual(['Dovetails', 'Chisels', 'Vises', 'Hush', 'Secret']),
+    wait,
+  );
+  fireEvent.press(screen.getByLabelText('Channels'));
+  await screen.findByLabelText('Order: Normal', {}, wait);
+  await waitFor(() => expect(shown()).toEqual(['Hidden', 'Quiet', 'Workbench']), wait);
+  fireEvent.press(screen.getByLabelText('Order: Normal'));
+  await waitFor(() => expect(shown()).toEqual(['Workbench', 'Quiet', 'Hidden']), wait);
+}, 30000);
+
 test('a channel resumes its video in progress and lists its own', async () => {
   await draw(<ChannelScreen params={{id: uid(11)}} />);
   expect(await screen.findByText('Workbench', {}, wait)).toBeTruthy();

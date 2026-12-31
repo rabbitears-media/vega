@@ -36,11 +36,13 @@ export function YouTubeScreen() {
   const [listView, setListView] = useTabView<ListView | undefined>('list', undefined);
   const lists = useListViews('youtube');
   const [sortAt, setSortAt] = useState({videos: 0, channels: 0});
+  const [backwards, setBackwards] = useState({videos: false, channels: false});
   const [unwatched, setUnwatched] = useState(false);
   const [pages, setPages] = useState(1);
   const sorts = view === 'videos' ? VIDEO_SORTS : CHANNEL_SORTS;
   const sort = sorts[sortAt[view]];
-  const base = `${!!youtube}/${view}/${sort.sort}/${unwatched}`;
+  const reversed = backwards[view];
+  const base = `${!!youtube}/${view}/${sort.sort}/${reversed}/${unwatched}`;
   const {value: data, loaded} = useLive(
     app,
     async (): Promise<Shown | undefined> => {
@@ -48,10 +50,10 @@ export function YouTubeScreen() {
       // Not `cond ? {videos: await …} : {channels: await …}`: the Vega release
       // build turns that into an empty object.
       if (view === 'channels') {
-        const channels = await youtube.channels(sort.sort as ChannelSort);
+        const channels = await youtube.channels(sort.sort as ChannelSort, reversed);
         return {channels};
       }
-      const q = {sort: sort.sort as (typeof VIDEO_SORTS)[number]['sort'], unwatched};
+      const q = {sort: sort.sort as (typeof VIDEO_SORTS)[number]['sort'], reversed, unwatched};
       // A page read on is appended to those held; any other read reads them all again.
       const held =
         data?.videos && data.base === base && data.pages === pages - 1 ? data.videos : undefined;
@@ -109,6 +111,11 @@ export function YouTubeScreen() {
               title={`Sort: ${sort.title}`}
               hint="Changes the order"
               onPress={() => setSortAt((s) => ({...s, [view]: (s[view] + 1) % sorts.length}))}
+            />
+            <Button
+              title={reversed ? 'Order: Reversed' : 'Order: Normal'}
+              hint="Reverses the sort"
+              onPress={() => setBackwards((b) => ({...b, [view]: !b[view]}))}
             />
             <Button
               title={unwatched ? 'Unwatched only' : 'All'}
