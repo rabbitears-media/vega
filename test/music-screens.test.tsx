@@ -265,6 +265,28 @@ test('Songs count the whole before reading on', async () => {
   expect(screen.UNSAFE_getByType(FlatList).props.data).toHaveLength(200);
 });
 
+// As on Apple TV, the queue is the whole list: the pages not yet read are read first.
+test('a Songs row plays on through the whole list, read to its end', async () => {
+  // 250 more on Zed, titled after the five songs.
+  await show(undefined, (db) =>
+    db.run(
+      'WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 249) ' +
+        'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, added_at) ' +
+        `SELECT unhex(printf('00000000000070008000%012X', 2000 + i)), ${sqlId(100)}, ` +
+        `${sqlId(30)}, 'song', printf('Zz %03d', i), 0 FROM n`,
+    ),
+  );
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Songs');
+  fireEvent.press(await screen.findByLabelText('Two, Beta Band'));
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  expect(sentIds()).toEqual([ids.two]);
+  expect(player.state.upNext.length).toBe(250);
+  expect(player.state.upNext[249].title).toBe('Zz 249');
+  // The list shows what was read.
+  expect(screen.UNSAFE_getByType(FlatList).props.data).toHaveLength(255);
+});
+
 test('Genre and Starred narrow the list and say how many of the whole', async () => {
   await show();
   await screen.findByLabelText('Abe, Beta Band');

@@ -136,7 +136,18 @@ export function Music() {
     : '';
 
   const songs = tab === 'songs' ? (list.items as Song[]) : [];
-  const play = (at: number) => player?.play(songs, {start: at, from: 'Songs'});
+  // The queue is the whole list, so the pages not yet read are read first.
+  const play = async (at: number) => {
+    const p = pager.current;
+    if (!p || !player) return;
+    try {
+      while (!p.done) await p.loadMore();
+    } catch (e) {
+      return model.fail('music.more', e);
+    }
+    if (pager.current === p) show(p, list.of);
+    await player.play(p.items as Song[], {start: at, from: 'Songs'});
+  };
   const more = () => {
     const p = pager.current;
     if (p && !p.done)

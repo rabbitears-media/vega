@@ -324,6 +324,7 @@ export class Pager<T> {
   items: T[] = [];
   total = 0;
   private next: number | undefined = 0;
+  private reading: Promise<void> | undefined;
 
   constructor(private fetch: (offset: number) => Promise<Page<T>>) {}
 
@@ -331,7 +332,13 @@ export class Pager<T> {
     return this.next === undefined;
   }
 
-  async loadMore(): Promise<void> {
+  /** Reads the next page; asked while a page is read, it waits for that one. */
+  loadMore(): Promise<void> {
+    this.reading ??= this.readNext().finally(() => (this.reading = undefined));
+    return this.reading;
+  }
+
+  private async readNext(): Promise<void> {
     if (this.next === undefined) return;
     const page = await this.fetch(this.next);
     this.items = this.next === 0 ? page.items : [...this.items, ...page.items];

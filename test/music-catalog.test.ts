@@ -279,6 +279,16 @@ test('a pager reads on and refreshes as far as it had read', async () => {
   expect(pager.done).toBe(true);
 });
 
+test('a pager asked to read on while it reads reads each page once', async () => {
+  const c = await catalog();
+  const pager = new Pager((offset) => c.songs({limit: 2, offset}));
+  await pager.loadMore();
+  await Promise.all([pager.loadMore(), pager.loadMore()]);
+  const read = pager.items.map((s) => s.id);
+  expect(read).toHaveLength(4);
+  expect(new Set(read).size).toBe(4);
+});
+
 test('a listing counts the whole with its first page alone, and a pager keeps that count as it reads on', async () => {
   const c = await catalog();
   expect((await c.albums({limit: 1})).total).toBe(3);
