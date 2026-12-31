@@ -123,10 +123,16 @@ test('a video carries more from its channel and its neighbors oldest first', asy
   expect(titles(detail!.more)).toEqual(['Vises', 'Dovetails']);
   expect(detail?.previous?.title).toBe('Dovetails');
   expect(detail?.next?.title).toBe('Vises');
-  expect(detail?.audience).toBe('everyone');
   const first = await model.video(uid(21));
   expect(first?.previous).toBeUndefined();
   expect(await model.video(uid(99))).toBeUndefined();
+});
+
+test('a video reads no channel counts', async () => {
+  const {model} = await build();
+  const channels = jest.spyOn(model, 'channels');
+  await model.video(uid(22));
+  expect(channels).not.toHaveBeenCalled();
 });
 
 test('marking a video watched changes the replica at once and queues the call', async () => {

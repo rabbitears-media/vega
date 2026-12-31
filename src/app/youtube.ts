@@ -52,8 +52,6 @@ export interface VideoDetail {
   more: Video[];
   previous?: Video;
   next?: Video;
-  /** Whom its channel is for, which a video follows. */
-  audience: Audience;
 }
 
 export interface ChannelDetail {
@@ -278,7 +276,6 @@ export class YouTubeModel {
     const [video] = (await this.videos({id, open: true, limit: 1})).items;
     if (!video) return undefined;
     const more = (await this.videos({channelId: video.channelId, limit: 13})).items;
-    const [channel] = await this.channels('title', false, video.channelId);
     const around = await this.neighbors(video);
     const one = async (n?: string) =>
       n ? (await this.videos({id: n, limit: 1})).items[0] : undefined;
@@ -287,7 +284,6 @@ export class YouTubeModel {
       more: more.filter((v) => v.id !== id).slice(0, 12),
       previous: await one(around.previous),
       next: await one(around.next),
-      audience: channel?.shownAudience ?? 'adults',
     };
   }
 
