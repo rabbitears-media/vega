@@ -4,8 +4,13 @@ import {editionLabel} from '@rabbit-ears/core/editions';
 import {count, editable} from '@rabbit-ears/core/playlists';
 import React, {useEffect, useState} from 'react';
 import {Text} from 'react-native';
-import {readEditions, type Edition, type PlaylistKind} from '../../../app/detail';
-import {PlaylistWrites, readPlaylists, type PlaylistSummary} from '../../../app/lists';
+import {readEditions, type Edition} from '../../../app/detail';
+import {
+  PlaylistWrites,
+  readPlaylists,
+  type PlaylistKind,
+  type PlaylistSummary,
+} from '../../../app/lists';
 import {Button, Field} from '../../focus';
 import {useModel} from '../../model-context';
 import {colors, type, sheet} from '../../theme';

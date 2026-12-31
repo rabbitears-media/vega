@@ -50,11 +50,11 @@ test('a movie shows its metadata, cast, crew, collections, editions and tracks b
     ['Quinn Maker', 'Writer'],
   ]);
   expect(m.collections.map((c) => [c.name, c.movieCount])).toEqual([['Trilogy', 3]]);
-  expect(m.tracksOf().map((t) => t.kind)).toEqual(['video', 'audio']);
-  expect(m.tracksOf().map((t) => t.forced)).toEqual([false, false]);
+  expect(m.mediaOf().tracks.map((t) => t.kind)).toEqual(['video', 'audio']);
+  expect(m.mediaOf().tracks.map((t) => t.forced)).toEqual([false, false]);
   expect(m.editions.map((e) => e.name)).toEqual(['Standard', 'Extended']);
-  expect(m.tracksOf(uid(111)).map((t) => t.kind)).toEqual(['video', 'audio']);
-  expect(m.tracksOf(uid(112))).toEqual([]);
+  expect(m.mediaOf(uid(111)).tracks.map((t) => t.kind)).toEqual(['video', 'audio']);
+  expect(m.mediaOf(uid(112)).tracks).toEqual([]);
   expect(m.related).toBeUndefined();
   expect(server.paths()).toEqual([`/items/${uid(11)}/related`]);
 });
@@ -186,6 +186,9 @@ test('an audio track names its language and sound, and only its sound without a 
   expect(audioLabel(track({language: 'eng'}))).toBe('English · AAC');
   expect(audioLabel(track({}))).toBe('AAC');
   expect(audioLabel(track({channels: 3}))).toBe('3 ch');
+  expect(audioLabel(track({channels: 3, channelLayout: '2.1'}))).toBe('3 ch');
+  expect(audioLabel(track({channels: 1}))).toBe('Mono');
+  expect(audioLabel(track({channels: 8}))).toBe('7.1');
 });
 
 /** A movie's one file: a 1080p H.264 video and one default audio track with no language. */
@@ -225,7 +228,7 @@ test('a file’s format line names its sound, never an unknown language', async 
   const stereo = await model(12);
   await addFile(stereo.replica, 12, {channels: 2});
   await stereo.m.load();
-  expect(formatParts(stereo.m.tracksOf())).toEqual([
+  expect(formatParts(stereo.m.mediaOf().tracks)).toEqual([
     {icon: 'monitor', text: '1080p'},
     {icon: 'volume-2', text: 'Stereo'},
   ]);
@@ -233,7 +236,7 @@ test('a file’s format line names its sound, never an unknown language', async 
   const odd = await model(13);
   await addFile(odd.replica, 13, {channels: 3, layout: '2.1'});
   await odd.m.load();
-  expect(formatParts(odd.m.tracksOf()).map((p) => p.text)).toEqual(['1080p', '2.1']);
+  expect(formatParts(odd.m.mediaOf().tracks).map((p) => p.text)).toEqual(['1080p', '2.1']);
 });
 
 test('a file reads as the Video and File rows say it', async () => {

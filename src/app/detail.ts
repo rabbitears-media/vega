@@ -4,7 +4,7 @@
 // of reach leaves those out and is no error to the viewer.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
-import {formatParts, join, language, resolution} from '@rabbit-ears/core/format';
+import {formatParts, join, language, resolution, soundType} from '@rabbit-ears/core/format';
 import {getProgress} from '@rabbit-ears/core/progress';
 import {mbps, resolutionLabel} from '@rabbit-ears/core/quality';
 import {uuid, type Db} from '../sync/db';
@@ -12,6 +12,7 @@ import {ReplicaEmpty, type Replica} from '../sync/replica';
 import {inView} from './in-view';
 import {ITEM_FILE} from './item-file';
 import {AUDIENCES, known} from './known';
+import type {PlaylistKind} from './lists';
 import {
   defaultEdition,
   isFavorite,
@@ -195,8 +196,6 @@ export function episodeTitle(e: Item): string | undefined {
     : t;
 }
 
-export const episodeCode = (e: Item) => `S${e.seasonNumber ?? 0} E${e.episodeNumber ?? 0}`;
-
 export const year = (i: Item) =>
   i.parsedYear ??
   (i.metadata?.releaseDate ? Number(i.metadata.releaseDate.slice(0, 4)) || undefined : undefined);
@@ -301,11 +300,11 @@ export function listCollections(replica: Replica, profileId: string): Promise<Co
     });
 }
 
-const CHANNELS: Record<number, string> = {1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1'};
-
 /** "English · 5.1"; a track with no language shows only its sound. */
 export function audioLabel(t: Track): string {
-  const sound = t.channels ? CHANNELS[t.channels] ?? `${t.channels} ch` : t.codec.toUpperCase();
+  const sound = t.channels
+    ? soundType({channels: t.channels}) ?? `${t.channels} ch`
+    : t.codec.toUpperCase();
   return /^(und)?([-_]|$)/i.test(t.language ?? '') ? sound : `${language(t.language)} · ${sound}`;
 }
 
@@ -458,10 +457,6 @@ export class DetailModel {
   mediaOf(editionId?: string): Media {
     const copy = this.editions.find((e) => e.id === editionId)?.copies[0]?.mediaFileId;
     return this.media.get(copy ?? this.fileOf.get(this.o.itemId) ?? '') ?? {tracks: []};
-  }
-
-  tracksOf(editionId?: string): Track[] {
-    return this.mediaOf(editionId).tracks;
   }
 
   /** Reads the replica, then asks the server once for the related titles. */
@@ -693,8 +688,6 @@ export async function collectionPlace(
     () => undefined,
   ) as Promise<Schemas['CollectionProgress'] | undefined>;
 }
-
-export type PlaylistKind = Schemas['PlaylistKind'];
 
 /** The playlist kind a title goes in. */
 export const playlistKind = (kind: Item['kind'] | 'collection'): PlaylistKind =>

@@ -1,7 +1,13 @@
 // Movie, show, season or episode details, by the item's kind, as on Android TV:
 // the poster and header with the controls beneath, then what the title is
 // related to, its cast and its crew. Back pops the page.
-import {title as itemTitle, playTarget, inProgress, playFraction} from '@rabbit-ears/core/data';
+import {
+  epCode,
+  title as itemTitle,
+  playTarget,
+  inProgress,
+  playFraction,
+} from '@rabbit-ears/core/data';
 import {editionLabel, preselect, resumes} from '@rabbit-ears/core/editions';
 import {
   SEP,
@@ -23,7 +29,6 @@ import React, {useMemo, useState, type ReactNode} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import {
   audioLabel,
-  episodeCode,
   episodeTitle,
   fileSize,
   playlistKind,
@@ -623,7 +628,7 @@ function ContainerControls(p: {
   ) : null;
   const span = target ? (
     <Text numberOfLines={1} style={[L.span, p.stacked && L.spanStacked]}>
-      {join(episodeCode(target.episode), episodeTitle(target.episode))}
+      {join(epCode(target.episode), episodeTitle(target.episode))}
     </Text>
   ) : null;
   const rest = (
@@ -669,7 +674,7 @@ function resumeLeft(d: DetailModel): string | undefined {
   const state = target && d.states.get(target.episode.id);
   const minutes = target?.episode.metadata?.runtimeMinutes;
   return target?.resume && state && minutes
-    ? `${left(minutes, state.positionMs)} in ${episodeCode(target.episode)}`
+    ? `${left(minutes, state.positionMs)} in ${epCode(target.episode)}`
     : undefined;
 }
 

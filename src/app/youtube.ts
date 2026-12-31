@@ -10,7 +10,7 @@ import {inView} from './in-view';
 import {ITEM_FILE} from './item-file';
 import {AUDIENCES, known} from './known';
 import {reversed as reverseOrder} from './music';
-import {readWatchStates, setAudience, setFavorite, setWatched} from './watch';
+import {isFavorite, readWatchStates, setAudience, setFavorite, setWatched} from './watch';
 
 export type Video = Schemas['YouTubeVideo'];
 export type Channel = Schemas['YouTubeChannel'];
@@ -318,14 +318,8 @@ export class YouTubeModel {
     return setWatched(this.o.queue, this.o.replica, this.me, [channelId], watched);
   }
 
-  async isFavorite(id: string): Promise<boolean> {
-    const rows = await this.o.replica.read((db) =>
-      db.all(`SELECT 1 AS x FROM favorite WHERE account_id = ${ID} AND item_id = ${ID}`, [
-        this.me,
-        id,
-      ]),
-    );
-    return rows.length > 0;
+  isFavorite(id: string): Promise<boolean> {
+    return isFavorite(this.o.replica, this.me, id);
   }
 
   setFavorite(id: string, on: boolean): Promise<void> {
