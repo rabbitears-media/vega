@@ -68,7 +68,7 @@ const ITEM_SQL = `
     LEFT JOIN item sp ON sp.id = i.parent_id AND i.kind = 'episode'
     LEFT JOIN item sh ON sh.id = CASE i.kind WHEN 'season' THEN i.parent_id WHEN 'episode' THEN sp.parent_id END
     LEFT JOIN shown_metadata sm ON sm.item_id = sh.id
-  WHERE i.kind IN ('movie', 'show', 'season', 'episode')`;
+  WHERE +i.kind IN ('movie', 'show', 'season', 'episode')`;
 
 const SORT_TITLE = (alias: string) => `CASE WHEN ${alias}.kind IN ('movie', 'show')
   THEN COALESCE(${alias}.sort_title, (SELECT st.title FROM shown_metadata st WHERE st.item_id = ${alias}.id),
@@ -624,7 +624,7 @@ export async function readPerson(
       const items = await readItems(
         db,
         profileId,
-        `EXISTS (SELECT 1 FROM ${CREDITS} WHERE c.item_id = i.id AND c.person_id = unhex(?2, '-'))
+        `i.id IN (SELECT c.item_id FROM ${CREDITS} WHERE c.person_id = unhex(?2, '-'))
          AND ${browses('i.id')} ORDER BY ${SORT_TITLE(
           'i',
         )} COLLATE NOCASE, i.season_number, i.episode_number, i.id`,

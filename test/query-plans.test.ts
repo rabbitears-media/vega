@@ -162,3 +162,17 @@ test('an occasion seeks its own titles and each show’s episodes by parent, not
     steps((s) => /^(SCAN (om|e|es)\b|SEARCH (om|e|es) USING (COVERING )?INDEX item_kind_)/.test(s)),
   ).toEqual([]);
 });
+
+test('a title page and a person’s titles seek them by id or credit, not among every title', async () => {
+  const replica = await adopted();
+  await new DetailModel({
+    api: new FakeServer().api(),
+    replica,
+    profileId: ADA,
+    itemId: uid(1),
+  }).load();
+  await readPerson(replica, ADA, uid(1));
+  expect(steps((s) => /^(SCAN i\b|SEARCH i USING (COVERING )?INDEX item_kind_)/.test(s))).toEqual(
+    [],
+  );
+});
