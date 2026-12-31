@@ -68,8 +68,8 @@ export interface Filters {
 
 export const noFilters: Filters = {on: []};
 
-const natural = (a: string, b: string) =>
-  a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'});
+const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+const natural = collator.compare;
 
 /**
  * The titles that match, in the sort's order, its default direction or
