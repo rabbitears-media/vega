@@ -38,11 +38,14 @@ export function YouTubeScreen() {
   const [sortAt, setSortAt] = useState({videos: 0, channels: 0});
   const [backwards, setBackwards] = useState({videos: false, channels: false});
   const [unwatched, setUnwatched] = useState(false);
-  const [pages, setPages] = useState(1);
   const sorts = view === 'videos' ? VIDEO_SORTS : CHANNEL_SORTS;
   const sort = sorts[sortAt[view]];
   const reversed = backwards[view];
   const base = `${!!youtube}/${view}/${sort.sort}/${reversed}/${unwatched}`;
+  // Pages read of base: another view, sort or filter starts again at its first.
+  const [paged, setPaged] = useState({base, pages: 1});
+  if (paged.base !== base) setPaged({base, pages: 1});
+  const pages = paged.base === base ? paged.pages : 1;
   const {value: data, loaded} = useLive(
     app,
     async (): Promise<Shown | undefined> => {
@@ -148,7 +151,7 @@ export function YouTubeScreen() {
           numColumns={COLUMNS}
           keyExtractor={(v) => v.id}
           renderItem={({item}) => <VideoTile video={item} />}
-          onEndReached={() => videos.next !== undefined && setPages(pages + 1)}
+          onEndReached={() => videos.next !== undefined && setPaged({base, pages: pages + 1})}
           onEndReachedThreshold={1}
           contentContainerStyle={styles.grid}
           showsVerticalScrollIndicator={false}

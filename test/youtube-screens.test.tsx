@@ -81,7 +81,7 @@ test('the tab lists videos newest first, opens one, and switches to channels', a
   expect(screen.getByText('3 videos')).toBeTruthy();
 }, 30000);
 
-test('the videos grid reads on a page at a time, appending each to those shown', async () => {
+test('the videos grid reads on a page at a time, appending each to those shown, from its first after a change', async () => {
   // 150 more on Quiet, added after the five and unpublished, so last by Newest.
   const {youtube} = await draw(<YouTubeScreen />, (db) =>
     db.run(
@@ -100,6 +100,14 @@ test('the videos grid reads on a page at a time, appending each to those shown',
   expect(read.mock.calls.map(([q]) => [q?.offset ?? 0, q?.limit])).toEqual([[100, 100]]);
   const whole = (await youtube.videos({limit: 1000})).items;
   expect(grid().props.data).toEqual(whole);
+  // Another order starts again at its first page, and so does the first again.
+  for (const order of ['Order: Normal', 'Order: Reversed']) {
+    read.mockClear();
+    fireEvent.press(screen.getByLabelText(order));
+    await waitFor(() => expect(read).toHaveBeenCalled(), wait);
+    expect(read.mock.calls.map(([q]) => q?.limit)).toEqual([100]);
+    await waitFor(() => expect(grid().props.data).toHaveLength(100), wait);
+  }
   read.mockRestore();
 }, 30000);
 
