@@ -139,6 +139,20 @@ describe('LibraryModel', () => {
     expect(m.genres).toEqual([{id: uid(1), name: 'Drama'}]);
   });
 
+  test('a movie watched before and partly watched again keeps its progress, as on Apple', async () => {
+    const m = await model(ADA, 'movie', async (db) => {
+      await db.run(`UPDATE item_metadata SET runtime_minutes = 100 WHERE item_id = ${sqlId(4)}`);
+      await db.run(
+        'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, ' +
+          `last_played_at, changed_at) VALUES (${sqlId(0x65)}, ${sqlId(
+            4,
+          )}, 1800000, 1, 1, 9000, 1)`,
+      );
+    });
+    expect(await m.load()).toBe(true);
+    expect(m.titles.find((t) => t.id === uid(4))).toMatchObject({step: 100, progress: 0.3});
+  });
+
   test('a show is marked by its episodes and counted in seasons', async () => {
     const m = await model(ADA, 'show', async (db) => {
       await db.run(

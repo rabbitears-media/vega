@@ -236,10 +236,7 @@ export async function readTitles(
         line: titleLine(String(r.kind), minutes, year),
         unwatched: watched ? 0 : 1,
         step: titleStep(watched, position, r.duration_ms === null ? null : Number(r.duration_ms)),
-        progress:
-          !watched && position > 0 && minutes
-            ? Math.min(1, position / (minutes * 60000))
-            : undefined,
+        progress: position > 0 && minutes ? Math.min(1, position / (minutes * 60000)) : undefined,
         lastPlayedAt: ms(r.last_played_at),
       };
     });

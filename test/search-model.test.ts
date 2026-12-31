@@ -179,6 +179,15 @@ test('a title carries the replica’s watch state, a channel and a video their o
   expect(s.hits.videos![0]).toMatchObject({step: 25, progress: 0.25});
 });
 
+test('a video watched before and partly watched again keeps its progress, as on Apple', async () => {
+  server.queue('GET /search', {
+    body: {...FOUND, videos: [{...FOUND.videos[0], watched: true, positionMs: 300000}]},
+  });
+  const s = await model();
+  await s.type('x');
+  expect(s.hits.videos![0]).toMatchObject({step: 100, progress: 0.5});
+});
+
 test('nothing matching leaves no sections, and a blank query asks nothing and clears', async () => {
   server.queue('GET /search', {body: EMPTY});
   const s = await model();

@@ -1,6 +1,7 @@
 // Tiles and art read the model once per draw and do not follow its notices.
 import {act, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import {StyleSheet, View} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {Icon} from '../src/ui/icon';
@@ -83,4 +84,16 @@ test('the watch mark draws its step in the accent, named by how much is watched,
   }
   expect(render(<WatchDot step={100} />).toJSON()).toBeNull();
   expect(render(<WatchDot />).toJSON()).toBeNull();
+});
+
+test('a watched title with a position draws its progress bar, as on Apple', () => {
+  const view = render(
+    <ModelContext.Provider value={fakeModel().model}>
+      <Tile title="Antenna" step={100} progress={0.4} onPress={() => {}} />
+    </ModelContext.Provider>,
+  );
+  const bar = view
+    .UNSAFE_getAllByType(View)
+    .find((v) => StyleSheet.flatten(v.props.style)?.width === '40%');
+  expect(bar).toBeTruthy();
 });

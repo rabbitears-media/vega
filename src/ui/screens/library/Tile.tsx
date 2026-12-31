@@ -45,7 +45,6 @@ export function WatchDot(p: {step?: WatchStep; size?: number; style?: StyleProp<
 export function Tile(p: TileProps) {
   const source = useStaticModel().image(p.art);
   const shape = p.shape ?? 'poster';
-  const progress = p.progress && (p.step ?? 0) < 100 ? p.progress : 0;
   return (
     <Focusable
       preferred={p.preferred}
@@ -62,9 +61,9 @@ export function Tile(p: TileProps) {
               <Image source={source} style={styles.image} aria-label={p.title} resizeMode="cover" />
             ) : null}
             <WatchDot step={p.step} />
-            {progress ? (
+            {p.progress ? (
               <View style={styles.track}>
-                <View style={[styles.progress, {width: `${progress * 100}%`}]} />
+                <View style={[styles.progress, {width: `${p.progress * 100}%`}]} />
               </View>
             ) : null}
           </View>

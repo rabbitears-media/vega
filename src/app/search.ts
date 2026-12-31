@@ -295,9 +295,7 @@ function hitsOf(r: Result, marks: Map<string, Title>): Partial<Record<Section, H
       route: open('video', v.id),
       step: titleStep(v.watched, v.positionMs, v.durationMs),
       progress:
-        !v.watched && v.positionMs > 0 && v.durationMs
-          ? Math.min(1, v.positionMs / v.durationMs)
-          : undefined,
+        v.positionMs > 0 && v.durationMs ? Math.min(1, v.positionMs / v.durationMs) : undefined,
     })),
     channels: r.channels.map((c) => ({
       id: c.id,

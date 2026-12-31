@@ -172,6 +172,24 @@ test('Play/Pause on a movie, an episode or a video plays it alone', async () => 
   expect(takeMarkers()).toContain('search te');
 });
 
+test('Play/Pause on a video watched before and partly watched again resumes it', async () => {
+  const video = {
+    id: uid(0x40),
+    title: 'Clip',
+    channelTitle: 'Chan',
+    durationMs: 60000,
+    positionMs: 1000,
+    watched: true,
+  };
+  server.queue('GET /search', {body: {...FOUND, videos: [video]}});
+  draw(await fixture.v1(undefined, true));
+  fireEvent.changeText(screen.getByTestId('search-field'), 'te');
+  await screen.findByText('Videos', {}, wait);
+  await playKey('Clip');
+  await waitFor(() => expect(pushed()).toHaveLength(1), wait);
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(0x40), alone: '1'}}]);
+});
+
 // As the channel's Play, on its page and on the YouTube tab's tile, alone.
 test('Play/Pause on a channel plays as its Play does, alone', async () => {
   const channel = {

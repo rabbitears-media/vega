@@ -107,7 +107,7 @@ const Row = memo(function Row(p: {
     h.route.name === 'detail'
       ? plays.title(h.id)
       : h.route.name === 'video'
-      ? plays.resumable(h.id, !!h.progress && (h.step ?? 0) < 100)
+      ? plays.resumable(h.id, !!h.progress)
       : h.route.name === 'channel'
       ? plays.channel(h.id)
       : p.section === 'albums'
