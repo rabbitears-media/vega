@@ -183,6 +183,23 @@ test('Albums read on a page at a time as the grid nears its end, counting the wh
   expect(screen.getByText('253 albums')).toBeTruthy();
 });
 
+// As on Apple TV, a count read with the first page is exact: no "+" while more pages are unread.
+test('Songs count the whole before reading on', async () => {
+  // 250 more on Zed, after the five songs.
+  await show(undefined, (db) =>
+    db.run(
+      'WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 249) ' +
+        'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, added_at) ' +
+        `SELECT unhex(printf('00000000000070008000%012X', 2000 + i)), ${sqlId(100)}, ` +
+        `${sqlId(30)}, 'song', printf('Zz %03d', i), 0 FROM n`,
+    ),
+  );
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Songs');
+  expect(await screen.findByText('255 songs')).toBeTruthy();
+  expect(screen.UNSAFE_getByType(FlatList).props.data).toHaveLength(200);
+});
+
 test('Genre and Starred narrow the list and say how many of the whole', async () => {
   await show();
   await screen.findByLabelText('Abe, Beta Band');

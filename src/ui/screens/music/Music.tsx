@@ -115,8 +115,7 @@ export function Music() {
   const caption = loaded
     ? list.of !== undefined
       ? `${list.total.toLocaleString()} of ${list.of.toLocaleString()} ${tabInfo.noun}s`
-      : plural(list.total, tabInfo.noun) +
-        (tab === 'songs' && pager.current?.done === false ? '+' : '')
+      : plural(list.total, tabInfo.noun)
     : '';
 
   const songs = tab === 'songs' ? (list.items as Song[]) : [];
