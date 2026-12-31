@@ -1,5 +1,5 @@
 // A channel: its header and actions over every video of it the profile may see.
-import React from 'react';
+import React, {useMemo} from 'react';
 import {FlatList, Image, Text, View} from 'react-native';
 import {join, plural, since} from '@rabbit-ears/core/format';
 import {channelTarget, resumeOrStart} from '../../../app/play-key';
@@ -11,7 +11,7 @@ import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {colors, sheet} from '../../theme';
 import {StarButton, WatchedButton} from '../../controls';
-import {useLive} from '../lists/use-live';
+import {useLive, type Watch} from '../lists/use-live';
 import {COLUMNS, headerStyles as h, Message, useYouTube, VideoTile} from './parts';
 
 const AUDIENCES: Audience[] = ['adults', 'everyone', 'kids'];
@@ -34,13 +34,15 @@ export function ChannelScreen({params}: {params: Params}) {
     ['library', 'favorites'],
     `${!!youtube}/${params.id}`,
     {
-      watch: (v) => {
-        const shown = new Set([params.id, ...(v?.videos.map((x) => x.id) ?? [])]);
-        return v ? (id) => shown.has(id) : undefined;
-      },
+      // Asked only after this render, when shown is set.
+      watch: (v): Watch => (v ? (id) => shown.has(id) : undefined),
       patch: async (_replica, _profileId, v, ids) =>
         v && youtube ? {...v, ...(await youtube.patchChannel(v, ids))} : v,
     },
+  );
+  const shown = useMemo(
+    () => new Set([params.id, ...(data?.videos.map((x) => x.id) ?? [])]),
+    [params.id, data?.videos],
   );
   if (!loaded)
     return (

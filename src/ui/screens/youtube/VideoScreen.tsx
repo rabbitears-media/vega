@@ -1,7 +1,7 @@
 // A video: its header and actions, the videos either side of it and more from
 // its channel.
 import {videoSub} from '@rabbit-ears/core/format';
-import React from 'react';
+import React, {useMemo} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import {Button, Focusable, FocusRow, HeaderFocus, useHeaderScroll} from '../../focus';
 import {useModel} from '../../model-context';
@@ -9,7 +9,7 @@ import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {sheet} from '../../theme';
 import {StarButton, WatchedButton} from '../../controls';
-import {useLive} from '../lists/use-live';
+import {useLive, type Watch} from '../lists/use-live';
 import {TogetherActions, useTogetherDetails} from '../account/together';
 import {headerStyles as h, Message, useYouTube, VideoArt, VideoTile} from './parts';
 
@@ -32,13 +32,18 @@ export function VideoScreen({params}: {params: Params}) {
     ['library', 'favorites'],
     `${!!youtube}/${params.id}`,
     {
-      watch: (v) => {
-        const shown = new Set(
-          [v?.video, ...(v?.more ?? []), v?.previous, v?.next].flatMap((x) => (x ? [x.id] : [])),
-        );
-        return v ? (id) => shown.has(id) : undefined;
-      },
+      // Asked only after this render, when shown is set.
+      watch: (v): Watch => (v ? (id) => shown.has(id) : undefined),
     },
+  );
+  const shown = useMemo(
+    () =>
+      new Set(
+        [data?.video, ...(data?.more ?? []), data?.previous, data?.next].flatMap((x) =>
+          x ? [x.id] : [],
+        ),
+      ),
+    [data],
   );
   if (!loaded)
     return (
