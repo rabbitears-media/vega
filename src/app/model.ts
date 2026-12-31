@@ -43,7 +43,7 @@ export type Phase =
   | {kind: 'unencrypted'; found: Found}
   | {kind: 'sign-in'; found: Found}
   /** A password sign-in of an adult in several households: which one this device is in. */
-  | {kind: 'household'; households: Schemas['HouseholdChoice'][]}
+  | {kind: 'household'; households: Schemas['HouseholdChoice'][]; name?: string}
   /** pin: at launch, the remembered PIN profile, whose PIN pad opens first. */
   | {kind: 'who'; pin?: Profile}
   | {kind: 'browsing'}
@@ -215,7 +215,8 @@ export class AppModel {
     this.keepLeast('sign-in.me', result.me);
     await this.openSession();
     const households = result.households ?? [];
-    if (households.length > 1) return this.go({kind: 'household', households});
+    if (households.length > 1)
+      return this.go({kind: 'household', households, name: found.health.serverName});
     await this.who();
   }
 

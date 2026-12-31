@@ -666,10 +666,15 @@ test('household choice asks which household, their own first, and sends the one 
         {id: uid(7), name: 'Avery’s house'},
         {id: uid(8), name: 'The Joneses'},
       ]}
+      name="Den"
+      plain
       choose={choose}
     />,
   );
   expect(screen.getByText('Which household is this Fire TV in?')).toBeTruthy();
+  // Under the server's brand, as every signed-out page.
+  expect(screen.getByText('Den')).toBeTruthy();
+  expect(screen.getByText('Not encrypted')).toBeTruthy();
   expect(screen.getByLabelText('Avery’s house, yours')).toBeTruthy();
   expect(screen.getByLabelText('The Joneses, visiting')).toBeTruthy();
   expect(screen.getByText('Avery’s house')).toBeTruthy();

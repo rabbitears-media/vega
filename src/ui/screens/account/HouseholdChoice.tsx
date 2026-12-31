@@ -6,11 +6,15 @@ import {Text, View} from 'react-native';
 import {Focusable} from '../../focus';
 import {Icon} from '../../icon';
 import {colors, gutter, type, sheet} from '../../theme';
+import {Brand} from '../Page';
 import {detailColor} from './parts';
 
 export function HouseholdChoiceScreen(p: {
   /** The adult's households, their own first. */
   households: Schemas['HouseholdChoice'][];
+  /** The server's name, and whether it answers only plain http, for the brand. */
+  name?: string;
+  plain?: boolean;
   /** Puts the device in one; a refusal is shown here and the choice stays. */
   choose: (household: Schemas['HouseholdChoice']) => Promise<void>;
 }) {
@@ -28,6 +32,9 @@ export function HouseholdChoiceScreen(p: {
   };
   return (
     <View style={styles.page}>
+      <View style={styles.brand}>
+        <Brand name={p.name} plain={p.plain} />
+      </View>
       <Text style={styles.title}>Which household is this Fire TV in?</Text>
       <View style={styles.list}>
         {p.households.map((h, i) => (
@@ -70,6 +77,7 @@ const styles = sheet({
     paddingHorizontal: gutter,
     gap: 32,
   },
+  brand: {position: 'absolute', top: 60, left: 80},
   title: {color: colors.text, fontSize: type.title, fontWeight: '700', textAlign: 'center'},
   list: {width: 960, gap: 24},
   row: {

@@ -61,6 +61,8 @@ function Phase() {
         return (
           <HouseholdChoiceScreen
             households={phase.households}
+            name={phase.name}
+            plain={model.plain}
             choose={(h) => model.chooseHousehold(h)}
           />
         );

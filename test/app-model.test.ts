@@ -67,8 +67,9 @@ test('an adult in several households picks this device’s before Who’s watchi
   ];
   server.on('PUT /me/household', () => ({body: {}}));
   const m = model();
-  await m.signedIn(found, {token: 't', me: me() as never, households});
-  expect(m.phase).toEqual({kind: 'household', households});
+  const den = {base: BASE, encrypted: true, health: {version: '0.51.0', serverName: 'Den'}};
+  await m.signedIn(den as never, {token: 't', me: me() as never, households});
+  expect(m.phase).toEqual({kind: 'household', households, name: 'Den'});
   await m.chooseHousehold(households[1]);
   expect(server.sent.find((s) => s.path === '/me/household')?.body).toEqual({householdId: uid(8)});
   expect(m.phase).toEqual({kind: 'who'});
