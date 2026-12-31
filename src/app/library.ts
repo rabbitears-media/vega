@@ -271,6 +271,8 @@ export class LibraryModel {
   sort: Sort = 'added';
   reversed = false;
   private loads = 0;
+  /** Sorts and directions picked, so a load that began before one leaves it be. */
+  private picks = 0;
   // shown, until its inputs change: a render reads it several times.
   private listed: {inputs: unknown[]; titles: Title[]} | undefined;
   private listeners = new Set<() => void>();
@@ -328,12 +330,13 @@ export class LibraryModel {
   }
 
   /**
-   * The titles, and before the first are read the sort and direction kept for the profile, which
-   * a later load leaves as picked; true once titles were read.
+   * The titles, and before the first are read the sort and direction kept for the profile, unless
+   * one is picked meanwhile; true once titles were read.
    */
   async load(): Promise<boolean> {
     const mine = ++this.loads;
     const first = !this.loaded || this.waiting;
+    const picks = this.picks;
     let titles: Title[];
     let saved: string | undefined;
     try {
@@ -351,7 +354,7 @@ export class LibraryModel {
     }
     if (mine !== this.loads) return false;
     const [sort, reversed] = (saved ?? '').split(':');
-    if (SORTS.some((s) => s.key === sort))
+    if (picks === this.picks && SORTS.some((s) => s.key === sort))
       [this.sort, this.reversed] = [sort as Sort, reversed === '1'];
     this.titles = titles;
     this.genres = await this.genreNames(titles);
@@ -370,11 +373,13 @@ export class LibraryModel {
 
   /** A sort other than the current one starts in its default direction. */
   async setSort(sort: Sort) {
+    this.picks++;
     if (sort !== this.sort) [this.sort, this.reversed] = [sort, false];
     await this.keepSort();
   }
 
   async setReversed(reversed: boolean) {
+    this.picks++;
     this.reversed = reversed;
     await this.keepSort();
   }

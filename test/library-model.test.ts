@@ -343,6 +343,19 @@ describe('LibraryModel', () => {
     expect([m.sort, m.reversed]).toEqual(['title', true]);
   });
 
+  test('a sort picked while the list first reads stays picked over the kept one', async () => {
+    const replica = await seeded();
+    const open = () => new LibraryModel({replica, profileId: ADA, kind: 'movie', adult: true});
+    const kept = open();
+    await kept.load();
+    await kept.setSort('released');
+    const m = open();
+    const first = m.load();
+    await m.setSort('title');
+    await first;
+    expect([m.sort, m.reversed]).toEqual(['title', false]);
+  });
+
   test('filters outlive the screen, for the same profile and list', async () => {
     const replica = await seeded();
     const open = (profileId: string, kind: 'movie' | 'show') =>
