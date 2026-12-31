@@ -10,7 +10,6 @@ export const useMusicPlayer = () => useContext(MusicPlayerContext);
 const IDLE: MusicState = {
   active: false,
   playing: false,
-  loading: false,
   positionMs: 0,
   shuffle: false,
   repeat: 'off',

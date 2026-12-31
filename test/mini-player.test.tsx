@@ -21,7 +21,6 @@ const playing: MusicState = {
   song,
   active: true,
   playing: true,
-  loading: false,
   positionMs: 0,
   shuffle: false,
   repeat: 'off',

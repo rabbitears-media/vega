@@ -25,9 +25,6 @@ export type {Member, Port, Together};
 const isOpen = (wt: Together) => wt.status !== 'ended';
 const inIt = (wt: Together, me: string) => wt.members.some((m) => mine(m, me));
 
-/** A member as the lobby names them: this device as You, else as core names them. */
-const called = (m: Member, me: string) => (mine(m, me) ? 'You' : named(m, me));
-
 /** The wait before a list that failed is asked again. */
 const POLL_MS = 5000;
 /** A viewer that closes and comes back within this keeps its place, as a player rebuilt in place does. */
@@ -80,11 +77,6 @@ export class TogetherModel {
     return () => this.listeners.delete(listener);
   }
 
-  /** The sync keeping an attached player in step, for the player to tell of what its viewer did. */
-  get player(): Sync | undefined {
-    return this.sync;
-  }
-
   /** A member of one nobody has played yet. */
   get inLobby(): boolean {
     return this.current?.started === false;
@@ -108,7 +100,7 @@ export class TogetherModel {
   /** Each member, earliest first, this device's as "You". */
   get lobbyMembers(): {name: string; member: Member}[] {
     return (this.current?.members ?? []).map((member) => ({
-      name: called(member, this.o.profileId),
+      name: named(member, this.o.profileId),
       member,
     }));
   }
@@ -116,9 +108,7 @@ export class TogetherModel {
   /** "Join Helga", naming the earliest member, while one on this title is open to join. */
   get joinLabel(): string | undefined {
     const first = !this.current && this.invite?.members[0];
-    return first
-      ? `Join ${first.accountId === this.o.profileId ? first.deviceName : first.name}`
-      : undefined;
+    return first ? `Join ${named(first, this.o.profileId)}` : undefined;
   }
 
   /** Idle: none of the lobby, sync, Join or an invite shows, so More offers Watch Together. */
@@ -400,7 +390,7 @@ export class TogetherModel {
         !after.members.some((a) => a.accountId === m.accountId && a.joinedAt === m.joinedAt),
     );
     if (!gone.length) return;
-    this.leftNotice = `${listed(gone.map((m) => called(m, me)))} left`;
+    this.leftNotice = `${listed(gone.map((m) => named(m, me)))} left`;
     clearTimeout(this.noticeTimer);
     this.noticeTimer = setTimeout(() => {
       this.leftNotice = undefined;

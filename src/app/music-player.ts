@@ -36,8 +36,6 @@ export interface MusicState {
   /** A session is open or one is starting, so the song is the one being heard. */
   active: boolean;
   playing: boolean;
-  /** Waiting on the stream. */
-  loading: boolean;
   positionMs: number;
   durationMs?: number;
   /** The playing file and what is delivered, for the details panel. */
@@ -98,7 +96,6 @@ export class MusicPlayer {
   state: MusicState = {
     active: false,
     playing: false,
-    loading: false,
     positionMs: 0,
     shuffle: false,
     repeat: 'off',
@@ -112,7 +109,6 @@ export class MusicPlayer {
   /** A pause while a start is in flight, so it loads paused. */
   private pauseStart = false;
   private playing = false;
-  private loading = false;
   private position = 0;
   private duration: number | undefined;
   private alert: string | undefined;
@@ -452,7 +448,6 @@ export class MusicPlayer {
     this.starting = false;
     this.playing = !this.pauseStart;
     this.pauseStart = false;
-    this.loading = true;
     this.position = stream.positionMs;
     this.duration = undefined;
     const url = serverUrl(this.o.base, stream.streamUrl);
@@ -485,10 +480,6 @@ export class MusicPlayer {
         // Pausing through pause() has already cleared playing and reported.
         if (s.kind === 'paused' && this.playing) this.report(true).catch(() => {});
         this.playing = s.kind === 'playing';
-        this.loading = false;
-        return this.tell();
-      case 'loading':
-        this.loading = true;
         return this.tell();
       case 'ended':
         this.songEnded().catch(() => {});
@@ -543,7 +534,6 @@ export class MusicPlayer {
     await this.o.output.stop();
     await ending;
     this.playing = false;
-    this.loading = false;
     this.starting = false;
     this.emit();
   }
@@ -592,7 +582,6 @@ export class MusicPlayer {
     this.state = {
       ...this.state,
       playing: this.playing,
-      loading: this.loading || this.starting,
       positionMs: this.stream ? this.position : 0,
       durationMs: this.duration,
     };

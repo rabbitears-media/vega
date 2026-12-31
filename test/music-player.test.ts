@@ -104,12 +104,9 @@ test('the output’s position and length reach the state; a pause there shows as
     positionMs: 1500,
     durationMs: 60000,
     playing: true,
-    loading: false,
   });
   audio.emit({kind: 'paused', positionMs: 2500, durationMs: 60000});
   expect(p.state).toMatchObject({positionMs: 2500, playing: false});
-  audio.emit({kind: 'loading'});
-  expect(p.state.loading).toBe(true);
 });
 
 // The output tells the position twice a second; a queue of thousands must not be copied each time.

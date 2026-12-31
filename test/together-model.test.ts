@@ -472,14 +472,12 @@ test('an attached player follows the shared state through the core sync and leav
     seek: jest.fn(),
   };
   const sync = t.attach(port);
-  expect(sync).toBe(t.player);
   await new Promise((r) => setTimeout(r, 100));
   expect(port.play).toHaveBeenCalled();
   expect(port.seek).toHaveBeenCalledWith(expect.any(Number));
   expect(port.seek.mock.calls[0][0]).toBeGreaterThanOrEqual(60000);
   expect(t.current?.version).toBe(2);
   t.detach();
-  expect(t.player).toBeUndefined();
   expect(sync?.stopped).toBe(true);
 });
 
