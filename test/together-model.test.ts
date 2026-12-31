@@ -527,6 +527,21 @@ test('the banner offers none of a kind or status a newer server adds', async () 
   expect(b.shown?.id).toBe(uid(53));
 });
 
+test('the banner keeps the latest list when an older one answers after it', async () => {
+  const answers: ((a: {body: unknown}) => void)[] = [];
+  server.on('GET /watch-together', () => new Promise((r) => answers.push(r)));
+  const b = banner();
+  const older = b.refresh();
+  const newer = b.refresh();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(answers).toHaveLength(2);
+  answers[1]({body: {items: []}});
+  await newer;
+  answers[0]({body: {items: [together({id: uid(52)})]}});
+  await older;
+  expect(b.shown).toBeUndefined();
+});
+
 test('the banner redraws only when what it shows changes', async () => {
   let items = [together({id: uid(52)})];
   server.on('GET /watch-together', () => ({body: {items}}));

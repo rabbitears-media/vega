@@ -460,6 +460,9 @@ export class TogetherBannerModel {
   private dismissed = new Set<string>();
   private listeners = new Set<() => void>();
   private drawn = '';
+  /** Lists asked, and the latest whose answer was applied: lists overlap, and an older answer is dropped. */
+  private asked = 0;
+  private applied = 0;
 
   constructor(private o: {api: Api; profileId: string}) {}
 
@@ -485,11 +488,16 @@ export class TogetherBannerModel {
 
   /** Lists what the active profile finds now, newest first. */
   async refresh(): Promise<void> {
+    const n = ++this.asked;
+    let items: Together[];
     try {
-      this.open = (await ok(this.o.api.GET('/watch-together'))).items;
+      items = (await ok(this.o.api.GET('/watch-together'))).items;
     } catch {
       return;
     }
+    if (n < this.applied) return;
+    this.applied = n;
+    this.open = items;
     this.pick();
   }
 
