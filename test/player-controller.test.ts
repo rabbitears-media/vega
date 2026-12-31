@@ -1222,6 +1222,30 @@ test('Watch Together on the handoff question opens one from that session and pla
   await c.close();
 });
 
+test.each([`POST /watch-together`, `GET /watch-together/${uid(90)}`])(
+  'closed during the handoff’s %s, the player leaves the Watch Together it opened',
+  async (route) => {
+    const {server, c} = setup({});
+    playing(server);
+    server.on('POST /watch-together', () => ({status: 201, body: together()}));
+    server.on(`GET /watch-together/${uid(90)}`, () => ({body: together()}));
+    server.on(`DELETE /watch-together/${uid(90)}`, () => ({status: 204}));
+    let answer!: () => void;
+    server.on(route, () => new Promise((r) => (answer = () => r({status: 201, body: together()}))));
+    const opening = c.open();
+    await asked(c);
+    c.answer('together');
+    for (let i = 0; i < 20 && !answer; i++) await settle();
+    await c.close();
+    answer();
+    await opening;
+    await settle();
+    expect(server.paths('DELETE')).toContain(`/watch-together/${uid(90)}`);
+    expect(server.paths('POST')).not.toContain('/playback/sessions');
+    expect(c.together).toBeUndefined();
+  },
+);
+
 test('a route that says where to start, and a Watch Together, never ask', async () => {
   const {server, c} = setup({startMs: '0'});
   playing(server);

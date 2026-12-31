@@ -805,7 +805,12 @@ export class PlayerController {
       const wt = await ok(
         this.o.api.POST('/watch-together', {body: {itemId: start.itemId, fromSessionId: there.id}}),
       );
-      await this.join(wt.id);
+      if (!this.stopped) await this.join(wt.id);
+      // Closed meanwhile, the close knew of no Watch together: this device leaves the one it opened.
+      if (this.stopped) {
+        this.together = undefined;
+        await quit(this.o.api, wt.id, 'self').catch(() => {});
+      }
     }
     return true;
   }
