@@ -2,7 +2,7 @@
 // stations Movie night (51) and Weeknights (52), and Halloween (81).
 import type {Station as StationRow} from '@rabbit-ears/core/stations';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
-import React from 'react';
+import React, {Profiler} from 'react';
 import {Text} from 'react-native';
 import {stationSeam, takeHandoff} from '../src/app/lists-stations';
 import type {AppModel} from '../src/app/model';
@@ -294,6 +294,31 @@ test('a music station plays in the music player, and Now playing opens', async (
   expect(pushed()[0]).toEqual({name: 'now-playing'});
   expect(tuned).toEqual([[uid(51), 'Movie night', expect.objectContaining({state: 'on_air'})]]);
   expect(takeHandoff(uid(51))).toBeUndefined();
+}, 30000);
+
+// Kept under the player tuned from it, it draws nothing as time passes until Back shows it.
+test('a station page draws as time passes only while shown', async () => {
+  jest.useFakeTimers({doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']});
+  try {
+    let draws = 0;
+    show(
+      <Visibility>
+        <Profiler id="station" onRender={() => draws++}>
+          <Station params={{id: uid(51)}} />
+        </Profiler>
+      </Visibility>,
+    );
+    expect(await screen.findByText('Movies: Movie night', {}, {timeout: 10000})).toBeTruthy();
+    draws = 0;
+    await act(() => jest.advanceTimersByTimeAsync(10_000));
+    expect(draws).toBeGreaterThan(0);
+    await shown(false);
+    draws = 0;
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(draws).toBe(0);
+  } finally {
+    jest.useRealTimers();
+  }
 }, 30000);
 
 test('a station off schedule offers no way to tune in', async () => {

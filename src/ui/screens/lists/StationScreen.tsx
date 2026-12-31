@@ -12,10 +12,10 @@ import {
   untilMs,
   type Station,
 } from '@rabbit-ears/core/stations';
-import React, {useEffect, useState} from 'react';
+import React, {useContext, useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import {readStations} from '../../../app/lists-stations';
-import {Button, FocusRow} from '../../focus';
+import {Button, FocusRow, Shown} from '../../focus';
 import {useSessionModel} from '../../model-context';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -38,16 +38,20 @@ export function StationScreen({params}: {params: Params}) {
   const [now, setNow] = useState(Date.now());
   const {tune, tuning} = useTune(value ?? undefined, reload);
   const wake = value ? untilMs(value.onAir.now?.endsAt ?? value.onAir.next?.startsAt) : undefined;
+  // Kept hidden, as under the player tuned from it, the clock waits; shown again, it catches up.
+  const shown = useContext(Shown);
   useEffect(() => {
+    if (!shown) return;
+    setNow(Date.now());
     const tick = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(tick);
-  }, []);
+  }, [shown]);
   // The program on ends, or the next begins: read what is on again.
   useEffect(() => {
-    if (wake === undefined) return;
+    if (wake === undefined || !shown) return;
     const timer = setTimeout(reload, wake);
     return () => clearTimeout(timer);
-  }, [wake, reload]);
+  }, [wake, reload, shown]);
   if (value === undefined) return <Text style={styles.empty}>Loading…</Text>;
   if (value === null) return <Text style={styles.empty}>This station isn’t available.</Text>;
   const station = value;
