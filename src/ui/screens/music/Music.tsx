@@ -56,7 +56,11 @@ export function Music() {
   const [listView, setListView] = useTabView<ListView | undefined>('list', undefined);
   const lists = useListViews('music');
   const [sortAt, setSortAt] = useState<Record<Tab, number>>({albums: 0, artists: 0, songs: 0});
-  const [backwards, setBackwards] = useState(false);
+  const [backwardsOn, setBackwardsOn] = useState<Record<Tab, boolean>>({
+    albums: false,
+    artists: false,
+    songs: false,
+  });
   const [genres, setGenres] = useState<Genre[]>([]);
   const [genreAt, setGenreAt] = useState(-1);
   const [starred, setStarred] = useState(false);
@@ -67,6 +71,7 @@ export function Music() {
   const pager = useRef<Pager<Row> | undefined>(undefined);
 
   const sort = SORTS[tab][sortAt[tab]];
+  const backwards = backwardsOn[tab];
   const genre = genres[genreAt];
   const filtered = !!genre || starred;
 
@@ -177,14 +182,14 @@ export function Music() {
                   hint="Changes the sort"
                   onPress={() => {
                     setSortAt({...sortAt, [tab]: (sortAt[tab] + 1) % SORTS[tab].length});
-                    setBackwards(false);
+                    setBackwardsOn({...backwardsOn, [tab]: false});
                   }}
                 />
                 <Button
                   round
                   title={backwards ? 'Order: Reversed' : 'Order: Normal'}
                   hint="Reverses the sort"
-                  onPress={() => setBackwards(!backwards)}
+                  onPress={() => setBackwardsOn({...backwardsOn, [tab]: !backwards})}
                 />
               </>
             ) : null}

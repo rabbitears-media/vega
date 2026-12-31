@@ -188,6 +188,21 @@ test('another sort starts in its normal order, as on tvOS', async () => {
   expect(await screen.findByLabelText('Order: Normal')).toBeTruthy();
 });
 
+// As on Apple TV, each list keeps its own order; Artists, which has none, stays A to Z.
+test('a reversed Albums leaves Artists in its order and keeps its own', async () => {
+  await show();
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Order: Normal');
+  await screen.findByLabelText('Order: Reversed');
+  press('Artists');
+  await screen.findByLabelText('Beta Band');
+  expect(
+    screen.getAllByLabelText(/^(Beta Band|The Alpha)$/).map((n) => n.props.accessibilityLabel),
+  ).toEqual(['The Alpha', 'Beta Band']);
+  press('Albums');
+  expect(await screen.findByLabelText('Order: Reversed')).toBeTruthy();
+});
+
 test('Albums read on a page at a time as the grid nears its end, counting the whole', async () => {
   // 250 more of Beta Band's, Zz 000 to Zz 249, each added before the last and before Abe, Moon and Zed.
   await show(undefined, (db) =>
