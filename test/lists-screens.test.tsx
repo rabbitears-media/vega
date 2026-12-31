@@ -3,7 +3,7 @@
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
-import {takeHandoff} from '../src/app/lists-stations';
+import {stationSeam, takeHandoff} from '../src/app/lists-stations';
 import type {AppModel} from '../src/app/model';
 import type {MusicPlayer} from '../src/app/music-player';
 import {ActionQueue} from '../src/sync/queue';
@@ -317,6 +317,28 @@ test('station tiles list the kind’s stations with what is on; Select tunes in'
     {name: 'player', params: {station: uid(51)}},
   ]);
   expect(takeHandoff(uid(51))).toMatchObject({state: 'on_air'});
+}, 30000);
+
+test('a second press on a station tile before the tune answers does nothing', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const begin = jest.fn(async (_api: unknown, station: {onAir: never}) => {
+    await gate;
+    return {stream: {} as never, onAir: station.onAir};
+  });
+  stationSeam.begin = begin;
+  try {
+    show(<StationTiles kind="movies" />);
+    const tile = await screen.findByLabelText('Movie night', {}, {timeout: 10000});
+    fireEvent.press(tile);
+    fireEvent.press(tile);
+    await playKey('Movie night');
+    await act(async () => release());
+    await waitFor(() => expect(pushed()).toHaveLength(1));
+    expect(begin).toHaveBeenCalledTimes(1);
+  } finally {
+    stationSeam.begin = undefined;
+  }
 }, 30000);
 
 // As the tuning screen's Watch now does.

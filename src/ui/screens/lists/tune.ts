@@ -1,7 +1,7 @@
 // Tuning in at a station: the player for a video station, the music player and Now playing for
 // a music one. The tuning screen's Watch now and a focused tile's Play key both tune this way.
 import type {Station} from '@rabbit-ears/core/stations';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {StationTuner, handOff} from '../../../app/lists-stations';
 import {playRoute} from '../../../app/watch';
 import {useStaticModel} from '../../model-context';
@@ -14,8 +14,10 @@ export function useTune(station: Station | undefined, offAir?: () => void) {
   const nav = useNav();
   const player = useMusicPlayer();
   const [tuning, setTuning] = useState(false);
+  const running = useRef(false);
   const tune = async () => {
-    if (!station) return;
+    if (!station || running.current) return;
+    running.current = true;
     setTuning(true);
     try {
       const tuner = new StationTuner({
@@ -38,6 +40,7 @@ export function useTune(station: Station | undefined, offAir?: () => void) {
     } catch (e) {
       model.fail('lists.tune', e, 'Couldn’t tune in.');
     } finally {
+      running.current = false;
       setTuning(false);
     }
   };

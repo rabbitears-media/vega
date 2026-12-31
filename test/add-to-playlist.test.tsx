@@ -94,6 +94,30 @@ test('a new playlist shows at once with the title in it', async () => {
   expect((await readEntries(replica, uid(1), made!.id)).map((e) => e.title)).toEqual(['Saga']);
 });
 
+test('a second press on a playlist before the first add lands adds the title once', async () => {
+  draw({kind: 'movies', itemId: uid(23)});
+  const alpha = await screen.findByLabelText('Alpha', {}, {timeout: 10000});
+  await act(async () => {
+    fireEvent.press(alpha);
+    fireEvent.press(alpha);
+  });
+  expect(await entries(32)).toEqual(['Comet']);
+});
+
+test('a second press on Create before the first lands makes one playlist', async () => {
+  draw({kind: 'tv', itemId: uid(25)});
+  await act(async () => fireEvent.press(await screen.findByLabelText('New playlist')));
+  fireEvent.changeText(screen.getByPlaceholderText('Name'), 'Binge');
+  const create = screen.getByLabelText('Create');
+  await act(async () => {
+    fireEvent.press(create);
+    fireEvent.press(create);
+  });
+  const made = (await readPlaylists(replica, uid(1), 'tv')).filter((p) => p.name === 'Binge');
+  expect(made).toHaveLength(1);
+  expect((await readEntries(replica, uid(1), made[0].id)).map((e) => e.title)).toEqual(['Saga']);
+});
+
 test('a title of several editions with none chosen asks which, and adds the one picked', async () => {
   await poke(replica, async (db) => {
     await db.run(

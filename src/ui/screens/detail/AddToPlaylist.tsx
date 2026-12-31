@@ -2,7 +2,7 @@
 // new one. Each add shows at once and is queued for the server.
 import {editionLabel} from '@rabbit-ears/core/editions';
 import {count, editable} from '@rabbit-ears/core/playlists';
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Text} from 'react-native';
 import {readEditions, type Edition} from '../../../app/detail';
 import {
@@ -42,7 +42,19 @@ export function AddToPlaylist(p: {target: AddTarget; onClose: () => void}) {
       .catch((e) => model.fail('playlist.list', e));
   }, [model, replica, profileId, profileKind, p.target.kind]);
 
-  const add = async (playlist: Named, editionId = p.target.editionId) => {
+  // A press while an add or Create is under way does nothing.
+  const busy = useRef(false);
+  const once = async (run: () => Promise<void>) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await run();
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const put = async (playlist: Named, editionId = p.target.editionId) => {
     const {itemId, collectionId} = p.target;
     try {
       const writes = new PlaylistWrites(queue, replica, profileId);
@@ -64,6 +76,7 @@ export function AddToPlaylist(p: {target: AddTarget; onClose: () => void}) {
       setError('Couldn’t add it there.');
     }
   };
+  const add = (playlist: Named, editionId?: string) => once(() => put(playlist, editionId));
 
   if (naming !== undefined)
     return (
@@ -78,20 +91,22 @@ export function AddToPlaylist(p: {target: AddTarget; onClose: () => void}) {
         />
         <Button
           title="Create"
-          onPress={async () => {
-            const name = naming.trim();
-            if (!name) return;
-            try {
-              const id = await new PlaylistWrites(queue, replica, profileId).create(
-                name,
-                p.target.kind,
-              );
-              await add({id, name});
-            } catch (e) {
-              model.fail('playlist.create', e);
-              setError('Couldn’t make the playlist.');
-            }
-          }}
+          onPress={() =>
+            once(async () => {
+              const name = naming.trim();
+              if (!name) return;
+              try {
+                const id = await new PlaylistWrites(queue, replica, profileId).create(
+                  name,
+                  p.target.kind,
+                );
+                await put({id, name});
+              } catch (e) {
+                model.fail('playlist.create', e);
+                setError('Couldn’t make the playlist.');
+              }
+            })
+          }
         />
       </Choices>
     );
