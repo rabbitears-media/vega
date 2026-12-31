@@ -282,6 +282,7 @@ test('a collection’s movie row opens the movie on Select and plays the collect
     );
   });
   await until(() => screen.getByLabelText('Bunny'));
+  expect(screen.getByText('3 movies')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Bunny'));
   expect(pushed()).toEqual([{name: 'detail', params: {id: uid(12)}}]);
   await playKey('Bunny');
@@ -479,6 +480,7 @@ test('a person’s titles carry their watch marks, and a watch change redraws th
   const marks = (title: string) =>
     within(screen.getByRole('button', {name: title})).queryAllByLabelText(/watched/i);
   await until(() => screen.getByRole('button', {name: 'Orbit'}));
+  expect(screen.getByText('2 titles')).toBeTruthy();
   expect(marks('Antenna')).toHaveLength(1);
   // Orbit: Launch watched and Burn begun, of four episodes.
   expect(marks('Orbit')).toHaveLength(1);

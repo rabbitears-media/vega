@@ -1,6 +1,6 @@
 // A person: their name and the titles crediting them that the profile browses, by title, each
 // with its watch marks.
-import {itemLine} from '@rabbit-ears/core/format';
+import {itemLine, plural} from '@rabbit-ears/core/format';
 import React from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {readPerson, type Item, type Person as PersonRow} from '../../../app/detail';
@@ -76,7 +76,7 @@ export function Person({params}: {params: Params}) {
         <View style={L.centered}>
           <Headshot id={person.id} name={person.name} path={person.headshotUrl} size={224} />
           <Text style={L.name}>{person.name}</Text>
-          <Text style={L.facts}>{items.length === 1 ? '1 title' : `${items.length} titles`}</Text>
+          <Text style={L.facts}>{plural(items.length, 'title')}</Text>
         </View>
       }
       renderItem={({item, index}) => (

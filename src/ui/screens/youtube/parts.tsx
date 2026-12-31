@@ -1,6 +1,6 @@
 // What the YouTube screens share: the model for the active profile
 // and the tiles and controls they draw.
-import {videoSub} from '@rabbit-ears/core/format';
+import {plural, videoSub} from '@rabbit-ears/core/format';
 import React, {useMemo, type ReactNode} from 'react';
 import {Image, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
@@ -72,8 +72,6 @@ export function VideoArt(p: {video: Video; style: object}) {
   );
 }
 
-const videoLine = (v: Video, withChannel: boolean) => videoSub(v, withChannel);
-
 export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: boolean}) {
   const nav = useNav();
   const plays = usePlayKey();
@@ -94,7 +92,7 @@ export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: 
             {video.title}
           </Text>
           <Text numberOfLines={1} style={styles.line}>
-            {videoLine(video, p.showsChannel ?? true)}
+            {videoSub(video, p.showsChannel ?? true)}
           </Text>
         </>
       )}
@@ -125,7 +123,7 @@ export function ChannelTile(p: {channel: Channel; preferred?: boolean}) {
             {channel.title}
           </Text>
           <Text numberOfLines={1} style={[styles.line, styles.centered]}>
-            {`${channel.videoCount} ${channel.videoCount === 1 ? 'video' : 'videos'}`}
+            {plural(channel.videoCount, 'video')}
           </Text>
         </>
       )}

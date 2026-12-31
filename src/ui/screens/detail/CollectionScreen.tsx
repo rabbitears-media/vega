@@ -2,7 +2,7 @@
 // order; Play plays on through it from the profile's place.
 import {NEXT_UP} from '@rabbit-ears/core/copy';
 import {playFraction} from '@rabbit-ears/core/data';
-import {join} from '@rabbit-ears/core/format';
+import {join, plural} from '@rabbit-ears/core/format';
 import {clearProgress, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
 import {shuffled} from '@rabbit-ears/core/shuffle';
 import {containerStep, countsOf, type WatchStep} from '@rabbit-ears/core/watched';
@@ -176,11 +176,7 @@ export function Collection({params}: {params: Params}) {
               <Text numberOfLines={2} style={L.name}>
                 {collection.name}
               </Text>
-              <Text style={L.facts}>
-                {join(
-                  `${collection.movieCount} ${collection.movieCount === 1 ? 'movie' : 'movies'}`,
-                )}
-              </Text>
+              <Text style={L.facts}>{plural(collection.movieCount, 'movie')}</Text>
             </View>
           </View>
           <FocusRow style={L.controls}>

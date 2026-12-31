@@ -298,7 +298,6 @@ export const layout = sheet({
   episodeLine: {color: colors.dim, fontSize: 24},
   episodeLineOn: {color: 'rgba(28,28,30,0.7)'},
   episodeTextOn: {color: colors.ground},
-  rows: {gap: 8},
 });
 
 const styles = sheet({
