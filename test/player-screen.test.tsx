@@ -421,6 +421,83 @@ test('Back on a button returns to the seek bar, a closed menu to its button, and
   await act(settle);
 }, 30000);
 
+describe('a title that ends with the chapters or a menu open', () => {
+  const chapters = [
+    {id: uid(701), position: 0, startMs: 0, endMs: 600_000, title: 'Opening'},
+    {id: uid(702), position: 1, startMs: 600_000, endMs: 3_600_000, title: 'Lighthouse'},
+  ];
+  async function ended(open: () => void) {
+    outputs.length = 0;
+    const server = new FakeServer();
+    server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+    server.on(`GET /items/${uid(12)}`, () => ({body: item(12, {parsedTitle: 'Beacon'})}));
+    server.queue(
+      'POST /playback/sessions',
+      {status: 201, body: stream(201)},
+      {status: 201, body: stream(202)},
+    );
+    server.on('DELETE /playback/sessions/' + uid(202), () => ({status: 204}));
+    server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+      body: {itemId: uid(12), kind: 'movie', title: 'Beacon'},
+    }));
+    server.on(`GET /profiles/${uid(1)}/up-next/${uid(12)}`, () => ({status: 204}));
+    server.on(`GET /media-files/${uid(500)}`, () => ({
+      body: {tracks: [{id: uid(601), kind: 'subtitle', language: 'eng', forced: false}], chapters},
+    }));
+    const model = {
+      api: server.api(),
+      base: BASE,
+      profile: {id: uid(1), autoplay: false},
+      url: (p?: string) => serverUrl(BASE, p),
+      subscribe: () => () => {},
+      fail: (_: string, e: unknown) => {
+        throw e;
+      },
+      tell: () => {},
+    } as unknown as AppModel;
+    const view = render(
+      <ModelContext.Provider value={model}>
+        <NavProvider>
+          <Push />
+          <Stack />
+        </NavProvider>
+      </ModelContext.Provider>,
+    );
+    expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+    await act(settle);
+    open();
+    act(() => outputs[0].emit('ended'));
+    expect(await screen.findByText('Up next: Beacon')).toBeTruthy();
+    return view;
+  }
+
+  test('one Back cancels Up next', async () => {
+    const view = await ended(() => {
+      fireEvent(screen.getByTestId('seek-bar'), 'focus');
+      send('down');
+      expect(screen.getByTestId('chapter-strip')).toBeTruthy();
+    });
+    act(() => pressBack());
+    expect(screen.getByTestId('stack').props.children).toBe('');
+    view.unmount();
+    await act(settle);
+  }, 30000);
+
+  test('the next title starts with neither open', async () => {
+    const view = await ended(() => {
+      fireEvent.press(screen.getByLabelText('Subtitles'));
+      expect(screen.getByLabelText('Off')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByLabelText('Play now'));
+    expect(await screen.findByText('Beacon', {}, {timeout: 10000})).toBeTruthy();
+    await act(settle);
+    expect(screen.queryByLabelText('Off')).toBeNull();
+    expect(screen.getByLabelText('Subtitles')).toBeTruthy();
+    view.unmount();
+    await act(settle);
+  }, 30000);
+});
+
 test('the chapter strip focuses the playing chapter once, as it opens, and draws again only as the chapter changes', async () => {
   outputs.length = 0;
   const server = new FakeServer();

@@ -219,6 +219,12 @@ export function PlayerScreen({params}: {params: Params}) {
   useBack(useStable(back));
 
   const profile = model.profile;
+  // The chapters and menus belong to the title playing; Up next or the next title starts without them.
+  if (c.phase !== 'playing' && (strip || popup || opener)) {
+    setStrip(false);
+    setPopup(undefined);
+    setOpener(undefined);
+  }
   const controls = shown || popup || strip || target !== undefined || output.paused();
   if (opener && !controls) setOpener(undefined);
   // A scrub, the chapter strip, a menu, Up next and the leave question have the screen.
