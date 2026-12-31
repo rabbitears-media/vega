@@ -229,6 +229,7 @@ function BannerView({banner, onLeave}: {banner: TogetherBannerModel; onLeave?: (
       <Button
         title="Join"
         primary
+        playKey
         onPress={join}
         onFocus={() => setHeld(true)}
         onBlur={() => setHeld(false)}

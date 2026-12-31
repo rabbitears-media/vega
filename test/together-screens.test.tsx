@@ -6,7 +6,10 @@ import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {PLATFORM} from '../src/app/link';
 import type {Together} from '../src/app/together';
-import {Shown} from '../src/ui/focus';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
+import {RemoteKeys, Shown} from '../src/ui/focus';
 import {Icon} from '../src/ui/icon';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
@@ -180,6 +183,24 @@ test('the banner names who is in one, and Join opens the title’s details', asy
   // As on Apple TV, it never takes focus unasked.
   expect(screen.getByLabelText('Join').props.hasTVPreferredFocus).toBe(false);
   await act(async () => fireEvent.press(screen.getByLabelText('Join')));
+  expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([
+    {name: 'detail', params: {id: uid(24)}},
+  ]);
+});
+
+test('Play/Pause on the banner’s Join joins, as on Apple TV', async () => {
+  server.on('GET /watch-together', () => ({body: {items: [together(24)]}}));
+  server.on(`POST /watch-together/${uid(74)}/join`, () => ({
+    body: together(24, {members: [member(2, 'Helga'), me], version: 2}),
+  }));
+  mount(
+    <>
+      <RemoteKeys />
+      <TogetherBanner />
+    </>,
+  );
+  fireEvent(await screen.findByLabelText('Join'), 'focus');
+  await act(async () => remote({eventType: 'playpause', eventKeyAction: 0}));
   expect(JSON.parse(screen.getByTestId('pushed').props.children)).toEqual([
     {name: 'detail', params: {id: uid(24)}},
   ]);
