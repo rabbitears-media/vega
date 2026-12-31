@@ -351,16 +351,28 @@ export class Pager<T> {
   }
 }
 
+/**
+ * A page of q's columns over joins, for the rows of from sorted by by. The page's ids are sorted
+ * and cut first, so the per-row columns are read for its rows alone; the outer WHERE holds only
+ * the ids, as any other term leads the planner to drive it from an index over every row.
+ */
 async function pageOf(
   db: Db,
   q: Sql,
+  joins: Sql,
+  from: Sql,
+  alias: string,
   f: Filter,
   by: [string, Value[]],
   map: (r: Row) => unknown,
 ): Promise<{items: any[]; nextOffset?: number}> {
   const limit = f.limit ?? 100;
   const offset = f.offset ?? 0;
-  q.add(` ORDER BY ${by[0]}`, ...by[1]).add(' LIMIT ? OFFSET ?', limit + 1, offset);
+  q.add(joins.text, ...joins.args)
+    .add(`WHERE ${alias}.id IN (SELECT ${alias}.id ${from.text}`, ...from.args)
+    .add(` ORDER BY ${by[0]}`, ...by[1])
+    .add(' LIMIT ? OFFSET ?)', limit + 1, offset)
+    .add(` ORDER BY ${by[0]}`, ...by[1]);
   const rows = await db.all(q.text, q.args);
   return {
     items: rows.slice(0, limit).map(map),
@@ -373,36 +385,41 @@ async function count(db: Db, from: Sql): Promise<number> {
   return Number(row.n);
 }
 
+const artistJoins = (me: string) =>
+  new Sql().add(`FROM item a JOIN profile_audience k ON k.account_id = ${ID} `, me);
+
 function artistsFrom(f: Filter, me: string): Sql {
-  const q = new Sql().add(
-    `FROM item a JOIN profile_audience k ON k.account_id = ${ID} WHERE a.kind = 'artist' AND `,
-    me,
-  );
+  const q = artistJoins(me).add("WHERE a.kind = 'artist' AND ");
   common(q, f, me, 'a', 'a');
   return q;
 }
 
-function albumsFrom(f: Filter, me: string): Sql {
-  const q = new Sql().add(
+const albumJoins = (me: string) =>
+  new Sql().add(
     'FROM item al JOIN item ar ON ar.id = al.parent_id ' +
-      `JOIN profile_audience k ON k.account_id = ${ID} WHERE al.kind = 'album' `,
+      `JOIN profile_audience k ON k.account_id = ${ID} `,
     me,
   );
+
+function albumsFrom(f: Filter, me: string): Sql {
+  const q = albumJoins(me).add("WHERE al.kind = 'album' ");
   if (f.artistId) q.add(`AND al.parent_id = ${ID} `, f.artistId);
   q.add('AND ');
   common(q, f, me, 'al', 'al');
   return q;
 }
 
+const songJoins = () =>
+  new Sql().add(
+    'FROM item s JOIN item al ON al.id = s.parent_id ' +
+      'JOIN item ar ON ar.id = al.parent_id LEFT JOIN item pa ON pa.id = s.artist_id ',
+  );
+
 function songsFrom(f: Filter, me: string): Sql {
   // An artist's songs seek its albums' and its own by index, and listed songs
   // their ids; the unary + keeps the planner off the kind index, which reads
   // every song.
-  const q = new Sql().add(
-    'FROM item s JOIN item al ON al.id = s.parent_id ' +
-      'JOIN item ar ON ar.id = al.parent_id LEFT JOIN item pa ON pa.id = s.artist_id ' +
-      `WHERE ${f.artistId || f.ids ? '+' : ''}s.kind = 'song' `,
-  );
+  const q = songJoins().add(`WHERE ${f.artistId || f.ids ? '+' : ''}s.kind = 'song' `);
   if (f.artistId)
     q.add(
       `AND (s.parent_id IN (SELECT id FROM item WHERE parent_id = ${ID}) OR s.artist_id = ${ID}) `,
@@ -425,10 +442,8 @@ async function artists(db: Db, me: string, f: Filter) {
     ` AS poster_url, ${byMode((c) => artistAlbums('a', c))} AS album_count, ` +
       `${byMode((c) => artistSongs('a', c))} AS song_count `,
   );
-  const from = artistsFrom(f, me);
-  q.add(from.text, ...from.args);
   const by = order(f, 'a', `${sortKey('a')}, a.id`);
-  const result = await pageOf(db, q, f, by, (r) => ({
+  const result = await pageOf(db, q, artistJoins(me), artistsFrom(f, me), 'a', f, by, (r) => ({
     id: String(r.id),
     libraryId: String(r.library_id),
     name: String(r.parsed_title),
@@ -456,8 +471,6 @@ async function albums(db: Db, me: string, f: Filter) {
         'al',
       )} AS lossless `,
   );
-  const from = albumsFrom(f, me);
-  q.add(from.text, ...from.args);
   const by = order(
     f,
     'al',
@@ -469,7 +482,7 @@ async function albums(db: Db, me: string, f: Filter) {
       ? 'al.added_at DESC, al.id DESC'
       : `${sortKey('al')}, al.id`,
   );
-  const result = await pageOf(db, q, f, by, (r) => ({
+  const result = await pageOf(db, q, albumJoins(me), albumsFrom(f, me), 'al', f, by, (r) => ({
     id: String(r.id),
     libraryId: String(r.library_id),
     artistId: String(r.parent_id),
@@ -510,8 +523,6 @@ async function songs(db: Db, me: string, f: Filter) {
       `(SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM ${ITEM_FILE} ux ` +
       'JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = s.id) AS unavailable ',
   );
-  const from = songsFrom(f, me);
-  q.add(from.text, ...from.args);
   const by: Record<string, string> = {
     title: `${sortKey('s')}, s.id`,
     artist:
@@ -526,7 +537,7 @@ async function songs(db: Db, me: string, f: Filter) {
       `${sortKey('s')}, s.id`,
   };
   const chosen = by[f.sort ?? ''] ?? (f.albumId ? track : `${sortKey('s')}, s.id`);
-  return (await pageOf(db, q, f, order(f, 's', chosen), (r) => {
+  return (await pageOf(db, q, songJoins(), songsFrom(f, me), 's', f, order(f, 's', chosen), (r) => {
     const codec = text(r.codec);
     return {
       id: String(r.id),

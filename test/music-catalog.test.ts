@@ -4,7 +4,7 @@ import {MusicCatalog, Pager, reversed} from '../src/app/music';
 import {setFavorite} from '../src/app/watch';
 import {ActionQueue} from '../src/sync/queue';
 import {FakeServer} from './support/fake-server';
-import {Fixture, poke, sqlId} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {ids, musicReplica} from './music-support';
 
 let fixture: Fixture;
@@ -126,6 +126,64 @@ test('songs page with a next offset and the total of the whole', async () => {
   const last = await c.songs({limit: 2, offset: 4});
   expect(last.items).toHaveLength(1);
   expect(last.nextOffset).toBeUndefined();
+});
+
+test('pages cut from a listing keep its order, ties by id, forwards and backwards', async () => {
+  const replica = await musicReplica(fixture);
+  // Two more albums titled Abe and two more songs titled One, each added with its namesake.
+  await poke(replica, (db) =>
+    db.run(
+      'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, added_at) ' +
+        `SELECT ${sqlId(
+          0x52,
+        )}, library_id, parent_id, kind, parsed_title, added_at FROM item WHERE id = ${sqlId(
+          31,
+        )} UNION ALL ` +
+        `SELECT ${sqlId(
+          0x51,
+        )}, library_id, parent_id, kind, parsed_title, added_at FROM item WHERE id = ${sqlId(
+          31,
+        )} UNION ALL ` +
+        `SELECT ${sqlId(
+          0x54,
+        )}, library_id, parent_id, kind, parsed_title, added_at FROM item WHERE id = ${sqlId(
+          40,
+        )} UNION ALL ` +
+        `SELECT ${sqlId(
+          0x53,
+        )}, library_id, parent_id, kind, parsed_title, added_at FROM item WHERE id = ${sqlId(40)}`,
+    ),
+  );
+  replica.profile = ids.me;
+  const c = new MusicCatalog({api: server.api(), replica, profileId: ids.me});
+  const paged = async (read: (offset: number) => Promise<{items: {id: string}[]}>) => {
+    const pager = new Pager(read);
+    while (!pager.done) await pager.loadMore();
+    return pager.items.map((i) => i.id);
+  };
+  const [abe, abe2, abe3] = [ids.abe, uid(0x51), uid(0x52)];
+  expect(await paged((offset) => c.albums({limit: 2, offset}))).toEqual([
+    abe,
+    abe2,
+    abe3,
+    ids.moon,
+    ids.zed,
+  ]);
+  expect(await paged((offset) => c.albums({reversed: true, limit: 2, offset}))).toEqual([
+    ids.zed,
+    ids.moon,
+    abe3,
+    abe2,
+    abe,
+  ]);
+  expect(await paged((offset) => c.albums({sort: 'added', limit: 1, offset}))).toEqual(
+    (await c.albums({sort: 'added'})).items.map((a) => a.id),
+  );
+  const songs = await paged((offset) => c.songs({limit: 2, offset}));
+  expect(songs.slice(1, 4)).toEqual([ids.one, uid(0x53), uid(0x54)]);
+  expect(await paged((offset) => c.songs({reversed: true, limit: 3, offset}))).toEqual(
+    [...songs].reverse(),
+  );
 });
 
 test('a kid hears neither an explicit song nor counts it', async () => {

@@ -128,6 +128,22 @@ test('an artist’s songs and their count seek its albums’ and its own, not ev
   );
 });
 
+test('a Music page sorts and cuts its ids first, then reads its columns for those rows alone', async () => {
+  const replica = await adopted();
+  const music = new MusicCatalog({api: new FakeServer().api(), replica, profileId: ADA});
+  await music.albums({limit: 2, offset: 1});
+  await music.artists({limit: 2, offset: 1});
+  await music.songs({limit: 2, offset: 1});
+  const pages = plans!.filter((p) => /LIMIT \? OFFSET \?/.test(p.sql));
+  expect(pages).toHaveLength(3);
+  // The outer loop over the listed rows seeks each of the page's ids.
+  expect(pages.map((p) => p.plan.find((s) => /^(SCAN|SEARCH) (a|al|s)\b/.test(s)))).toEqual([
+    'SEARCH al USING INDEX sqlite_autoindex_item_1 (id=?)',
+    'SEARCH a USING INDEX sqlite_autoindex_item_1 (id=?)',
+    'SEARCH s USING INDEX sqlite_autoindex_item_1 (id=?)',
+  ]);
+});
+
 test('a play order’s songs are sought by id, not among every song', async () => {
   const replica = await adopted();
   const music = new MusicCatalog({api: new FakeServer().api(), replica, profileId: ADA});
