@@ -40,6 +40,8 @@ export function Credits() {
   const [sources, setSources] = useState<CreditSource[]>([]);
   const [error, setError] = useState<string>();
   const [open, setOpen] = useState<OpenSourcePackage>();
+  // Takes focus again on return from its license, the list kept mounted under it.
+  const [last, setLast] = useState<OpenSourcePackage>();
   const close = useCallback(() => setOpen(undefined), []);
   useBack(open ? close : undefined);
   useEffect(() => {
@@ -64,79 +66,81 @@ export function Credits() {
     [sources, error],
   );
 
-  if (open) {
-    const paragraphs = licenseParagraphs(open.text);
-    return (
-      <View style={styles.page}>
-        <Text style={styles.title}>{open.name}</Text>
-        <Text style={styles.meta}>{`Version ${open.version} · ${open.license}`}</Text>
-        <ScrollView style={styles.list} contentContainerStyle={styles.content}>
-          <Row testID="credits-back" preferred title="Back" onPress={close} />
-          {(paragraphs.length ? paragraphs : ['This package ships no license text.']).map(
-            (p, i) => (
-              <Block key={i}>
-                {(lit) => <Text style={[styles.text, lit && {color: colors.ground}]}>{p}</Text>}
-              </Block>
-            ),
-          )}
-        </ScrollView>
-      </View>
-    );
-  }
-
+  const paragraphs = open ? licenseParagraphs(open.text) : [];
   return (
-    <View style={styles.page}>
-      <Text style={styles.title}>Credits</Text>
-      <FlatList
-        style={styles.list}
-        contentContainerStyle={styles.content}
-        data={entries}
-        keyExtractor={(e) => e.key}
-        initialNumToRender={12}
-        maxToRenderPerBatch={12}
-        updateCellsBatchingPeriod={50}
-        removeClippedSubviews
-        windowSize={5}
-        renderItem={({item}) => {
-          switch (item.kind) {
-            case 'heading':
-              return <Heading text={item.text} />;
-            case 'source':
-              return (
-                <Block testID={`source-${item.source.name}`}>
-                  {(lit) => (
-                    <View style={styles.source}>
-                      <View style={styles.sourceText}>
-                        <Text style={[styles.name, lit && {color: colors.ground}]}>
-                          {item.source.name}
-                        </Text>
-                        <Text style={[styles.notice, {color: detailColor(lit)}]}>
-                          {item.source.notice}
+    <>
+      {open ? (
+        <View style={styles.page}>
+          <Text style={styles.title}>{open.name}</Text>
+          <Text style={styles.meta}>{`Version ${open.version} · ${open.license}`}</Text>
+          <ScrollView style={styles.list} contentContainerStyle={styles.content}>
+            <Row testID="credits-back" preferred title="Back" onPress={close} />
+            {(paragraphs.length ? paragraphs : ['This package ships no license text.']).map(
+              (p, i) => (
+                <Block key={i}>
+                  {(lit) => <Text style={[styles.text, lit && {color: colors.ground}]}>{p}</Text>}
+                </Block>
+              ),
+            )}
+          </ScrollView>
+        </View>
+      ) : null}
+      <View style={[styles.page, open && styles.gone]}>
+        <Text style={styles.title}>Credits</Text>
+        <FlatList
+          style={styles.list}
+          contentContainerStyle={styles.content}
+          data={entries}
+          keyExtractor={(e) => e.key}
+          initialNumToRender={12}
+          maxToRenderPerBatch={12}
+          updateCellsBatchingPeriod={50}
+          removeClippedSubviews
+          windowSize={5}
+          renderItem={({item}) => {
+            switch (item.kind) {
+              case 'heading':
+                return <Heading text={item.text} />;
+              case 'source':
+                return (
+                  <Block testID={`source-${item.source.name}`}>
+                    {(lit) => (
+                      <View style={styles.source}>
+                        <View style={styles.sourceText}>
+                          <Text style={[styles.name, lit && {color: colors.ground}]}>
+                            {item.source.name}
+                          </Text>
+                          <Text style={[styles.notice, {color: detailColor(lit)}]}>
+                            {item.source.notice}
+                          </Text>
+                        </View>
+                        <Text style={[styles.host, {color: detailColor(lit)}]}>
+                          {sourceHost(item.source.url)}
                         </Text>
                       </View>
-                      <Text style={[styles.host, {color: detailColor(lit)}]}>
-                        {sourceHost(item.source.url)}
-                      </Text>
-                    </View>
-                  )}
-                </Block>
-              );
-            case 'package':
-              return (
-                <Row
-                  testID={`package-${item.pkg.name}`}
-                  preferred={item.first && !sources.length}
-                  title={item.pkg.name}
-                  value={item.pkg.license}
-                  onPress={() => setOpen(item.pkg)}
-                />
-              );
-            case 'error':
-              return <Text style={styles.error}>{item.text}</Text>;
-          }
-        }}
-      />
-    </View>
+                    )}
+                  </Block>
+                );
+              case 'package':
+                return (
+                  <Row
+                    testID={`package-${item.pkg.name}`}
+                    preferred={last ? !open && item.pkg === last : item.first && !sources.length}
+                    title={item.pkg.name}
+                    value={item.pkg.license}
+                    onPress={() => {
+                      setLast(item.pkg);
+                      setOpen(item.pkg);
+                    }}
+                  />
+                );
+              case 'error':
+                return <Text style={styles.error}>{item.text}</Text>;
+            }
+          }}
+        />
+      </View>
+    </>
   );
 }
 
@@ -153,4 +157,5 @@ const styles = sheet({
   host: {fontSize: type.small},
   text: {color: colors.secondary, fontSize: type.small},
   error: {color: colors.accent, fontSize: type.body, marginTop: 16, marginLeft: 28},
+  gone: {display: 'none'},
 });
