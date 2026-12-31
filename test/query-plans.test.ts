@@ -153,3 +153,12 @@ test('a play order’s songs are sought by id, not among every song', async () =
     [],
   );
 });
+
+test('an occasion seeks its own titles and each show’s episodes by parent, not every one of a kind', async () => {
+  const replica = await adopted();
+  // Snow (301), whose keyword tags its titles.
+  await readOccasionTitles(replica, ADA, uid(0x12d), 10, 0);
+  expect(
+    steps((s) => /^(SCAN (om|e|es)\b|SEARCH (om|e|es) USING (COVERING )?INDEX item_kind_)/.test(s)),
+  ).toEqual([]);
+});

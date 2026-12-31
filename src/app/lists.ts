@@ -890,11 +890,11 @@ export interface OccasionTitle {
  * names and those of its keywords, less those it excludes.
  */
 export const OCCASION_MEMBERS = `SELECT om.id FROM o CROSS JOIN item om
-  WHERE om.kind IN ('movie','show')
-    AND om.id NOT IN (SELECT ox.item_id FROM occasion_exclusion ox WHERE ox.occasion_id = o.id)
-    AND (om.id IN (SELECT oa.item_id FROM occasion_item oa WHERE oa.occasion_id = o.id)
-      OR om.id IN (SELECT ik.item_id FROM shown_keyword ik
-        JOIN occasion_keyword ok ON ok.keyword_id = ik.keyword_id WHERE ok.occasion_id = o.id))`;
+  WHERE om.id IN (SELECT oa.item_id FROM occasion_item oa WHERE oa.occasion_id = o.id
+      UNION SELECT ik.item_id FROM occasion_keyword ok
+        JOIN shown_keyword ik ON ik.keyword_id = ok.keyword_id WHERE ok.occasion_id = o.id)
+    AND +om.kind IN ('movie','show')
+    AND om.id NOT IN (SELECT ox.item_id FROM occasion_exclusion ox WHERE ox.occasion_id = o.id)`;
 
 /** Every title the profile may browse in the occasion, by title, a page from `offset`. */
 export async function readOccasionTitles(
@@ -917,7 +917,8 @@ export async function readOccasionTitles(
          (SELECT json_array(COUNT(*), COALESCE(SUM(ew.watched), 0), COALESCE(MAX(ew.position_ms > 0), 0))
             FROM item es JOIN item e ON e.parent_id = es.id
             LEFT JOIN watch_state ew ON ew.account_id = ${ME} AND ew.item_id = e.id
-            WHERE i.kind = 'show' AND es.parent_id = i.id AND e.kind = 'episode' AND ${seen('e.id')}
+            WHERE i.kind = 'show' AND es.parent_id = i.id AND +e.kind = 'episode'
+              AND ${seen('e.id')}
          ) AS episodes
        FROM item i
        LEFT JOIN shown_metadata m ON m.item_id = i.id
