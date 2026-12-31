@@ -47,7 +47,7 @@ import {
   subtitleRows,
 } from './player/parts';
 import {VideoSurface} from './player/surface';
-import {FocusRow, Refocus, Shown, useRemote, useStable} from '../focus';
+import {FocusRow, Refocus, Resume, Shown, useRemote, useStable} from '../focus';
 import {useReady} from '../ready';
 
 /** Controls fade this long after the last press while playing. */
@@ -390,28 +390,30 @@ export function PlayerScreen({params}: {params: Params}) {
             <Playhead c={c} on={!!controls && !c.live}>
               {(ms) => (
                 <Refocus.Provider value={barAsked}>
-                  <SeekBar
-                    positionMs={ms}
-                    durationMs={c.durationMs}
-                    targetMs={target}
-                    scan={scan}
-                    live={c.live}
-                    preferred={!!controls && !popup && !strip && !opener}
-                    marks={chapters.map((ch) => ch.startMs)}
-                    preview={
-                      target === undefined
-                        ? undefined
-                        : {
-                            uri: frame(target),
-                            chapter: chapters.length ? chapterLine(chapters, target) : undefined,
-                          }
-                    }
-                    onFocus={() => {
-                      onBar.current = true;
-                      setOpener(undefined);
-                    }}
-                    onPress={commit}
-                  />
+                  <Resume.Provider value={undefined}>
+                    <SeekBar
+                      positionMs={ms}
+                      durationMs={c.durationMs}
+                      targetMs={target}
+                      scan={scan}
+                      live={c.live}
+                      preferred={!!controls && !popup && !strip && !opener}
+                      marks={chapters.map((ch) => ch.startMs)}
+                      preview={
+                        target === undefined
+                          ? undefined
+                          : {
+                              uri: frame(target),
+                              chapter: chapters.length ? chapterLine(chapters, target) : undefined,
+                            }
+                      }
+                      onFocus={() => {
+                        onBar.current = true;
+                        setOpener(undefined);
+                      }}
+                      onPress={commit}
+                    />
+                  </Resume.Provider>
                 </Refocus.Provider>
               )}
             </Playhead>

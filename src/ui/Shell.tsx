@@ -18,7 +18,7 @@ import {audioOutput} from '../player/audio';
 import {snapshot} from '../player/capabilities';
 import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
-import {BarFocus, Focusable, FocusRow, Refocus, RemoteKeys, Shown} from './focus';
+import {BarFocus, Focusable, FocusRow, Refocus, RemoteKeys, Resume, Shown} from './focus';
 import {useModel, useSessionModel, useStaticModel} from './model-context';
 import {NavProvider, useNav, useStack, type Route} from './nav';
 import {ROUTES, TABS} from './routes';
@@ -238,14 +238,15 @@ const TabPage = memo(function TabPage(p: {
 
 /**
  * A pushed screen, kept while another is pushed over it: hidden and not shown, as a tab behind
- * another is, and sent focus again as Back uncovers it. Drawn again only when its own props or
- * Shown change.
+ * another is, and sent focus again, to the control last focused, as Back uncovers it. Drawn again
+ * only when its own props or Shown change.
  */
 const Page = memo(function Page(p: {route: Route; covered: boolean}) {
   const Screen = ROUTES[p.route.name];
   const outer = useContext(Shown);
   const [refocus, uncovered] = useReducer((n: number) => n + 1, 0);
   const was = useRef(p.covered);
+  const resume = useRef<unknown>(undefined);
   useEffect(() => {
     if (was.current && !p.covered) uncovered();
     was.current = p.covered;
@@ -254,7 +255,9 @@ const Page = memo(function Page(p: {route: Route; covered: boolean}) {
     <View style={[styles.page, p.covered && styles.gone]}>
       <Shown.Provider value={outer && !p.covered}>
         <Refocus.Provider value={refocus}>
-          <Screen params={p.route.params ?? {}} />
+          <Resume.Provider value={resume}>
+            <Screen params={p.route.params ?? {}} />
+          </Resume.Provider>
         </Refocus.Provider>
       </Shown.Provider>
     </View>

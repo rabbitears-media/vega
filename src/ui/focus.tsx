@@ -67,6 +67,12 @@ export const Refocus = createContext(0);
  */
 export const Shown = createContext(true);
 
+/**
+ * The Focusable that last took focus under a pushed page. Back then asks that one for focus, not
+ * the preferred control, which only a page where nothing took focus falls back on.
+ */
+export const Resume = createContext<{current?: unknown} | undefined>(undefined);
+
 /** Asked when anything under it takes focus: a page's header, so the page scrolls the whole header into view. */
 export const HeaderFocus = createContext<(() => void) | undefined>(undefined);
 
@@ -117,14 +123,21 @@ export function Focusable(p: FocusableProps) {
   const header = useContext(HeaderFocus);
   const shown = useContext(Shown);
   const refocus = useContext(Refocus);
+  const resume = useContext(Resume);
   const asked = useRef(refocus);
   useEffect(() => {
     if (refocus === asked.current) return;
     asked.current = refocus;
-    if (!p.preferred) return;
+    if (resume?.current ? resume.current !== ref : !p.preferred) return;
     setHeld(false);
     ref.current?.requestTVFocus?.();
-  }, [refocus, p.preferred]);
+  }, [refocus, p.preferred, resume]);
+  useEffect(
+    () => () => {
+      if (resume?.current === ref) resume.current = undefined;
+    },
+    [resume],
+  );
   // What Play/Pause presses while this holds focus, as last drawn: a screen kept but not shown
   // leaves the key to the screen shown.
   const play = useRef<(() => void) | undefined>(undefined);
@@ -154,6 +167,7 @@ export function Focusable(p: FocusableProps) {
         setFocused(true);
         setHeld(true);
         focusedPlay.current = take;
+        if (resume) resume.current = ref;
         header?.();
         p.onFocus?.();
       }}

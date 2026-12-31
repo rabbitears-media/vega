@@ -53,13 +53,13 @@ jest.mock('../src/ui/screens/HomeScreen', () => {
 });
 
 // A video page records each mount and each draw, by id, whether it is shown, and the remote's keys
-// and Backs it hears; it has one control, preferred.
+// and Backs it hears; it has two controls, the first preferred.
 const mockMounts: string[] = [];
 const mockDraws: string[] = [];
 const mockShown: Record<string, boolean> = {};
 const mockHeard: string[] = [];
 jest.mock('../src/ui/screens/youtube', () => {
-  const {createElement, useContext, useEffect} = jest.requireActual('react');
+  const {Fragment, createElement, useContext, useEffect} = jest.requireActual('react');
   const {Text} = jest.requireActual('react-native');
   const {Focusable, Shown, useRemote, useStable} = jest.requireActual('../src/ui/focus');
   const {useBack} = jest.requireActual('../src/ui/screens/account/parts');
@@ -75,8 +75,15 @@ jest.mock('../src/ui/screens/youtube', () => {
         if (e.eventKeyAction === 0) mockHeard.push(`${params.id} ${e.eventType}`);
       });
       useBack(useStable(() => mockHeard.push(`${params.id} back`)));
-      return createElement(Focusable, {preferred: true, label: `video ${params.id}`}, () =>
-        createElement(Text, null, `video ${params.id}`),
+      return createElement(
+        Fragment,
+        null,
+        createElement(Focusable, {preferred: true, label: `video ${params.id}`}, () =>
+          createElement(Text, null, `video ${params.id}`),
+        ),
+        createElement(Focusable, {label: `video ${params.id} more`}, () =>
+          createElement(Text, null, `video ${params.id} more`),
+        ),
       );
     },
   };
@@ -274,6 +281,30 @@ test('a screen pushed over another keeps it, hidden and not shown, for Back to s
   expect(mockMounts).toEqual(['a', 'b']);
   expect(mockShown.a).toBe(true);
   // Its preferred control asks for focus again, as a tab's does when Back uncovers it.
+  expect(asked).toEqual(['video a']);
+});
+
+test('Back asks the control the user left for focus, not the preferred one', async () => {
+  await draw();
+  const asked = askedFocus();
+  act(() => nav.push({name: 'video', params: {id: 'a'}}));
+  await screen.findByText('video a', {}, wait);
+  await act(async () => fireEvent(screen.getByLabelText('video a more'), 'focus'));
+  act(() => nav.push({name: 'video', params: {id: 'b'}}));
+  await screen.findByText('video b', {}, wait);
+  asked.length = 0;
+  act(() => nav.pop());
+  expect(asked).toEqual(['video a more']);
+});
+
+test('Back asks the preferred control of a page where nothing took focus', async () => {
+  await draw();
+  const asked = askedFocus();
+  act(() => nav.push({name: 'video', params: {id: 'a'}}));
+  act(() => nav.push({name: 'video', params: {id: 'b'}}));
+  await screen.findByText('video b', {}, wait);
+  asked.length = 0;
+  act(() => nav.pop());
   expect(asked).toEqual(['video a']);
 });
 
