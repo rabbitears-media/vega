@@ -144,6 +144,8 @@ export class PlayerController {
   private quality: Quality = AUTO;
   private start: Start;
   private cues: Cue[] = [];
+  /** The viewer chose subtitles for this title; until then each load shows the server's pick. */
+  private subtitlePicked = false;
   private cueLoads = 0;
   /** The sidecar parsed last, by its file and track. */
   private parsed: {key: string; cues: Cue[]} | undefined;
@@ -271,6 +273,7 @@ export class PlayerController {
 
   async selectSubtitles(choice: SubtitleChoice) {
     this.subtitle = choice;
+    this.subtitlePicked = true;
     this.changed();
     const s = this.session;
     if (!s) return;
@@ -300,6 +303,7 @@ export class PlayerController {
     this.upNext = undefined;
     this.next = undefined;
     this.cues = [];
+    this.subtitlePicked = false;
     this.skips = undefined;
     this.segment = undefined;
     this.phase = 'starting';
@@ -380,6 +384,10 @@ export class PlayerController {
 
   private async load(stream: Stream, paused = false): Promise<void> {
     this.stream = stream;
+    if (!this.subtitlePicked) {
+      const s = stream.sidecars[0];
+      this.subtitle = !s || s.forced ? 'forced' : s.trackId;
+    }
     this.loaded = false;
     this.played = false;
     this.pauseReported = false;

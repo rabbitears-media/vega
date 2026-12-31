@@ -142,6 +142,69 @@ test('shows the forced sidecar by default, and a picked track once the server ta
   c.close();
 });
 
+test('shows the full track the server picked by the profile’s subtitle language, checked', async () => {
+  const sidecars = [{trackId: uid(601), format: 'webvtt', forced: false, url: '/subs/601.vtt'}];
+  const {server, c, fetched} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201, {sidecars})}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  await c.open();
+  expect(c.subtitle).toBe(uid(601));
+  expect(fetched).toEqual([`${BASE}/subs/601.vtt`]);
+  expect(c.cue(2000)).toBe('Hello');
+  c.close();
+});
+
+test('a picked track stays picked when the server starts the title again', async () => {
+  const sidecars = [
+    {trackId: uid(602), format: 'webvtt', forced: true, url: '/subs/602.vtt'},
+    {trackId: uid(601), format: 'webvtt', forced: false, url: '/subs/601.vtt'},
+  ];
+  const {server, output, c} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/tracks`, () => ({
+    body: {action: 'restart', stream: stream(201, {sidecars})},
+  }));
+  await c.open();
+  await c.selectSubtitles(uid(601));
+  expect(output.loads).toHaveLength(2);
+  expect(c.subtitle).toBe(uid(601));
+  expect(c.cue(2000)).toBe('Hello');
+  c.close();
+});
+
+test('a title Next plays shows its own server-picked subtitles, whatever was picked before', async () => {
+  const {server, c} = setup({});
+  server.queue(
+    'POST /playback/sessions',
+    {status: 201, body: stream(201)},
+    {
+      status: 201,
+      body: stream(202, {
+        mediaFileId: uid(501),
+        sidecars: [{trackId: uid(702), format: 'webvtt', forced: true, url: '/subs/702.vtt'}],
+      }),
+    },
+  );
+  server.on('DELETE /playback/sessions/' + uid(202), () => ({status: 204}));
+  server.on(`GET /items/${uid(12)}`, () => ({body: item(12)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'movie', title: 'Movie 12'},
+  }));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(12)}`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/tracks`, () => ({
+    body: {action: 'continue', stream: stream(201)},
+  }));
+  await c.open();
+  await settle();
+  await c.selectSubtitles(uid(601));
+  await c.playNext();
+  await settle();
+  expect(c.subtitle).toBe('forced');
+  expect(c.cue(2000)).toBe('Hello');
+  c.close();
+});
+
 test('a reload of the same file and track keeps its subtitles without fetching them again', async () => {
   const sidecars = [{trackId: uid(602), format: 'webvtt', forced: true, url: '/subs/602.vtt'}];
   const {server, output, c, fetched} = setup({});
