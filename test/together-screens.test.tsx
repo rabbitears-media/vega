@@ -52,7 +52,7 @@ const together = (itemId: number, extra: Partial<Together> = {}): Together =>
     itemId: uid(itemId),
     kind: 'movie',
     title: 'Dune',
-    status: 'open',
+    status: 'waiting',
     started: false,
     members: [member(2, 'Helga')],
     joinBy: '2026-12-14T11:00:00Z',

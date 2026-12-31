@@ -17,6 +17,12 @@ export const ENTRY_KINDS: Schemas['PlaylistEntryKind'][] = [
   'channel',
   'collection',
 ];
+export const WATCH_TOGETHER_KINDS: Schemas['WatchTogetherKind'][] = ['movie', 'episode', 'video'];
+export const WATCH_TOGETHER_STATUSES: Schemas['WatchTogetherStatus'][] = [
+  'waiting',
+  'joined',
+  'ended',
+];
 
 /** value when values holds it; else undefined. */
 export const known = <T>(values: readonly T[], value: unknown): T | undefined =>

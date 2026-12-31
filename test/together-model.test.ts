@@ -38,7 +38,7 @@ const together = (extra: Partial<Together> = {}): Together =>
     itemId: uid(20),
     kind: 'movie',
     title: 'Dune',
-    status: 'open',
+    status: 'waiting',
     started: false,
     members: [member(2, 'Helga')],
     joinBy: '2026-12-14T11:00:00Z',
@@ -510,6 +510,21 @@ test('the banner names each person once and offers the newest this device is not
   expect(b.shown?.id).toBe(uid(52));
   expect(b.text).toBe('Helga and Jason are in a Watch Together for Dune.');
   expect(b.faces.map((m) => m.name)).toEqual(['Helga', 'Jason']);
+});
+
+test('the banner offers none of a kind or status a newer server adds', async () => {
+  server.on('GET /watch-together', () => ({
+    body: {
+      items: [
+        together({id: uid(51), kind: 'podcast' as never, title: 'Casts'}),
+        together({id: uid(52), status: 'paused' as never, title: 'Later'}),
+        together({id: uid(53), kind: 'video', title: 'Dune'}),
+      ],
+    },
+  }));
+  const b = banner();
+  await b.refresh();
+  expect(b.shown?.id).toBe(uid(53));
 });
 
 test('the banner redraws only when what it shows changes', async () => {

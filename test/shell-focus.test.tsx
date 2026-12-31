@@ -67,7 +67,7 @@ test('Dismiss with focus on it sends focus to the shown tab, then into its scree
           itemId: uid(11),
           kind: 'movie',
           title: 'Antenna',
-          status: 'open',
+          status: 'waiting',
           members: [{accountId: uid(2), name: 'Helga', role: 'host', present: true, joinedAt: at}],
         },
       ],

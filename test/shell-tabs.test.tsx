@@ -132,7 +132,7 @@ test('the Watch Together banner is one across pushes: a dismissal holds and noth
       itemId: uid(11),
       kind: 'movie',
       title: 'Antenna',
-      status: 'open',
+      status: 'waiting',
       members: [{accountId: uid(2), name: 'Helga', role: 'host', present: true, joinedAt: at}],
     },
   ]);

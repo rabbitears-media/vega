@@ -18,6 +18,7 @@ import {
   type Port,
   type Together,
 } from '@rabbit-ears/core/together';
+import {WATCH_TOGETHER_KINDS, WATCH_TOGETHER_STATUSES, known} from './known';
 
 export type {Member, Port, Together};
 
@@ -525,7 +526,11 @@ export class TogetherBannerModel {
   private pick() {
     this.shown = this.open.find(
       (w) =>
-        isOpen(w) && !this.dismissed.has(w.id) && !w.members.some((m) => m.thisDevice === true),
+        known(WATCH_TOGETHER_STATUSES, w.status) &&
+        isOpen(w) &&
+        known(WATCH_TOGETHER_KINDS, w.kind) &&
+        !this.dismissed.has(w.id) &&
+        !w.members.some((m) => m.thisDevice === true),
     );
     this.changed();
   }
