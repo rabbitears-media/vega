@@ -80,7 +80,7 @@ export function ChannelScreen({params}: {params: Params}) {
           </Text>
           <Text style={h.meta}>
             {join(
-              `${channel.videoCount} ${plural(channel.videoCount, 'video')}`,
+              plural(channel.videoCount, 'video'),
               `${channel.unwatchedCount} unwatched`,
               channel.lastVideoOn && `Last video ${since(channel.lastVideoOn)}`,
             )}

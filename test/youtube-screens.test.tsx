@@ -128,6 +128,7 @@ test('the Unwatched filter leaves out watched videos', async () => {
 test('a channel resumes its video in progress and lists its own', async () => {
   await draw(<ChannelScreen params={{id: uid(11)}} />);
   expect(await screen.findByText('Workbench', {}, wait)).toBeTruthy();
+  expect(screen.getByText(/^3 videos · \d+ unwatched/)).toBeTruthy();
   expect(screen.getByLabelText('Vises')).toBeTruthy();
   expect(screen.queryByLabelText('Hush')).toBeNull();
   expect(screen.queryByLabelText('Play')).toBeNull();
