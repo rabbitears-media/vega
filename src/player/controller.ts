@@ -393,9 +393,8 @@ export class PlayerController {
     await this.loadCues();
   }
 
-  /** The file's subtitle tracks for the menu, read once per file. */
+  /** The file's subtitle tracks for the menu, its chapters and segments, read as each session begins. */
   private async loadTracks(stream: Stream) {
-    if (this.subtitleTracks.length && this.stream?.mediaFileId === stream.mediaFileId) return;
     const file = await ok(
       this.o.api.GET('/media-files/{mediaFileId}', {
         params: {path: {mediaFileId: stream.mediaFileId}},

@@ -1310,6 +1310,44 @@ test('skipping credits that run to the end ends playback, so Up next follows', a
   await c.close();
 });
 
+test('a title Next plays reads its own file’s subtitle tracks, chapters and segments', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const s = setup({});
+  const {server, c} = s;
+  server.queue(
+    'POST /playback/sessions',
+    {status: 201, body: stream(201)},
+    {status: 201, body: stream(202, {mediaFileId: uid(501)})},
+  );
+  server.on('DELETE /playback/sessions/' + uid(202), () => ({status: 204}));
+  server.on(`GET /items/${uid(12)}`, () => ({body: item(12)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'movie', title: 'Movie 12'},
+  }));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(12)}`, () => ({status: 204}));
+  server.on(`GET /media-files/${uid(501)}`, () => ({
+    body: {
+      tracks: [{id: uid(701), kind: 'subtitle', language: 'spa', forced: false}],
+      chapters: [
+        {id: uid(711), position: 0, startMs: 0, endMs: 600_000},
+        {id: uid(712), position: 1, startMs: 600_000, endMs: 3_600_000},
+      ],
+      segments: [INTRO],
+    },
+  }));
+  await c.open();
+  await settle();
+  expect(c.subtitleTracks.map((t) => t.id)).toEqual([uid(601)]);
+  await c.playNext();
+  await settle();
+  expect(server.paths('GET')).toContain(`/media-files/${uid(501)}`);
+  expect(c.subtitleTracks.map((t) => t.id)).toEqual([uid(701)]);
+  expect(c.chapters.map((ch) => ch.id)).toEqual([uid(711), uid(712)]);
+  await playTo(s, 5_000);
+  expect(c.segment).toMatchObject({kind: 'intro'});
+  await c.close();
+});
+
 test('credits left to run take their Skip control away as playback ends', async () => {
   const s = await segmented([CREDITS]);
   await playTo(s, 3_590_000);
