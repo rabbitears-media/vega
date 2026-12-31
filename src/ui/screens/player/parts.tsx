@@ -6,7 +6,7 @@ import {Defs, LinearGradient, Rect, Stop, Svg} from '@amazon-devices/react-nativ
 import {clock, language} from '@rabbit-ears/core/format';
 import {pillText, qualityMenu, type Pick, type Stream} from '@rabbit-ears/core/quality';
 import type {Schemas} from '@rabbit-ears/core';
-import React, {useState, type ReactNode} from 'react';
+import React, {memo, useState, type ReactNode} from 'react';
 import {Dimensions, Image, ScrollView, StyleSheet, Text, View} from 'react-native';
 import type {SubtitleChoice} from '../../../player/controller';
 import {chapterLabel, type Chapter} from '../../../player/scrub';
@@ -426,13 +426,14 @@ export function subtitleRows(
   ];
 }
 
-/** One card a chapter, its picture the frame at its start; the one playing is focused first. */
-export function ChapterStrip(p: {
+/** One card a chapter, its picture the frame at its start; the one playing as it opens is focused first. */
+export const ChapterStrip = memo(function ChapterStrip(p: {
   chapters: Chapter[];
   playing?: number;
   frame: (ms: number) => string | undefined;
   play: (ms: number) => void;
 }) {
+  const [first] = useState(p.playing ?? 0);
   return (
     <FocusRow style={styles.strip} testID="chapter-strip">
       <ScrollView
@@ -444,7 +445,7 @@ export function ChapterStrip(p: {
           return (
             <Focusable
               key={c.id}
-              preferred={i === (p.playing ?? 0)}
+              preferred={i === first}
               label={chapterLabel(p.chapters, i)}
               hint="Plays from here"
               onPress={() => p.play(c.startMs)}
@@ -476,7 +477,7 @@ export function ChapterStrip(p: {
       </ScrollView>
     </FocusRow>
   );
-}
+});
 
 /** A card centered over the picture, its first button focused. */
 export function Card(p: {title: string; buttons: {title: string; onPress: () => void}[]}) {

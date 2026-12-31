@@ -268,6 +268,12 @@ export function PlayerScreen({params}: {params: Params}) {
     const f = previewFrame(stream?.previews, ms);
     return f && model.url(f);
   };
+  // Made outside the strip's Playhead, so a tick that changes no chapter draws no card.
+  const chapterFrame = (ms: number) => frame(ms + 1000);
+  const playChapter = (ms: number) => {
+    setStrip(false);
+    c.seek(ms);
+  };
 
   return (
     <View style={styles.screen}>
@@ -409,11 +415,8 @@ export function PlayerScreen({params}: {params: Params}) {
                   <ChapterStrip
                     chapters={chapters}
                     playing={chapterAt(chapters, ms)}
-                    frame={(f) => frame(f + 1000)}
-                    play={(f) => {
-                      setStrip(false);
-                      c.seek(f);
-                    }}
+                    frame={chapterFrame}
+                    play={playChapter}
                   />
                 )}
               </Playhead>

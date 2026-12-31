@@ -421,6 +421,71 @@ test('Back on a button returns to the seek bar, a closed menu to its button, and
   await act(settle);
 }, 30000);
 
+test('the chapter strip focuses the playing chapter once, as it opens, and draws again only as the chapter changes', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  const previews = {
+    intervalMs: 10_000,
+    count: 360,
+    width: 320,
+    height: 180,
+    frameUrl: '/p/{n}.jpg',
+    bifUrl: '/p.bif',
+  };
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201, {previews})}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({
+    body: {
+      tracks: [],
+      chapters: [
+        {id: uid(701), position: 0, startMs: 0, endMs: 600_000, title: 'Opening'},
+        {id: uid(702), position: 1, startMs: 600_000, endMs: 3_600_000, title: 'Lighthouse'},
+      ],
+    },
+  }));
+  const url = jest.fn((p?: string) => serverUrl(BASE, p));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    url,
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  const view = render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Push />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  await act(settle);
+  const out = outputs[0];
+  out.position = 500_000;
+  act(() => out.emit('playing'));
+  fireEvent(screen.getByTestId('seek-bar'), 'focus');
+  send('down');
+  expect(screen.getAllByLabelText('1 · Opening')[0].props.hasTVPreferredFocus).toBe(true);
+  expect(screen.getByText('0:00 · Playing')).toBeTruthy();
+  const asked = askedFocus();
+  url.mockClear();
+  await act(() => new Promise((r) => setTimeout(r, 600)));
+  // Within one chapter no card is drawn again.
+  expect(url).not.toHaveBeenCalled();
+  out.position = 700_000;
+  await act(() => new Promise((r) => setTimeout(r, 300)));
+  expect(screen.getByText('10:00 · Playing')).toBeTruthy();
+  // Focus stays on the card the viewer browses.
+  expect(asked).toEqual([]);
+  view.unmount();
+  await act(settle);
+}, 30000);
+
 test('a title playing on another device asks first, and Move here plays it here from there', async () => {
   outputs.length = 0;
   const server = new FakeServer();
