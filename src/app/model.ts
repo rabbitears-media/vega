@@ -232,13 +232,14 @@ export class AppModel {
   }
 
   /**
-   * Continues as the remembered profile, else Who's watching. A PIN profile
-   * continues only while the device stayed unlocked on it, since the server
-   * unlocks one only with its PIN; a launch asks for that PIN at once.
+   * A launch continues as the remembered profile, else Who's watching; a
+   * sign-in always shows it. A PIN profile continues only while the device
+   * stayed unlocked on it, since the server unlocks one only with its PIN; a
+   * launch asks for that PIN at once.
    */
   private async who(launch = false) {
     const memory = new ProfileMemory(this.o.storage);
-    const p = memory.resume(this.profiles);
+    const p = launch ? memory.resume(this.profiles) : undefined;
     const unlocked = !!p && this.me?.activeProfileId === p.id && !this.me?.locked;
     if (p && (!p.hasPin || unlocked)) {
       try {

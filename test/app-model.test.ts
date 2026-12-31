@@ -152,6 +152,26 @@ test('choosing a profile is remembered, and a launch that remembers continues as
   expect(launch.profile?.id).toBe(uid(1));
 });
 
+test('a sign-in or a household picked shows Who’s watching, never the remembered profile', async () => {
+  const memory = new ProfileMemory(storage);
+  memory.remember = true;
+  memory.lastProfile = uid(1);
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  expect(m.phase).toEqual({kind: 'who'});
+
+  server.on('PUT /me/household', () => ({body: me()}));
+  const households = [
+    {id: uid(7), name: 'Avery'},
+    {id: uid(8), name: 'Helga'},
+  ];
+  const moving = model();
+  await moving.signedIn(found, {token: 't', me: me() as never, households});
+  await moving.chooseHousehold(households[1]);
+  expect(moving.phase).toEqual({kind: 'who'});
+  expect(unlocks()).toEqual([]);
+});
+
 test('picking a profile after Switch ends a failed pass’s wait for the doorbell at once', async () => {
   server.on('POST /me/lock', () => ({status: 204}));
   const m = model();
