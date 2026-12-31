@@ -641,6 +641,23 @@ test('with nothing next the player closes at the end', async () => {
   expect(c.done).toBe(true);
 });
 
+test('an Up next the server fails to answer at the end closes the player, reported', async () => {
+  const reported: string[] = [];
+  const {server, output, c} = setup({}, {}, {report: (context) => reported.push(context)});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    status: 500,
+    body: {code: 'internal', message: 'Down'},
+  }));
+  await c.open();
+  await settle();
+  output.emit('ended');
+  await settle();
+  expect(c.upNext).toBeUndefined();
+  expect(c.done).toBe(true);
+  expect(reported).toEqual(['player.up-next']);
+});
+
 // As Search plays a result: no Next, no Up next, never what the server would play after it.
 test('a title played alone offers nothing next and closes at its end', async () => {
   const {server, output, c} = setup({alone: '1'});

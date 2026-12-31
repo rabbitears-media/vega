@@ -572,7 +572,12 @@ export class PlayerController {
     }
     if (this.together) return this.finish();
     await this.endSession();
-    const next = this.o.params.alone ? undefined : await this.askNext();
+    const next = this.o.params.alone
+      ? undefined
+      : await this.askNext().catch((e) => {
+          this.o.report?.('player.up-next', e);
+          return undefined;
+        });
     const line = next && (await this.place(next.start));
     if (this.stopped) return;
     if (!next) return this.finish();
