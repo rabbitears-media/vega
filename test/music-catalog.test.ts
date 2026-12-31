@@ -289,6 +289,32 @@ test('a pager asked to read on while it reads reads each page once', async () =>
   expect(new Set(read).size).toBe(4);
 });
 
+test('a pager refreshed while a page is read keeps its rows unique and complete', async () => {
+  const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  let open = () => {};
+  let held = false;
+  const pager = new Pager<number>(async (offset) => {
+    const page = {
+      items: rows.slice(offset, offset + 3),
+      total: rows.length,
+      nextOffset: offset + 3 < rows.length ? offset + 3 : undefined,
+    };
+    if (offset === 3 && !held) {
+      held = true;
+      await new Promise<void>((resolve) => (open = resolve));
+    }
+    return page;
+  });
+  await pager.loadMore();
+  const reading = pager.loadMore();
+  rows.unshift(0);
+  await pager.refresh();
+  open();
+  await reading;
+  while (!pager.done) await pager.loadMore();
+  expect(pager.items).toEqual(rows);
+});
+
 test('a listing counts the whole with its first page alone, and a pager keeps that count as it reads on', async () => {
   const c = await catalog();
   expect((await c.albums({limit: 1})).total).toBe(3);

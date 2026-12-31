@@ -325,6 +325,7 @@ export class Pager<T> {
   total = 0;
   private next: number | undefined = 0;
   private reading: Promise<void> | undefined;
+  private epoch = 0;
 
   constructor(private fetch: (offset: number) => Promise<Page<T>>) {}
 
@@ -340,7 +341,9 @@ export class Pager<T> {
 
   private async readNext(): Promise<void> {
     if (this.next === undefined) return;
+    const epoch = this.epoch;
     const page = await this.fetch(this.next);
+    if (epoch !== this.epoch) return; // a refresh replaced the rows while this page was read
     this.items = this.next === 0 ? page.items : [...this.items, ...page.items];
     this.total = page.total ?? this.total;
     this.next = page.nextOffset;
@@ -355,6 +358,7 @@ export class Pager<T> {
     this.items = fresh.items;
     this.total = fresh.total;
     this.next = fresh.next;
+    this.epoch++;
   }
 }
 
