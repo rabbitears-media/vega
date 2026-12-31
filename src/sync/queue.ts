@@ -137,8 +137,7 @@ export class ActionQueue {
    * more than TOUCHED_LIMIT rows cannot be queued: it is made on the server at
    * once, after what is queued, and apply is not run; a catch-up brings the
    * rows it wrote. While the queue cannot be sent it throws Unreachable and
-   * nothing is made. replacing first drops the queued actions of the same
-   * operation and path, which this one supersedes.
+   * nothing is made.
    */
   async act(
     operationId: QueuedOperation,
@@ -146,7 +145,6 @@ export class ActionQueue {
     touched: Touched[],
     call: (api: Api, atMs: number) => Promise<unknown>,
     apply: (db: Db, atMs: number) => Promise<unknown>,
-    replacing = false,
   ): Promise<void> {
     const at = (this.o.now ?? Date.now)();
     const recorded = await record((api) => call(api, at));
@@ -170,14 +168,6 @@ export class ActionQueue {
     for (const t of touched) changes.add(t.table, t.key as Key);
     await this.o.replica.write(async (db) => {
       await apply(db, at);
-      if (replacing) {
-        const same = 'operation_id = ? AND path = ?';
-        await db.run(
-          `DELETE FROM queue.action_touch WHERE action IN (SELECT seq FROM queue.action WHERE ${same})`,
-          [operationId, recorded.path],
-        );
-        await db.run(`DELETE FROM queue.action WHERE ${same}`, [operationId, recorded.path]);
-      }
       await db.run(
         'INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) ' +
           `VALUES (?, ?, ?, ?, ?, ${ID}, ?)`,

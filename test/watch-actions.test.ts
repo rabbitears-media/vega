@@ -57,7 +57,7 @@ test('marking half-watched Burn unwatched clears its position and leaves its pla
 test('a show is marked as each of its episodes, specials included, in one batch', async () => {
   const {replica, queue} = await setup();
   await setWatched(queue, replica, uid(1), [uid(20)], true);
-  const states = await readWatchStates(replica, uid(1));
+  const states = await readWatchStates(replica, uid(1), [uid(22), uid(23), uid(25), uid(27)]);
   expect([uid(22), uid(23), uid(25), uid(27)].map((i) => states.get(i)?.watched)).toEqual([
     true,
     true,
@@ -80,7 +80,7 @@ test('a show is marked as each of its episodes, specials included, in one batch'
 test('a season marks only its own episodes', async () => {
   const {replica, queue} = await setup();
   await setWatched(queue, replica, uid(1), [uid(24)], true);
-  const states = await readWatchStates(replica, uid(1));
+  const states = await readWatchStates(replica, uid(1), [uid(23), uid(25)]);
   expect(states.get(uid(25))?.watched).toBe(true);
   expect(states.get(uid(23))?.watched).toBe(false);
 });

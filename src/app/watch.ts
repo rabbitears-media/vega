@@ -77,20 +77,18 @@ export const WATCH_COLUMNS = `${uuid('item_id')} AS item_id, position_ms, watche
   last_played_at, changed_at, ${uuid('edition_id')} AS edition_id,
   ${stepRuntime('watch_state', 'watch_state.item_id')} AS duration_ms`;
 
-/** The profile's watch states of ids, or of everything it has one for when ids is undefined. */
+/** The profile's watch states of ids. */
 export async function readWatchStates(
   replica: Replica,
   profileId: string,
-  ids?: string[],
+  ids: string[],
 ): Promise<Map<string, WatchState>> {
   const rows = await replica.read((db) =>
-    ids
-      ? db.all(
-          `SELECT ${WATCH_COLUMNS} FROM watch_state WHERE account_id = ${ME} ` +
-            `AND item_id IN (SELECT unhex(value, '-') FROM json_each(?2))`,
-          [profileId, JSON.stringify(ids)],
-        )
-      : db.all(`SELECT ${WATCH_COLUMNS} FROM watch_state WHERE account_id = ${ME}`, [profileId]),
+    db.all(
+      `SELECT ${WATCH_COLUMNS} FROM watch_state WHERE account_id = ${ME} ` +
+        `AND item_id IN (SELECT unhex(value, '-') FROM json_each(?2))`,
+      [profileId, JSON.stringify(ids)],
+    ),
   );
   return new Map(rows.map((r) => [String(r.item_id), watchState(r)]));
 }
