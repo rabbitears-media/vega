@@ -1021,6 +1021,35 @@ test('a station plays its live stream, and off the air says when it is back', as
   c.close();
 });
 
+test('a station tuned off the air waits on one timer, to tune again, and a close clears it', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'],
+    now: new Date('2026-12-14T20:10:00Z'),
+  });
+  const startsAt = '2026-12-14T21:00:00Z';
+  const {server, c} = setup({station: uid(80)});
+  server.on(`GET /stations/${uid(80)}`, () => ({
+    body: {
+      name: 'Late Movies',
+      kind: 'movies',
+      onAir: {
+        status: 'off_schedule',
+        next: {itemId: uid(11), kind: 'movie', startsAt, endsAt: '2026-12-14T23:00:00Z'},
+        upNext: [],
+      },
+    },
+  }));
+  server.on(`POST /stations/${uid(80)}/playback`, () => ({
+    status: 409,
+    body: {code: 'off_air', message: 'Off the air', resumesAt: startsAt},
+  }));
+  await c.open();
+  expect(c.phase).toBe('off-air');
+  expect(jest.getTimerCount()).toBe(1);
+  await c.close();
+  expect(jest.getTimerCount()).toBe(0);
+});
+
 test('a station stream that ends between programs is asked for again no sooner than a second later', async () => {
   jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
   const ident = {status: 'between_programs', upNext: []};

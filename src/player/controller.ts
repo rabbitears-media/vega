@@ -745,17 +745,17 @@ export class PlayerController {
       if (tuned.state === 'on_air') await s.end().catch(() => {});
       return;
     }
-    this.onAir(tuned.onAir);
     if (tuned.state !== 'on_air') {
       this.session = undefined;
       this.phase = 'off-air';
       this.offAir = caption({kind: station?.kind ?? 'movies', onAir: tuned.onAir});
-      this.changed();
+      this.onAir(tuned.onAir);
       const wait = untilMs(tuned.resumesAt);
       if (wait !== undefined && wait <= MAX_TIMER)
         this.wake = setTimeout(() => this.bg(this.tune()), wait);
       return;
     }
+    this.onAir(tuned.onAir);
     this.offAir = [];
     await this.load(tuned.session.stream);
     if (this.stopped) return;
