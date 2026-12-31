@@ -290,8 +290,9 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
             />
           )}
           showsVerticalScrollIndicator={false}
-          initialNumToRender={COLUMNS * 3}
-          maxToRenderPerBatch={COLUMNS * 2}
+          // Rows, not tiles, with numColumns.
+          initialNumToRender={3}
+          maxToRenderPerBatch={2}
           windowSize={5}
           updateCellsBatchingPeriod={50}
           removeClippedSubviews

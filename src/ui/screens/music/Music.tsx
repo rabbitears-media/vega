@@ -263,8 +263,9 @@ export function Music() {
               }
               onEndReached={more}
               onEndReachedThreshold={1}
-              initialNumToRender={12}
-              maxToRenderPerBatch={12}
+              // Rows, not tiles, with numColumns.
+              initialNumToRender={3}
+              maxToRenderPerBatch={2}
               updateCellsBatchingPeriod={50}
               removeClippedSubviews
               windowSize={5}
