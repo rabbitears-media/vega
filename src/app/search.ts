@@ -117,6 +117,7 @@ export class SearchModel {
       this.changed();
       return Promise.resolve();
     }
+    this.changed();
     return new Promise((resolve) => {
       this.release = resolve;
       this.timer = setTimeout(() => {

@@ -1,6 +1,6 @@
 // Search: a field and, under it, a row of tiles for each kind of match the
 // server finds, kept when a result is opened and the tab comes back.
-import React, {useEffect, useMemo, useReducer, useState} from 'react';
+import React, {memo, useCallback, useEffect, useMemo, useReducer, useState} from 'react';
 import {FlatList, Image, ScrollView, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
 import {SECTIONS, SearchModel, type Hit, type Section} from '../../../app/search';
@@ -51,11 +51,14 @@ export function SearchScreen() {
   const {search, focus} = useSearch(model);
   const q = search?.query.trim() ?? '';
   useReady(search && q && search.answered && !search.searching && `search ${q}`);
+  const open = useCallback(
+    (h: Hit) => {
+      search?.opened(h.id);
+      nav.push(h.route);
+    },
+    [search, nav],
+  );
   if (!search) return null;
-  const open = (h: Hit) => {
-    search.opened(h.id);
-    nav.push(h.route);
-  };
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <View style={styles.search}>
@@ -90,7 +93,13 @@ export function SearchScreen() {
   );
 }
 
-function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) => void}) {
+// Memoized: a keystroke draws the field, not every row of results.
+const Row = memo(function Row(p: {
+  section: Section;
+  hits: Hit[];
+  focus?: string;
+  open: (h: Hit) => void;
+}) {
   const plays = usePlayKey({alone: true});
   const music = useMusicPlayKey();
   // Titles, videos, channels, albums and artists play, alone; people have no Play.
@@ -145,7 +154,7 @@ function Row(p: {section: Section; hits: Hit[]; focus?: string; open: (h: Hit) =
       )}
     </FocusRow>
   );
-}
+});
 
 /** A song's row: its cover, title and line, lit when focused. It has no page, so Select plays it. */
 function Song(p: {hit: Hit; preferred: boolean; play: () => void}) {

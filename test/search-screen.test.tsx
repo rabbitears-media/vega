@@ -9,6 +9,7 @@ import {forgetSearchMemory} from '../src/app/search';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
+import * as playKeys from '../src/ui/play-key';
 import {Search} from '../src/ui/screens/library';
 import {MusicPlayerContext} from '../src/ui/screens/music/context';
 import {BASE, FakeServer} from './support/fake-server';
@@ -216,6 +217,30 @@ test('a server out of reach says so', async () => {
   draw(await fixture.v1(undefined, true));
   fireEvent.changeText(screen.getByTestId('search-field'), 'x');
   expect(await screen.findByText('Search isn’t available right now.', {}, wait)).toBeTruthy();
+});
+
+test('a keystroke draws the field but not the rows of results', async () => {
+  server.queue('GET /search', {body: FOUND});
+  draw(await fixture.v1(undefined, true));
+  const field = screen.getByTestId('search-field');
+  fireEvent.changeText(field, 'te');
+  await screen.findByText('Movies', {}, wait);
+  await waitFor(() => expect(takeMarkers()).toContain('search te'), wait);
+  const drawn = jest.spyOn(playKeys, 'usePlayKey');
+  fireEvent.changeText(field, 'ten');
+  expect(screen.getByTestId('search-field').props.value).toBe('ten');
+  expect(drawn).not.toHaveBeenCalled();
+});
+
+// The field cuts its own text on Backspace from the text it was last drawn with.
+test('Backspace within the pause after typing cuts the text typed', async () => {
+  draw(await fixture.v1(undefined, true));
+  const field = screen.getByTestId('search-field');
+  fireEvent(field, 'focus');
+  fireEvent.changeText(field, 'a');
+  fireEvent.changeText(field, 'ab');
+  await act(async () => remote({eventType: 'backspace', eventKeyAction: 1}));
+  expect(screen.getByTestId('search-field').props.value).toBe('a');
 });
 
 test('a replaced profile object, the same profile, restores the answer once', async () => {

@@ -295,19 +295,17 @@ test('typing aborts the request in flight', async () => {
   expect(signals.map((x) => x.aborted)).toEqual([true, false]);
 });
 
-test('typing tells its listeners nothing until the answer or a blank clears', async () => {
+test('each keystroke tells its listeners, so the field draws the text typed', async () => {
   server.queue('GET /search', {body: EMPTY});
   const s = await model({delay: 30});
   const heard = jest.fn();
   s.subscribe(heard);
   s.type('a');
+  expect(heard).toHaveBeenCalledTimes(1);
   s.type('ab');
-  expect(heard).not.toHaveBeenCalled();
+  expect(heard).toHaveBeenCalledTimes(2);
   await s.type('abc');
-  const answered = heard.mock.calls.length;
-  expect(answered).toBeGreaterThan(0);
-  await s.type('  ');
-  expect(heard.mock.calls.length).toBe(answered + 1);
+  expect(heard.mock.calls.length).toBeGreaterThan(3);
 });
 
 test('the last answer is kept for the profile and comes back with the screen', async () => {
