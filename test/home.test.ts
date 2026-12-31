@@ -137,6 +137,32 @@ test('a watch-state change asks for the watch rows alone and keeps the rest in p
   ]);
 });
 
+test('the On now row alone is asked for again, every other row kept as it was', async () => {
+  const replica = household();
+  const station = {id: uid(51), name: 'Movie night', kind: 'movies', onAir: {status: 'on_air'}};
+  server.queue(
+    `GET /profiles/${uid(1)}/home`,
+    {body: HOME},
+    {
+      body: {
+        rows: [
+          {kind: 'continue_watching', entries: [{item: item(12, 'Bunny')}]},
+          {kind: 'on_now', entries: [{station}]},
+        ],
+      },
+    },
+  );
+  const home = await model(replica);
+  await home.load();
+  await home.reloadWatchRows(['on_now']);
+  expect(server.sent[1].query.getAll('rows')).toEqual(['on_now']);
+  expect(shown(home.rows)).toEqual([
+    ['continue_watching', [['Antenna', 5000]]],
+    ['recently_added', [['Bunny', undefined]]],
+    ['on_now', [[undefined, undefined]]],
+  ]);
+});
+
 /** Home answered whole with what answer last set, its watch rows alone with HOME's; hold keeps the next of a kind waiting. */
 function slowServer() {
   let whole = HOME;

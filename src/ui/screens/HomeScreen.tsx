@@ -6,7 +6,16 @@ import type {Schemas} from '@rabbit-ears/core';
 import {artKey} from '@rabbit-ears/core/artwork';
 import {CONTINUE_WATCHING} from '@rabbit-ears/core/copy';
 import {join} from '@rabbit-ears/core/format';
-import React, {useEffect, useMemo, useReducer, useState, type ReactNode} from 'react';
+import {MIN_WAIT_MS, localDate, untilMs} from '@rabbit-ears/core/stations';
+import React, {
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {FlatList, Image, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {
   HomeModel,
@@ -21,7 +30,7 @@ import {
 import type {AppModel} from '../../app/model';
 import {playRoute} from '../../app/watch';
 import {gated, onWatch} from '../../app/watch-changes';
-import {Button, FocusRow} from '../focus';
+import {Button, FocusRow, Shown} from '../focus';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
 import {usePlayKey} from '../play-key';
@@ -66,7 +75,49 @@ function useHome(model: AppModel): HomeModel | undefined {
     () => home?.load().catch((e) => model.fail('home.load', e)),
     500,
   );
+  useOnNowClock(home, model);
   return home;
+}
+
+/**
+ * Asks for the On now row again at the soonest start or end of a program it shows, and for all
+ * of Home once the local day turns: by one timer while shown, and on showing again once its
+ * moment has passed.
+ */
+function useOnNowClock(home: HomeModel | undefined, model: AppModel) {
+  const shown = useContext(Shown);
+  const rows = home?.rows;
+  const day = useRef(localDate());
+  /** When, on this device's clock, the timer armed last was to fire. */
+  const due = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!home || !shown) return;
+    const wake = () => {
+      due.current = undefined;
+      const today = localDate();
+      const turned = today !== day.current;
+      day.current = today;
+      (turned ? home.load() : home.reloadWatchRows(['on_now'])).catch((e) =>
+        model.fail('home.load', e),
+      );
+    };
+    if (due.current !== undefined && Date.now() >= due.current) {
+      wake();
+      return;
+    }
+    const now = new Date();
+    // By the server's clock; a moment past waits MIN_WAIT_MS, and is left out.
+    const moments = (rows ?? [])
+      .filter((r) => r.kind === 'on_now')
+      .flatMap((r) => r.entries.flatMap((e) => [e.station?.onAir.now, e.station?.onAir.next]))
+      .flatMap((p) => (p ? [untilMs(p.startsAt)!, untilMs(p.endsAt)!] : []))
+      .filter((ms) => ms > MIN_WAIT_MS);
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    const wait = Math.min(midnight - now.getTime(), ...moments);
+    due.current = now.getTime() + wait;
+    const timer = setTimeout(wake, wait);
+    return () => clearTimeout(timer);
+  }, [home, shown, rows, model]);
 }
 
 export function HomeScreen() {

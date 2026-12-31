@@ -279,22 +279,23 @@ export class HomeModel {
   }
 
   /**
-   * Asks again for the watch rows alone and puts them in place of those kept;
-   * with nothing kept, or before a whole load's answer shows, a whole load.
+   * Asks again for the watch rows alone, or those of `only`, and puts them in
+   * place of those kept; with nothing kept, or before a whole load's answer
+   * shows, a whole load.
    */
-  async reloadWatchRows(): Promise<boolean> {
+  async reloadWatchRows(only: Kind[] = WATCH_ROWS): Promise<boolean> {
     const kept = await this.kept();
     if (!kept || this.whole) return this.load();
     const mine = ++this.loads;
     let fresh: Schemas['Home'];
     try {
-      fresh = await this.fetch(WATCH_ROWS);
+      fresh = await this.fetch(only);
     } catch {
       return false;
     }
     if (mine !== this.loads) return false;
-    const patched = kept.rows.filter((r) => !WATCH_ROWS.includes(r.kind));
-    for (const row of fresh.rows.filter((r) => WATCH_ROWS.includes(r.kind))) {
+    const patched = kept.rows.filter((r) => !only.includes(r.kind));
+    for (const row of fresh.rows.filter((r) => only.includes(r.kind))) {
       const at = patched.findIndex((p) => KINDS.indexOf(p.kind) > KINDS.indexOf(row.kind));
       patched.splice(at === -1 ? patched.length : at, 0, row);
     }

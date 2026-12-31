@@ -262,3 +262,72 @@ test('Home covered asks for nothing as watch states and the library change, and 
   await quiet();
   expect(asked()).toBe(before + 2);
 }, 30000);
+
+test('On now is asked for again as a program it shows ends, and Home whole as the day turns, only while shown', async () => {
+  const start = new Date(2030, 0, 1, 23, 50).getTime();
+  jest.useFakeTimers({now: start, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']});
+  try {
+    const replica = await fixture.v1(async (db) => {
+      await account(db, 1, 'Avery');
+    });
+    const program = (n: number, from: number, to: number) => ({
+      itemId: uid(n),
+      kind: 'movie',
+      title: `Program ${n}`,
+      startsAt: new Date(start + from * 60000).toISOString(),
+      endsAt: new Date(start + to * 60000).toISOString(),
+      durationMs: (to - from) * 60000,
+    });
+    const station = {
+      id: uid(51),
+      name: 'Movie night',
+      kind: 'movies',
+      onAir: {status: 'on_air', now: program(61, -10, 5), next: program(62, 5, 35), upNext: []},
+    };
+    const server = new FakeServer();
+    server.on(`GET /profiles/${uid(1)}/home`, () => ({
+      body: {rows: [{kind: 'on_now', entries: [{station}]}]},
+    }));
+    const asks = () =>
+      server.sent
+        .filter((s) => s.path.endsWith('/home'))
+        .map((s) => `${s.query.getAll('rows').join()}@${s.query.get('date')}`);
+    const model = {
+      api: server.api(),
+      base: BASE,
+      profile: {id: uid(1)},
+      session: {replica},
+      image: (p?: string) => imageSource(BASE, 'token', p),
+      url: (p?: string) => serverUrl(BASE, p),
+      subscribe: () => () => {},
+      fail: (_: string, e: unknown) => {
+        throw e;
+      },
+    } as unknown as AppModel;
+    render(
+      <ModelContext.Provider value={model}>
+        <NavProvider>
+          <Visibility>
+            <HomeScreen />
+          </Visibility>
+        </NavProvider>
+      </ModelContext.Provider>,
+    );
+    expect(await screen.findByText('On now')).toBeTruthy();
+    expect(asks()).toEqual(['@2030-01-01']);
+    await act(() => jest.advanceTimersByTimeAsync(4 * 60000));
+    expect(asks()).toEqual(['@2030-01-01']);
+    await act(() => jest.advanceTimersByTimeAsync(60000));
+    await waitFor(() => expect(asks()).toEqual(['@2030-01-01', 'on_now@2030-01-01']));
+    // Hidden past midnight, Home asks nothing until shown, then all of it for the new day.
+    await shown(false);
+    await act(() => jest.advanceTimersByTimeAsync(10 * 60000));
+    expect(asks()).toHaveLength(2);
+    await shown(true);
+    await waitFor(() =>
+      expect(asks()).toEqual(['@2030-01-01', 'on_now@2030-01-01', '@2030-01-02']),
+    );
+  } finally {
+    jest.useRealTimers();
+  }
+}, 30000);
