@@ -12,7 +12,7 @@ import type {SubtitleChoice} from '../../../player/controller';
 import {chapterLabel, type Chapter} from '../../../player/scrub';
 import {Focusable, FocusRow} from '../../focus';
 import {Icon, type IconName} from '../../icon';
-import {colors, gutter, sheet} from '../../theme';
+import {colors, gutter, scale, sheet} from '../../theme';
 
 /** The tag fill of a badge, a chip or the Paused tag. */
 const TAG = 'rgba(255,255,255,0.16)';
@@ -106,8 +106,7 @@ export function SeekBar(p: {
   const fraction = at(shown);
   const scrubbing = p.targetMs !== undefined && length > 0;
   const preview = scrubbing ? p.preview : undefined;
-  const px = Dimensions.get('window').width / 1920;
-  const card = 400 * px;
+  const card = scale(400);
   const left = Math.min(Math.max(0, width - card), Math.max(0, fraction * width - card / 2));
   const moved = Math.round((shown - p.positionMs) / 1000);
   return (

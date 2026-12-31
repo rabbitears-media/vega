@@ -2,10 +2,10 @@
 // light under the remote's focus, a profile's face, and a dialog card.
 import {color} from '@rabbit-ears/core/data';
 import React, {useContext, useEffect, type ReactNode} from 'react';
-import {BackHandler, Dimensions, Text, View, type ViewStyle} from 'react-native';
+import {BackHandler, Text, View, type ViewStyle} from 'react-native';
 import {Focusable, Shown} from '../../focus';
 import {Icon, type IconName} from '../../icon';
-import {colors, type, sheet} from '../../theme';
+import {colors, scale, type, sheet} from '../../theme';
 
 /** Calls back on the remote's Back while this screen shows, ahead of the screen under it. */
 export function useBack(back: (() => void) | undefined) {
@@ -211,10 +211,8 @@ export function Face(p: {
   locked?: boolean;
   style?: ViewStyle;
 }) {
-  // Drawn at 1920 wide, as sheet() does, and scaled to the window.
-  const k = Dimensions.get('window').width / 1920;
-  const size = p.size * k;
-  const badge = 56 * k;
+  const size = scale(p.size);
+  const badge = scale(56);
   return (
     <View aria-label={p.name} style={{width: size, height: size}}>
       <View

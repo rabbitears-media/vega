@@ -11,9 +11,8 @@ import {
   // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 } from '@amazon-devices/react-native-svg';
 import React from 'react';
-import {Dimensions} from 'react-native';
 import {LUCIDE, type LucideName, type LucideTag} from './lucide';
-import {colors} from './theme';
+import {colors, scale} from './theme';
 
 export type IconName = LucideName;
 
@@ -27,9 +26,9 @@ const SHAPES: Record<LucideTag, React.ElementType> = {
   ellipse: Ellipse,
 };
 
-/** An icon [size] units across at 1920 wide, scaled to the window as `sheet` scales. */
+/** An icon [size] units across at 1920 wide, scaled to the window. */
 export function Icon(p: {name: IconName; size?: number; color?: string}) {
-  const px = ((p.size ?? 40) * Dimensions.get('window').width) / 1920;
+  const px = scale(p.size ?? 40);
   const color = p.color ?? colors.text;
   return (
     <Svg viewBox="0 0 24 24" width={px} height={px} aria-hidden>
@@ -53,7 +52,7 @@ export function Icon(p: {name: IconName; size?: number; color?: string}) {
 
 /** The brand mark: rabbit ears over a set. */
 export function Logo({size = 48}: {size?: number}) {
-  const px = (size * Dimensions.get('window').width) / 1920;
+  const px = scale(size);
   return (
     <Svg viewBox="0 0 24 24" width={px} height={px} aria-hidden>
       <Path

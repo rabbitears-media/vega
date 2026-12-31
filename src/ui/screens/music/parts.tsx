@@ -2,20 +2,17 @@
 // control of a row, and the chip that shows what is playing.
 import {clock, plural} from '@rabbit-ears/core/format';
 import React, {useState} from 'react';
-import {Dimensions, Image, Text, View} from 'react-native';
+import {Image, Text, View} from 'react-native';
 import type {Album, Artist, Song} from '../../../app/music';
 import {Button, Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
 import {useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useMusicPlayKey} from '../../play-key';
-import {colors, type, sheet} from '../../theme';
+import {colors, scale, type, sheet} from '../../theme';
 import {useMusicPlayer, useMusicSelect} from './context';
 import type {Favorites} from './hooks';
 import {useReady} from '../../ready';
-
-/** A size given at 1920×1080, for a style written inline. */
-const px = (n: number) => (n * Dimensions.get('window').width) / 1920;
 
 export function Art(p: {
   path?: string;
@@ -31,9 +28,9 @@ export function Art(p: {
       style={[
         styles.art,
         {
-          width: px(p.size),
-          height: px(p.size),
-          borderRadius: p.round ? px(p.size / 2) : px(p.radius ?? 16),
+          width: scale(p.size),
+          height: scale(p.size),
+          borderRadius: p.round ? scale(p.size / 2) : scale(p.radius ?? 16),
         },
       ]}>
       <Icon name={p.icon ?? 'disc'} size={p.size * 0.4} color={colors.dim} />
@@ -128,7 +125,7 @@ function Bars() {
   return (
     <View style={styles.bars} aria-hidden>
       {[14, 22, 10].map((h) => (
-        <View key={h} style={[styles.bar, {height: px(h)}]} />
+        <View key={h} style={[styles.bar, {height: scale(h)}]} />
       ))}
     </View>
   );

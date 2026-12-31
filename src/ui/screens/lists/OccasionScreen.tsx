@@ -7,9 +7,8 @@ import {useSessionModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
-import {colors, gutter, type, sheet} from '../../theme';
+import {colors, gutter, scale, type, sheet} from '../../theme';
 import {Tile} from '../library/Tile';
-import {px} from './art';
 import {useLive} from './use-live';
 
 const PAGE = 200;
@@ -86,9 +85,9 @@ export function OccasionScreen({params}: {params: Params}) {
 function Wash({colors: tints}: {colors: string[]}) {
   if (tints.length !== 3) return null;
   const pools = [
-    {left: px(-300), top: px(-300)},
-    {right: px(-300), top: px(-200)},
-    {left: px(500), bottom: px(-500)},
+    {left: scale(-300), top: scale(-300)},
+    {right: scale(-300), top: scale(-200)},
+    {left: scale(500), bottom: scale(-500)},
   ];
   return (
     <View pointerEvents="none" style={styles.wash}>

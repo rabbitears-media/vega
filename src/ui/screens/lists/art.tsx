@@ -1,11 +1,8 @@
 import React from 'react';
-import {Dimensions, Image, Text, View, type StyleProp, type ViewStyle} from 'react-native';
+import {Image, Text, View, type StyleProp, type ViewStyle} from 'react-native';
 import type {AppModel} from '../../../app/model';
 import {Logo} from '../../icon';
 import {colors, sheet} from '../../theme';
-
-/** A size given at 1920×1080, scaled to the window as sheet() scales a style's. */
-export const px = (n: number) => (n * Dimensions.get('window').width) / 1920;
 
 /** An image the server serves at `url`, over a placeholder ground while there is none. */
 export function Art(p: {

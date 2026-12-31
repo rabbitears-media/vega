@@ -5,14 +5,14 @@ import {color} from '@rabbit-ears/core/data';
 import type {FormatIcon} from '@rabbit-ears/core/format';
 import type {WatchStep} from '@rabbit-ears/core/watched';
 import React, {type ReactNode} from 'react';
-import {Dimensions, FlatList, Image, ScrollView, Text, View, type ViewStyle} from 'react-native';
+import {FlatList, Image, ScrollView, Text, View, type ViewStyle} from 'react-native';
 import type {Item} from '../../../app/detail';
 import {Focusable, FocusRow, useStable} from '../../focus';
 import {Icon} from '../../icon';
 import {Tile as LibraryTile} from '../library/Tile';
 import {useStaticModel} from '../../model-context';
 import {useBack} from '../account/parts';
-import {colors, gutter, type, sheet} from '../../theme';
+import {colors, gutter, scale, type, sheet} from '../../theme';
 
 /** An image the server serves, drawn once it is named. */
 export function Art(p: {path?: string; label?: string; style: ViewStyle}) {
@@ -123,19 +123,19 @@ export function Circle(p: {
 }
 
 export function Headshot(p: {id: string; name: string; path?: string; size: number}) {
-  const k = Dimensions.get('window').width / 1920;
+  const size = scale(p.size);
   return (
     <View
       style={[
         styles.head,
         {
-          width: p.size * k,
-          height: p.size * k,
-          borderRadius: (p.size * k) / 2,
+          width: size,
+          height: size,
+          borderRadius: size / 2,
           backgroundColor: color(p.id),
         },
       ]}>
-      <Text style={[styles.initial, {fontSize: p.size * k * 0.42}]}>{p.name.slice(0, 1)}</Text>
+      <Text style={[styles.initial, {fontSize: size * 0.42}]}>{p.name.slice(0, 1)}</Text>
       <Art path={p.path} style={styles.fillBox} />
     </View>
   );

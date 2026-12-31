@@ -44,12 +44,15 @@ const UNSCALED = new Set([
   'elevation',
 ]);
 
+/** A size given at 1920×1080, scaled to the window as `sheet` scales a style's. */
+export const scale = (n: number) => (n * Dimensions.get('window').width) / 1920;
+
 /**
  * StyleSheet.create with sizes given at 1920×1080, scaled to the window,
  * which is smaller on Vega (960 wide on the Virtual Device).
  */
 export function sheet<T extends StyleSheet.NamedStyles<T>>(styles: T): T {
-  const k = Dimensions.get('window').width / 1920;
+  const k = scale(1);
   const scaled = Object.fromEntries(
     Object.entries(styles).map(([name, style]) => [
       name,

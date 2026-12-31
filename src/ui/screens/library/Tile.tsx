@@ -2,11 +2,11 @@
 // over it, then its title and line.
 import {stepLabel, watchIcon, type WatchStep} from '@rabbit-ears/core/watched';
 import React from 'react';
-import {Dimensions, Image, Text, View, type StyleProp, type ViewStyle} from 'react-native';
+import {Image, Text, View, type StyleProp, type ViewStyle} from 'react-native';
 import {Focusable} from '../../focus';
 import {Icon} from '../../icon';
 import {useStaticModel} from '../../model-context';
-import {colors, sheet} from '../../theme';
+import {colors, scale, sheet} from '../../theme';
 
 export type Shape = 'poster' | 'square' | 'wide' | 'round';
 
@@ -83,13 +83,14 @@ export function Tile(p: TileProps) {
 
 /** A tile [width] wide, or its art in [shape], scaled to the window. */
 function sized(width: number, shape?: Shape) {
-  const k = Dimensions.get('window').width / 1920;
-  return shape ? {width: width * k, height: width * ASPECT[shape] * k} : {width: width * k};
+  return shape
+    ? {width: scale(width), height: scale(width * ASPECT[shape])}
+    : {width: scale(width)};
 }
 
 /** A grid row of posters [width] wide: art, two lines of text and the gap below, scaled to the window. */
 export function posterRowOf(width = 220) {
-  return {height: ((width * 1.5 + 12 + 34 + 32 + 40) * Dimensions.get('window').width) / 1920};
+  return {height: scale(width * 1.5 + 12 + 34 + 32 + 40)};
 }
 
 const styles = sheet({

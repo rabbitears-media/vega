@@ -27,12 +27,12 @@ import {useSessionModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
-import {colors, gutter, type, sheet} from '../../theme';
+import {colors, gutter, scale, type, sheet} from '../../theme';
 import {useMarks} from '../detail/use-detail';
 import {WatchDot} from '../library/Tile';
 import {useMusicPlayer} from '../music/context';
 import {useCatalog} from '../music/hooks';
-import {Art, px} from './art';
+import {Art} from './art';
 import {useLive} from './use-live';
 
 export function PlaylistScreen({params}: {params: Params}) {
@@ -275,10 +275,10 @@ function Row(p: {
   const wide = entry.kind === 'video' || entry.kind === 'channel';
   const square = entry.kind === 'song' || entry.kind === 'album' || entry.kind === 'artist';
   const size = square
-    ? {width: px(96), height: px(96)}
+    ? {width: scale(96), height: scale(96)}
     : wide
-    ? {width: px(170), height: px(96)}
-    : {width: px(64), height: px(96)};
+    ? {width: scale(170), height: scale(96)}
+    : {width: scale(64), height: scale(96)};
   return (
     <Focusable
       label={entry.title}

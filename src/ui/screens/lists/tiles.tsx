@@ -26,9 +26,9 @@ import {Icon, type IconName} from '../../icon';
 import {useSessionModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useMusicPlayKey, usePlayKey} from '../../play-key';
-import {colors, gutter, type, sheet} from '../../theme';
+import {colors, gutter, scale, type, sheet} from '../../theme';
 import {Tile, WatchDot} from '../library/Tile';
-import {Art, px, StationIdentity} from './art';
+import {Art, StationIdentity} from './art';
 import {useTune} from './tune';
 import {useLive, useShownGate} from './use-live';
 import {useReady} from '../../ready';
@@ -68,7 +68,7 @@ function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
       label={playlist.name}
       hint="Opens the playlist"
       onPlayKey={(playlist.kind === 'music' ? music : plays).playlist(playlist.id)}
-      style={[styles.tile, {width: px(TILE)}]}
+      style={[styles.tile, {width: scale(TILE)}]}
       focusedStyle={styles.lift}
       onPress={() => nav.push({name: 'playlist', params: {id: playlist.id}})}>
       {() => (
@@ -76,7 +76,7 @@ function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
           <Art
             model={model}
             url={playlist.imageUrl ?? playlist.posterUrl}
-            style={{width: px(TILE), height: px(TILE)}}>
+            style={{width: scale(TILE), height: scale(TILE)}}>
             <WatchDot step={playlist.step} />
             <Badges shared={playlist.shared} smart={playlist.smart} />
           </Art>
@@ -154,7 +154,7 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
   const model = useStaticModel();
   const nav = useNav();
   const {station, onNow} = p;
-  const width = px(onNow ? ON_NOW : TILE);
+  const width = scale(onNow ? ON_NOW : TILE);
   const height = station.kind === 'music' ? width : (width * 9) / 16;
   const fraction = onNow ? onNowFraction(station.onAir) : undefined;
   const url = stationKey(station);

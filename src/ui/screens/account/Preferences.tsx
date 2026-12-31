@@ -8,7 +8,7 @@
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {CONTINUE_WATCHING} from '@rabbit-ears/core/copy';
 import React, {memo, useCallback, useEffect, useMemo, useReducer, useRef, useState} from 'react';
-import {Dimensions, Image, ScrollView, Text, View} from 'react-native';
+import {Image, ScrollView, Text, View} from 'react-native';
 import {
   SECTIONS,
   avatarControls,
@@ -44,7 +44,7 @@ import {Focusable, useRemote, useStable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
-import {colors, gutter, sheet, type} from '../../theme';
+import {colors, gutter, scale, sheet, type} from '../../theme';
 import {Face, Heading, Row, SectionRow, useBack} from './parts';
 
 const ICONS: Record<Section, IconName> = {
@@ -476,8 +476,6 @@ function Avatar(p: {
   testID?: string;
 }) {
   const {profile, settings} = p;
-  // Drawn at 1920 wide, as sheet() does, and scaled to the window.
-  const k = Dimensions.get('window').width / 1920;
   const show =
     settings && avatarControls(!!p.model.me?.gravatar, settings.kind, settings.useGravatar);
   const picture = show && !show.colors ? p.model.image(profile.avatarUrl) : undefined;
@@ -487,7 +485,7 @@ function Avatar(p: {
         <Image
           source={picture}
           aria-label={profile.name}
-          style={{width: p.size * k, height: p.size * k, borderRadius: (p.size * k) / 2}}
+          style={{width: scale(p.size), height: scale(p.size), borderRadius: scale(p.size) / 2}}
         />
       ) : (
         <Face
