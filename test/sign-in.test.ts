@@ -49,7 +49,7 @@ test('a link shows its code and QR, and signs in once approved', async () => {
     id: uid(5),
     code: 'ABCD-EFGH',
     link: `${BASE}/link/ABCD-EFGH`,
-    expiresAt: '2026-12-14T00:10:00Z',
+    expiresAt: '2099-01-01T00:10:00Z',
     pollToken: 't/1',
   };
   const me = {
@@ -85,6 +85,45 @@ test('a link shows its code and QR, and signs in once approved', async () => {
   expect(states[2]).toEqual({kind: 'approved', signIn});
   expect(server.sent[0].body).toEqual({deviceName: 'Fire TV', platform: PLATFORM});
   expect(server.sent.slice(1).map((s) => s.query.get('token'))).toEqual(['t/1', 't/1', 't/1']);
+});
+
+test('a link the server no longer knows, or a failed poll past its expiry, ends expired', async () => {
+  const ends = (expiresAt: string, poll: {status: number; body: unknown}) => {
+    const server = new FakeServer();
+    server.queue('POST /device-links', {
+      status: 201,
+      body: {id: uid(5), code: 'ABCD-EFGH', link: 'x', expiresAt, pollToken: 't'},
+    });
+    server.queue(`GET /device-links/${uid(5)}`, poll);
+    const states: LinkState['kind'][] = [];
+    let polls = 0;
+    return new Promise<LinkState['kind'][]>((done) => {
+      const end = () => {
+        stop();
+        done(states);
+      };
+      const stop = runLink({
+        api: server.api(''),
+        base: BASE,
+        deviceName: 'Fire TV',
+        sleep: async () => {
+          if (++polls > 3) end();
+        },
+        mismatch: async () => undefined,
+        onState: (s) => {
+          states.push(s.kind);
+          if (s.kind !== 'starting' && s.kind !== 'waiting') end();
+        },
+      });
+    });
+  };
+  const gone = {status: 404, body: {code: 'not_found', message: 'Not found.'}};
+  expect(await ends('2099-01-01T00:00:00Z', gone)).toEqual(['starting', 'waiting', 'expired']);
+  expect(await ends('2020-01-01T00:00:00Z', {status: 502, body: {}})).toEqual([
+    'starting',
+    'waiting',
+    'expired',
+  ]);
 });
 
 test('the address to type is the public one when the server names it', () => {

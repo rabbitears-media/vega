@@ -352,7 +352,7 @@ describe('a link', () => {
     id: uid(5),
     code: 'ABCD-EFGH',
     link: '/link?code=ABCD-EFGH',
-    expiresAt: '2026-12-14T00:10:00Z',
+    expiresAt: '2099-01-01T00:10:00Z',
     pollToken: 't',
   };
   /** The states a link goes through until it ends or reaches stop. */

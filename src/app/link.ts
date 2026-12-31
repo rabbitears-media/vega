@@ -1,6 +1,6 @@
 // Linking this TV: the server gives a code, the TV shows it with its QR
 // image, and polls until an adult approves it elsewhere, which signs it in.
-import {API_BASE, ok, type Api, type Schemas} from '@rabbit-ears/core';
+import {API_BASE, ApiError, ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {clock} from '@rabbit-ears/core/format';
 import {MismatchError, checked, usableLink, usablePoll, type Mismatch} from './mismatch';
 
@@ -51,8 +51,9 @@ export function runLink(o: LinkOptions): () => void {
     while (!stopped) {
       await sleep(INTERVAL);
       if (stopped) return;
-      // An unreachable server or a server error keeps waiting; the code may still be approved.
-      // A server that answered with what this build can't use ends it, saying what to update.
+      // An unreachable server or a server error keeps waiting until the code runs out; it may
+      // still be approved. A server that answered with what this build can't use ends it,
+      // saying what to update. A link the server no longer knows, as one handed over, ends.
       let poll: Schemas['DeviceLinkPoll'] | undefined;
       try {
         poll = await checked(
@@ -67,6 +68,8 @@ export function runLink(o: LinkOptions): () => void {
         );
       } catch (e) {
         if (e instanceof MismatchError) return tell({kind: 'failed', message: e.message});
+        if ((e instanceof ApiError && e.status === 404) || Date.now() >= Date.parse(link.expiresAt))
+          return tell({kind: 'expired'});
       }
       if (!poll || poll.status === 'pending') continue;
       if (poll.status === 'approved' && poll.signIn)
