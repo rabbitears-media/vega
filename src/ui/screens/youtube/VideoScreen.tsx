@@ -60,7 +60,11 @@ export function VideoScreen({params}: {params: Params}) {
   const {video, more, previous, next, favorite} = data;
   const save = (p: Promise<unknown>) =>
     p.then(reload).catch((e) => app.fail('youtube.video', e, 'That did not save.'));
-  const open = (id: string) => nav.push({name: 'video', params: {id}});
+  /** In place of this page, so Back returns to where it was opened from. */
+  const open = (id: string) => {
+    nav.pop();
+    nav.push({name: 'video', params: {id}});
+  };
   return (
     <ScrollView ref={scroll.ref} style={h.page} contentContainerStyle={h.content}>
       <HeaderFocus.Provider value={scroll.toTop}>

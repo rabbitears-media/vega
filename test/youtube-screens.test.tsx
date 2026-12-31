@@ -2,7 +2,7 @@
 // for Avery (1): the tab's videos and channels, a channel and a video, and
 // playing a video pushing the player.
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
-import React from 'react';
+import React, {useEffect} from 'react';
 import {FlatList, ScrollView, Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
@@ -142,17 +142,38 @@ test('a channel with no video in progress plays its newest from the start', asyn
   expect(pushed()).toEqual([{name: 'player', params: {id: uid(24), startMs: '0'}}]);
 }, 30000);
 
-test('a video resumes where it stopped, links its channel and its neighbors', async () => {
+test('a video resumes where it stopped and links its channel', async () => {
   await draw(<VideoScreen params={{id: uid(22)}} />);
   expect(await screen.findByLabelText('Resume', {}, wait)).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Resume'));
   fireEvent.press(screen.getByLabelText('Workbench'));
-  fireEvent.press(screen.getByLabelText('Next: Vises'));
   expect(pushed()).toEqual([
     {name: 'player', params: {id: uid(22)}},
     {name: 'channel', params: {id: uid(11)}},
-    {name: 'video', params: {id: uid(23)}},
   ]);
+}, 30000);
+
+test('Next and Previous open a neighbor in place of the video', async () => {
+  const under = {name: 'channel', params: {id: uid(11)}} as const;
+  function Opened() {
+    const nav = useNav();
+    useEffect(() => {
+      nav.push(under);
+      nav.push({name: 'video', params: {id: uid(22)}});
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    return null;
+  }
+  await draw(
+    <>
+      <Opened />
+      <VideoScreen params={{id: uid(22)}} />
+    </>,
+  );
+  fireEvent.press(await screen.findByLabelText('Next: Vises', {}, wait));
+  expect(pushed()).toEqual([under, {name: 'video', params: {id: uid(23)}}]);
+  fireEvent.press(screen.getByLabelText('Previous: Dovetails'));
+  expect(pushed()).toEqual([under, {name: 'video', params: {id: uid(21)}}]);
 }, 30000);
 
 test('a video lists its neighbors above more from its channel', async () => {
