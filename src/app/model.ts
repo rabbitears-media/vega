@@ -366,10 +366,34 @@ export class AppModel {
     this.token = token;
     this.client = createApi({
       baseUrl: base + API_BASE,
-      fetch: this.o.reporter.wrap(this.check.wrap(base)),
+      fetch: this.o.reporter.wrap(this.lockedOut(this.check.wrap(base))),
       tokens: {get: () => this.token},
       identity: this.identity,
     });
+  }
+
+  /**
+   * fetch, back to Who's watching once the server answers a request sent
+   * while browsing with device_locked; one sent before a pick or a switch is
+   * stale and dropped.
+   */
+  private lockedOut(fetch: (req: Request) => Promise<Response>) {
+    return async (req: Request) => {
+      const shown = this.phase;
+      const res = await fetch(req);
+      if (res.status !== 403 || shown.kind !== 'browsing') return res;
+      const error = await res
+        .clone()
+        .json()
+        .catch(() => undefined);
+      if (error?.code === 'device_locked' && this.phase === shown) {
+        if (this.me) this.keepMe({...this.me, locked: true});
+        this.profile = undefined;
+        if (this.session) this.session.replica.profile = undefined;
+        this.go({kind: 'who'});
+      }
+      return res;
+    };
   }
 
   private identity = () => ({deviceModel: this.o.deviceModel});

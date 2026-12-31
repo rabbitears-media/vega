@@ -1,6 +1,7 @@
 // The app model from sign-in to a profile: an adult in several households
 // picks this device's, and a launch continues as the last profile when the
 // device remembers it.
+import {ok} from '@rabbit-ears/core';
 import {Reporter} from '@rabbit-ears/core/report';
 import {ProfileMemory} from '../src/app/account';
 import {AppModel, type Storage} from '../src/app/model';
@@ -288,6 +289,44 @@ test('a pick waits for Switch’s lock to be answered, which would undo its unlo
   expect(lockAndUnlock().slice(-2)).toEqual(['/me/lock', `/profiles/${uid(1)}/unlock`]);
   expect(m.phase).toEqual({kind: 'browsing'});
   expect(m.me?.locked).toBe(false);
+});
+
+const LOCKED = {status: 403, body: {code: 'device_locked', message: 'Locked.'}};
+const doorbell = (m: AppModel) =>
+  ok(m.api.GET('/sync/version', {params: {query: {afterVersion: 1}}})).catch((e) => e);
+
+test('a device_locked answer while browsing goes to Who’s watching, the kept Me locked, as Apple’s does', async () => {
+  server.on('POST /me/lock', () => ({status: 204}));
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  await m.choose(avery as never);
+  const locks = server.paths('POST').filter((p) => p === '/me/lock').length;
+
+  server.on('GET /sync/version', () => ({status: 403, body: {code: 'forbidden', message: 'No.'}}));
+  await doorbell(m);
+  expect(m.phase).toEqual({kind: 'browsing'});
+
+  server.on('GET /sync/version', () => LOCKED);
+  expect(await doorbell(m)).toMatchObject({code: 'device_locked'});
+  expect(m.phase).toEqual({kind: 'who'});
+  expect(m.profile).toBeUndefined();
+  expect(m.session!.replica.profile).toBeUndefined();
+  expect(m.me?.locked).toBe(true);
+  expect(JSON.parse(kept.get('me')!).locked).toBe(true);
+  expect(server.paths('POST').filter((p) => p === '/me/lock').length).toBe(locks);
+});
+
+test('a device_locked answer to a request sent before a pick is stale', async () => {
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  let answer!: (a: typeof LOCKED) => void;
+  server.on('GET /sync/version', () => new Promise((r) => (answer = r)));
+  const asked = doorbell(m);
+  while (!answer) await new Promise((r) => setImmediate(r));
+  await m.choose(avery as never);
+  answer(LOCKED);
+  expect(await asked).toMatchObject({code: 'device_locked'});
+  expect(m.phase).toEqual({kind: 'browsing'});
 });
 
 test('picking a profile after Switch ends a failed pass’s wait for the doorbell at once', async () => {
