@@ -90,16 +90,21 @@ function useOnNowClock(home: HomeModel | undefined, model: AppModel) {
   const day = useRef(localDate());
   /** When, on this device's clock, the timer armed last was to fire. */
   const due = useRef<number | undefined>(undefined);
+  // An ask that fails leaves rows as they were, so its settling arms the next timer.
+  const [settled, rearm] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!home || !shown) return;
     const wake = () => {
       due.current = undefined;
       const today = localDate();
-      const turned = today !== day.current;
-      day.current = today;
-      (turned ? home.load() : home.reloadWatchRows(['on_now'])).catch((e) =>
-        model.fail('home.load', e),
-      );
+      // The day counts as turned until the server answers for it.
+      const ask =
+        today !== day.current
+          ? home.load().then((answered) => {
+              if (answered) day.current = today;
+            })
+          : home.reloadWatchRows(['on_now']);
+      ask.catch((e) => model.fail('home.load', e)).finally(rearm);
     };
     if (due.current !== undefined && Date.now() >= due.current) {
       wake();
@@ -117,7 +122,7 @@ function useOnNowClock(home: HomeModel | undefined, model: AppModel) {
     due.current = now.getTime() + wait;
     const timer = setTimeout(wake, wait);
     return () => clearTimeout(timer);
-  }, [home, shown, rows, model]);
+  }, [home, shown, rows, model, settled]);
 }
 
 export function HomeScreen() {

@@ -331,3 +331,71 @@ test('On now is asked for again as a program it shows ends, and Home whole as th
     jest.useRealTimers();
   }
 }, 30000);
+
+test('a failed ask keeps the On now clock running, and a failed one at midnight asks for the day again', async () => {
+  const start = new Date(2030, 0, 1, 23, 50).getTime();
+  jest.useFakeTimers({now: start, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']});
+  try {
+    const replica = await fixture.v1(async (db) => {
+      await account(db, 1, 'Avery');
+    });
+    const program = (n: number, from: number, to: number) => ({
+      itemId: uid(n),
+      kind: 'movie',
+      title: `Program ${n}`,
+      startsAt: new Date(start + from * 60000).toISOString(),
+      endsAt: new Date(start + to * 60000).toISOString(),
+      durationMs: (to - from) * 60000,
+    });
+    const station = {
+      id: uid(51),
+      name: 'Movie night',
+      kind: 'movies',
+      onAir: {status: 'on_air', now: program(61, -10, 5), next: program(62, 5, 35), upNext: []},
+    };
+    const server = new FakeServer();
+    const down = {status: 503, body: {code: 'unavailable', message: 'restarting'}};
+    server.queue(
+      `GET /profiles/${uid(1)}/home`,
+      {body: {rows: [{kind: 'on_now', entries: [{station}]}]}},
+      down,
+    );
+    const asks = () =>
+      server.sent
+        .filter((s) => s.path.endsWith('/home'))
+        .map((s) => `${s.query.getAll('rows').join()}@${s.query.get('date')}`);
+    const model = {
+      api: server.api(),
+      base: BASE,
+      profile: {id: uid(1)},
+      session: {replica},
+      image: (p?: string) => imageSource(BASE, 'token', p),
+      url: (p?: string) => serverUrl(BASE, p),
+      subscribe: () => () => {},
+      fail: (_: string, e: unknown) => {
+        throw e;
+      },
+    } as unknown as AppModel;
+    render(
+      <ModelContext.Provider value={model}>
+        <NavProvider>
+          <Visibility>
+            <HomeScreen />
+          </Visibility>
+        </NavProvider>
+      </ModelContext.Provider>,
+    );
+    expect(await screen.findByText('On now')).toBeTruthy();
+    await act(() => jest.advanceTimersByTimeAsync(5 * 60000));
+    await waitFor(() => expect(asks()).toEqual(['@2030-01-01', 'on_now@2030-01-01']));
+    await act(() => jest.advanceTimersByTimeAsync(5 * 60000));
+    await waitFor(() => expect(asks()).toHaveLength(3));
+    expect(asks()[2]).toBe('@2030-01-02');
+    // The next program's end, 25 minutes on, finds the day still unanswered.
+    await act(() => jest.advanceTimersByTimeAsync(25 * 60000));
+    await waitFor(() => expect(asks()).toHaveLength(4));
+    expect(asks()[3]).toBe('@2030-01-02');
+  } finally {
+    jest.useRealTimers();
+  }
+}, 30000);
