@@ -172,6 +172,59 @@ test('a sign-in or a household picked shows Who’s watching, never the remember
   expect(unlocks()).toEqual([]);
 });
 
+test('a launch after Switch unlocks the remembered profile again, as the server locked it', async () => {
+  let held: ReturnType<typeof me> & {locked?: boolean} = me();
+  server.on('GET /me', () => ({body: held}));
+  server.on('POST /me/lock', () => {
+    held = {...held, locked: true};
+    return {status: 204};
+  });
+  server.on(`POST /profiles/${uid(1)}/unlock`, () => {
+    held = {...held, activeProfileId: uid(1), locked: false};
+    return {status: 204};
+  });
+  new ProfileMemory(storage).remember = true;
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  await m.choose(avery as never);
+  await m.switchProfile();
+  const before = server.sent.length;
+
+  const launch = model();
+  await launch.start();
+  expect(launch.phase).toEqual({kind: 'browsing'});
+  expect(held.locked).toBe(false);
+  // Unlocked from the kept Me at once, not only once /me says the device is locked.
+  const asked = server.sent.slice(before).map((s) => s.path);
+  expect(asked.filter((p) => p === '/me' || p.endsWith('/unlock'))).toEqual([
+    `/profiles/${uid(1)}/unlock`,
+    '/me',
+  ]);
+});
+
+test('a launch the server answers as locked, or on another profile, goes back through Who’s watching', async () => {
+  const memory = new ProfileMemory(storage);
+  storage.set('server', BASE);
+  storage.set('token', 't');
+  memory.remember = true;
+  memory.skipPin = true;
+  memory.lastProfile = uid(1);
+  storage.set('me', JSON.stringify(me()));
+  server.on('GET /me', () => ({body: me({activeProfileId: uid(2)})}));
+  const plain = model();
+  await plain.start();
+  expect(plain.phase).toEqual({kind: 'browsing'});
+  expect(unlocks()).toEqual([`/profiles/${uid(1)}/unlock`]);
+
+  memory.lastProfile = uid(2);
+  storage.set('me', JSON.stringify(me({activeProfileId: uid(2)})));
+  server.on('GET /me', () => ({body: me({activeProfileId: uid(2), locked: true})}));
+  const pinned = model();
+  await pinned.start();
+  expect(pinned.phase).toEqual({kind: 'who', pin: kit});
+  expect(pinned.profile).toBeUndefined();
+});
+
 test('picking a profile after Switch ends a failed pass’s wait for the doorbell at once', async () => {
   server.on('POST /me/lock', () => ({status: 204}));
   const m = model();

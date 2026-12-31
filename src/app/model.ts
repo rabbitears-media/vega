@@ -265,6 +265,7 @@ export class AppModel {
           body: pin ? {pin} : {},
         }),
       );
+      if (this.me) this.keepMe({...this.me, activeProfileId: profile.id, locked: false});
     }
     new ProfileMemory(this.o.storage).lastProfile = profile.id;
     this.profile = profile;
@@ -287,7 +288,12 @@ export class AppModel {
     this.profile = undefined;
     if (this.session) this.session.replica.profile = undefined;
     this.go({kind: 'who'});
-    await ok(this.api.POST('/me/lock')).catch(() => {});
+    await ok(this.api.POST('/me/lock'))
+      .then(() => {
+        // A profile picked meanwhile has kept its own unlock.
+        if (this.me && !this.profile) this.keepMe({...this.me, locked: true});
+      })
+      .catch(() => {});
   }
 
   /** Signs out here and on the server, dropping the replica and what it has not sent. */
@@ -380,9 +386,12 @@ export class AppModel {
    * The household as the server has it now; out of reach, as kept. Only the
    * server's own unauthorized signs out; a proxy's 401 does not. A Me that
    * can't be used, or the server's own refusal, is a mismatch when the
-   * server names one, else as out of reach.
+   * server names one, else as out of reach. An answer read while the person
+   * picked or switched is stale and dropped; one that says the device browses
+   * locked, or as another profile, goes back through Who's watching.
    */
   private async refreshMe() {
+    const shown = this.phase;
     let me: unknown;
     let refusal: unknown;
     try {
@@ -397,7 +406,19 @@ export class AppModel {
       if (mismatch) this.go({kind: 'mismatched', mismatch});
       return;
     }
-    this.keepLeast('launch.me', me as Schemas['Me']);
+    if (this.phase === shown) {
+      this.keepLeast('launch.me', me as Schemas['Me']);
+      const fresh = this.me!;
+      const id = this.profile?.id;
+      if (
+        shown.kind === 'browsing' &&
+        (fresh.locked || fresh.activeProfileId !== id || !this.profiles.some((p) => p.id === id))
+      ) {
+        this.profile = undefined;
+        if (this.session) this.session.replica.profile = undefined;
+        await this.who(true);
+      }
+    }
     try {
       const health = await ok(this.api.GET('/health'));
       this.o.storage.set(KEYS.zone, health.timeZone);
