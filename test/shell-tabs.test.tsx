@@ -11,6 +11,7 @@ import {Fixture, uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
 import {pressBack, trapBack} from './support/back';
+import {askedFocus} from './support/focus';
 
 // The shell's playback is not what these draw.
 jest.mock('../src/player/w3c', () => ({W3cOutput: class {}, vegaEnv: () => ({})}));
@@ -108,6 +109,26 @@ test('a tab shown again, or uncovered by Back, is drawn at once without reading 
   expect(screen.getByText('9 movies')).toBeTruthy();
   await act(() => new Promise((r) => setTimeout(r, 700)));
   expect(read).not.toHaveBeenCalled();
+});
+
+// Back leaves focus to the platform: the uncovered grid asks for none. A second press on the tab
+// starts it again at its top, with no title opened before taking focus.
+test('a title opened, Back, then the tab pressed again leaves the title unfocused', async () => {
+  await draw();
+  await shown('movies');
+  await screen.findByText('9 movies', {}, wait);
+  const asked = askedFocus();
+  const tile = () => screen.getByLabelText('PG Movie');
+  await act(async () => fireEvent.press(tile()));
+  expect(nav.stack).toEqual([{name: 'detail', params: {id: uid(2)}}]);
+  asked.length = 0;
+  await act(async () => pressBack());
+  expect(asked).toEqual([]);
+  expect(tile().props.hasTVPreferredFocus).toBe(false);
+  await press('movies');
+  await screen.findByText('9 movies', {}, wait);
+  expect(asked).not.toContain('PG Movie');
+  expect(tile().props.hasTVPreferredFocus).toBe(false);
 });
 
 test('the player opened over a tab leaves the tabs built', async () => {

@@ -245,11 +245,9 @@ export async function readTitles(
 
 interface Memory {
   filters: Filters;
-  /** The title last opened, taken once when the tab draws again. */
-  opened?: string;
 }
 
-// A pushed screen takes the tab down, so what the tab held waits here until the app quits.
+// A list's filters outlive its screen, built again on a second press of its tab, until the app quits.
 const memory = new Map<string, Memory>();
 
 export const forgetLibraryMemory = () => memory.clear();
@@ -427,17 +425,6 @@ export class LibraryModel {
   clear() {
     this.mem.filters = noFilters;
     this.changed();
-  }
-
-  /** Remembers the title opened, for the tab to come back to. */
-  opened(id: string) {
-    this.mem.opened = id;
-  }
-
-  takeFocus(): string | undefined {
-    const id = this.mem.opened;
-    this.mem.opened = undefined;
-    return id;
   }
 
   private setFilters(change: Partial<Filters>) {

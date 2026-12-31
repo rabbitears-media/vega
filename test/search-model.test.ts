@@ -358,10 +358,3 @@ test('before the first snapshot the server’s answer shows whole', async () => 
   await s.type('x');
   expect(titles(s.hits.movies)).toEqual(['PG Movie', 'Gone']);
 });
-
-test('the title last opened is taken once', async () => {
-  const s = await model();
-  s.opened(uid(2));
-  expect(s.takeFocus()).toBe(uid(2));
-  expect(s.takeFocus()).toBeUndefined();
-});

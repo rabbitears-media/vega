@@ -9,7 +9,6 @@ import {
   SORTS,
   type Audience,
   type ItemKind,
-  type Title,
 } from '../../../app/library';
 import type {AppModel} from '../../../app/model';
 import {useSessionModel} from '../../model-context';
@@ -140,8 +139,6 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
   const [back, setBack] = useState<Menu>();
   const [view, setView] = useTabView<'titles' | ListView>('view', 'titles');
   const lists = useListViews(params.kind === 'tv' ? 'tv' : 'movies');
-  // Read once: the title opened before this tab was taken down.
-  const [focus] = useState(() => library?.takeFocus());
   if (!library) return null;
   const close = (then?: () => void) => {
     setBack(menu);
@@ -153,7 +150,6 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
     setMenu(menu === which ? undefined : which);
   };
   const shown = library.shown;
-  const start = focus ? shown.findIndex((t) => t.id === focus) : -1;
   const picks = picksOf(library);
   const f = library.filters;
   const active = f.on.length + (f.genre ? 1 : 0) + (f.audience ? 1 : 0);
@@ -281,7 +277,6 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
             offset: LIFT_ROOM + ROW.height * row,
             index: row,
           })}
-          initialScrollIndex={start > 0 ? Math.floor(start / COLUMNS) : undefined}
           renderItem={({item}) => (
             <Tile
               width={TILE}
@@ -290,9 +285,8 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
               art={item.poster}
               step={item.step}
               progress={item.progress}
-              preferred={item.id === focus}
               onPlayKey={plays.title(item.id)}
-              onPress={() => open(item)}
+              onPress={() => nav.push({name: 'detail', params: {id: item.id}})}
             />
           )}
           showsVerticalScrollIndicator={false}
@@ -305,11 +299,6 @@ export function LibraryScreen({params}: {params: {kind?: string}}) {
       )}
     </View>
   );
-
-  function open(t: Title) {
-    library!.opened(t.id);
-    nav.push({name: 'detail', params: {id: t.id}});
-  }
 }
 
 interface MenuProps {

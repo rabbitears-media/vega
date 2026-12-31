@@ -1,6 +1,6 @@
 // Search: a field and, under it, a row of tiles for each kind of match the
 // server finds, kept when a result is opened and the tab comes back.
-import React, {memo, useCallback, useEffect, useMemo, useReducer, useState} from 'react';
+import React, {memo, useCallback, useEffect, useMemo, useReducer} from 'react';
 import {FlatList, Image, ScrollView, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
 import {SECTIONS, SearchModel, type Hit, type Section} from '../../../app/search';
@@ -13,8 +13,8 @@ import {colors, gutter, sheet} from '../../theme';
 import {Tile} from './Tile';
 import {useReady} from '../../ready';
 
-/** A SearchModel for the active profile, and the hit to take focus once the kept answer is drawn. */
-function useSearch(model: AppModel): {search?: SearchModel; focus?: string} {
+/** A SearchModel for the active profile. */
+function useSearch(model: AppModel): SearchModel | undefined {
   const replica = model.session?.replica;
   // Keyed on who the profile is, not its object, which every /me read replaces.
   const profileId = model.profile?.id;
@@ -32,32 +32,22 @@ function useSearch(model: AppModel): {search?: SearchModel; focus?: string} {
     [model, replica, profileId],
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const [focus, setFocus] = useState<string>();
   useEffect(() => {
     if (!search) return;
     const off = search.subscribe(redraw);
-    search
-      .restore()
-      .then(() => setFocus(search.takeFocus()))
-      .catch((e) => model.fail('search.restore', e));
+    search.restore().catch((e) => model.fail('search.restore', e));
     return off;
   }, [search, model]);
-  return {search, focus};
+  return search;
 }
 
 export function SearchScreen() {
   const model = useSessionModel();
   const nav = useNav();
-  const {search, focus} = useSearch(model);
+  const search = useSearch(model);
   const q = search?.query.trim() ?? '';
   useReady(search && q && search.answered && !search.searching && `search ${q}`);
-  const open = useCallback(
-    (h: Hit) => {
-      search?.opened(h.id);
-      nav.push(h.route);
-    },
-    [search, nav],
-  );
+  const open = useCallback((h: Hit) => nav.push(h.route), [nav]);
   if (!search) return null;
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
@@ -87,19 +77,14 @@ export function SearchScreen() {
         <Text style={styles.note}>{`Nothing matches “${q}”.`}</Text>
       ) : null}
       {search.sections.map((key) => (
-        <Row key={key} section={key} hits={search.hits[key]!} focus={focus} open={open} />
+        <Row key={key} section={key} hits={search.hits[key]!} open={open} />
       ))}
     </ScrollView>
   );
 }
 
 // Memoized: a keystroke draws the field, not every row of results.
-const Row = memo(function Row(p: {
-  section: Section;
-  hits: Hit[];
-  focus?: string;
-  open: (h: Hit) => void;
-}) {
+const Row = memo(function Row(p: {section: Section; hits: Hit[]; open: (h: Hit) => void}) {
   const plays = usePlayKey({alone: true});
   const music = useMusicPlayKey();
   // Titles, videos, channels, albums and artists play, alone; people have no Play.
@@ -122,7 +107,7 @@ const Row = memo(function Row(p: {
       {p.section === 'songs' ? (
         <View style={styles.songs}>
           {p.hits.map((h) => (
-            <Song key={h.id} hit={h} preferred={h.id === p.focus} play={music.song(h.id)} />
+            <Song key={h.id} hit={h} play={music.song(h.id)} />
           ))}
         </View>
       ) : (
@@ -139,7 +124,6 @@ const Row = memo(function Row(p: {
               shape={item.shape}
               step={item.step}
               progress={item.progress}
-              preferred={item.id === p.focus}
               onPlayKey={playKey(item)}
               onPress={() => p.open(item)}
             />
@@ -157,12 +141,11 @@ const Row = memo(function Row(p: {
 });
 
 /** A song's row: its cover, title and line, lit when focused. It has no page, so Select plays it. */
-function Song(p: {hit: Hit; preferred: boolean; play: () => void}) {
+function Song(p: {hit: Hit; play: () => void}) {
   const source = useStaticModel().image(p.hit.art);
   const {hit} = p;
   return (
     <Focusable
-      preferred={p.preferred}
       label={`${hit.title}, ${hit.line}`}
       hint="Plays it"
       style={styles.song}

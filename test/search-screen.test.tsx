@@ -5,7 +5,6 @@ import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import type {MusicPlayer} from '../src/app/music-player';
-import {forgetSearchMemory} from '../src/app/search';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
 import {RemoteKeys} from '../src/ui/focus';
@@ -29,7 +28,6 @@ let server: FakeServer;
 beforeEach(() => {
   fixture = new Fixture();
   server = new FakeServer();
-  forgetSearchMemory();
 });
 afterEach(() => fixture.remove());
 

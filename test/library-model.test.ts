@@ -327,18 +327,15 @@ describe('LibraryModel', () => {
     expect(again.filters.genre).toBeUndefined();
   });
 
-  test('filters and the title last opened outlive the screen, for the same profile and list', async () => {
+  test('filters outlive the screen, for the same profile and list', async () => {
     const replica = await seeded();
     const open = (profileId: string, kind: 'movie' | 'show') =>
       new LibraryModel({replica, profileId, kind, adult: true});
     const first = open(ADA, 'movie');
     await first.load();
     first.toggle('unwatched');
-    first.opened(uid(4));
     const again = open(ADA, 'movie');
     expect(again.filters.on).toEqual(['unwatched']);
-    expect(again.takeFocus()).toBe(uid(4));
-    expect(again.takeFocus()).toBeUndefined();
     expect(open(ADA, 'show').filters.on).toEqual([]);
     expect(open(BO, 'movie').filters.on).toEqual([]);
   });

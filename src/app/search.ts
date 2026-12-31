@@ -48,11 +48,6 @@ export interface Hit {
   progress?: number;
 }
 
-// A pushed screen takes the tab down, so the hit opened waits here until the tab draws again.
-const opening = new Map<string, string>();
-
-export const forgetSearchMemory = () => opening.clear();
-
 const LIMIT = 20;
 const QUERY_MAX = 200;
 export const UNAVAILABLE = 'Search isn’t available right now.';
@@ -149,17 +144,6 @@ export class SearchModel {
     this.query = kept.query;
     this.show(result, marks);
     this.changed();
-  }
-
-  /** Remembers the hit opened, for the tab to come back to. */
-  opened(id: string) {
-    opening.set(this.key, id);
-  }
-
-  takeFocus(): string | undefined {
-    const id = opening.get(this.key);
-    opening.delete(this.key);
-    return id;
   }
 
   private cancel() {
