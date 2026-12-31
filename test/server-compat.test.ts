@@ -68,7 +68,6 @@ test('a title’s page, a collection and a person read alike', async () => {
   const unavailable = () => ({status: 503, body: {code: 'unavailable', message: ''}});
   const page = (n: number) => async (r?: Release) => {
     const server = new FakeServer();
-    server.on(`GET /items/${uid(n)}`, unavailable);
     server.on(`GET /items/${uid(n)}/related`, unavailable);
     const m = new DetailModel({
       api: server.api(),

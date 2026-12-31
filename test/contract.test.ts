@@ -207,7 +207,7 @@ describe.each(SETS)('the recorded answers of server %s', (set) => {
     }
   });
 
-  test('a movie’s page reads its editions, and a title the server lacks reads none', async () => {
+  test('a movie’s page reads its editions from the replica', async () => {
     const api = (await signedInApi(server)).api;
     const r = await replica();
     const movie = idOf(server.recording('getItem-movie.json').path, 'items');
@@ -215,17 +215,6 @@ describe.each(SETS)('the recorded answers of server %s', (set) => {
     await page.load();
     expect(page.item?.kind).toBe('movie');
     expect(page.editions.length).toBeGreaterThan(0);
-
-    server.override(`GET /api/v2/items/${movie}`, 'getItem-404.json');
-    const lacking = new DetailModel({
-      api,
-      replica: r,
-      profileId: me.activeProfileId,
-      itemId: movie,
-    });
-    await lacking.load();
-    expect(lacking.item?.kind).toBe('movie');
-    expect(lacking.editions).toEqual([]);
   });
 
   test('Search shows what it finds', async () => {

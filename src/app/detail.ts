@@ -1,6 +1,6 @@
 // What a title's, season's, person's and collection's pages show: read from
-// the replica as the server decides it for the profile, with editions, the
-// related titles and a collection's place asked of the server. A server out
+// the replica as the server decides it for the profile, with the related
+// titles and a collection's place asked of the server. A server out
 // of reach leaves those out and is no error to the viewer.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
@@ -419,7 +419,7 @@ export interface DetailOptions {
 
 /**
  * One title's page. The replica's reads arrive first and show at once; the
- * editions and the related titles follow from the server.
+ * related titles follow from the server.
  */
 export class DetailModel {
   loaded = false;
@@ -436,7 +436,7 @@ export class DetailModel {
   /** The collections holding a movie. */
   collections: Collection[] = [];
   favorite = false;
-  /** The item's editions, default first; empty until the server answers. */
+  /** The item's editions that have files, default first. */
   editions: Edition[] = [];
   related: Related | undefined;
   /** How play would go on this device; undefined until the server says. */
@@ -464,7 +464,7 @@ export class DetailModel {
     return this.mediaOf(editionId).tracks;
   }
 
-  /** Reads the replica, then asks the server once for the editions and related titles. */
+  /** Reads the replica, then asks the server once for the related titles. */
   async load(): Promise<void> {
     await this.read();
     if (!this.item) return;
@@ -524,8 +524,9 @@ export class DetailModel {
           episodes: [] as Item[],
           credits: {cast: [], crew: []} as Credits,
           collections: [] as Collection[],
+          editions: [] as Edition[],
           file: undefined as string | undefined,
-          media: undefined as Media | undefined,
+          media: new Map<string, Media>(),
         };
         if (item.kind === 'show' || item.kind === 'season')
           Object.assign(out, await readContents(db, profileId, item));
@@ -539,8 +540,10 @@ export class DetailModel {
         if (item.kind === 'movie')
           out.collections = await readCollections(db, profileId, undefined, itemId);
         if (item.kind === 'movie' || item.kind === 'episode') {
+          out.editions = await readEditions(db, itemId);
           out.file = await firstFile(db, itemId);
-          if (out.file) out.media = await readMedia(db, out.file);
+          const files = new Set([out.file, ...out.editions.map((e) => e.copies[0]?.mediaFileId)]);
+          for (const id of files) if (id) out.media.set(id, await readMedia(db, id));
         }
         return out;
       });
@@ -556,11 +559,10 @@ export class DetailModel {
         episodes: got.episodes,
         credits: got.credits,
         collections: got.collections,
+        editions: got.editions,
       });
-      if (got.file && got.media) {
-        this.fileOf.set(itemId, got.file);
-        this.media.set(got.file, got.media);
-      }
+      if (got.file) this.fileOf.set(itemId, got.file);
+      for (const [id, media] of got.media) this.media.set(id, media);
       const ids = [itemId, ...got.episodes.map((e) => e.id), ...got.children.map((c) => c.id)];
       this.states = await readWatchStates(replica, profileId, ids);
       this.favorite = await isFavorite(replica, profileId, itemId);
@@ -570,23 +572,12 @@ export class DetailModel {
   }
 
   private async ask() {
-    const {api, itemId, replica} = this.o;
+    const {api, itemId} = this.o;
     const kind = this.item?.kind;
     if (kind !== 'movie' && kind !== 'episode') return;
-    const [item, related] = await Promise.allSettled([
-      ok(api.GET('/items/{itemId}', {params: {path: {itemId}}})),
-      ok(api.GET('/items/{itemId}/related', {params: {path: {itemId}}})),
-    ]);
-    if (item.status === 'fulfilled') this.editions = item.value.editions ?? [];
-    if (related.status === 'fulfilled') this.related = related.value;
-    const copy = this.editions.find((e) => e.isDefault)?.copies[0]?.mediaFileId;
-    const files = this.editions.flatMap((e) => e.copies.slice(0, 1).map((c) => c.mediaFileId));
-    for (const id of new Set(copy ? [copy, ...files] : files))
-      if (!this.media.has(id))
-        this.media.set(
-          id,
-          await replica.read((db) => readMedia(db, id)).catch(() => ({tracks: []})),
-        );
+    this.related = await ok(api.GET('/items/{itemId}/related', {params: {path: {itemId}}})).catch(
+      () => undefined,
+    );
     this.set();
     await this.judge();
   }

@@ -64,7 +64,6 @@ async function open(
   replica.profile = uid(1);
   shown = replica;
   if (!answers) {
-    server.on(`GET /items/${uid(id)}`, down);
     server.on(`GET /items/${uid(id)}/related`, down);
   }
   const model = {
@@ -224,20 +223,6 @@ test('More opens a Watch Together whose lobby replaces Play, and Play together o
 
 test('a movie’s rows give its audio, the video with the server’s verdict, and the file, with icon-only marks', async () => {
   const server = new FakeServer();
-  server.on(`GET /items/${uid(11)}`, () => ({
-    body: {
-      id: uid(11),
-      editions: [
-        {
-          id: uid(111),
-          name: 'Standard',
-          isDefault: true,
-          runtimeMs: 6000000,
-          copies: [{mediaFileId: uid(211), quality: '1080p'}],
-        },
-      ],
-    },
-  }));
   server.on(`GET /items/${uid(11)}/related`, down);
   server.on(`POST /items/${uid(11)}/playability`, () => ({
     body: {verdict: 'direct_play', negotiated: {}},

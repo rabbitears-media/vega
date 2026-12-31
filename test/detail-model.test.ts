@@ -1,4 +1,4 @@
-// Pages read from Avery's replica, with editions and related titles from the server.
+// Pages read from Avery's replica, with related titles from the server.
 import {formatParts} from '@rabbit-ears/core/format';
 import {
   DetailModel,
@@ -31,19 +31,7 @@ async function model(id: number) {
   return {replica, m};
 }
 
-const edition = (n: number, name: string, isDefault: boolean, file: number) => ({
-  id: uid(n),
-  name,
-  isDefault,
-  runtimeMs: 6000000,
-  copies: [{mediaFileId: uid(file), quality: '1080p'}],
-});
-
-test('a movie shows its metadata, cast, crew, collections and tracks before the server answers', async () => {
-  server.on('GET /items/' + uid(11), () => ({
-    status: 503,
-    body: {code: 'unavailable', message: ''},
-  }));
+test('a movie shows its metadata, cast, crew, collections, editions and tracks before the server answers', async () => {
   server.on(`GET /items/${uid(11)}/related`, () => ({
     status: 503,
     body: {code: 'unavailable', message: ''},
@@ -64,13 +52,14 @@ test('a movie shows its metadata, cast, crew, collections and tracks before the 
   expect(m.collections.map((c) => [c.name, c.movieCount])).toEqual([['Trilogy', 3]]);
   expect(m.tracksOf().map((t) => t.kind)).toEqual(['video', 'audio']);
   expect(m.tracksOf().map((t) => t.forced)).toEqual([false, false]);
-  expect(m.editions).toEqual([]);
+  expect(m.editions.map((e) => e.name)).toEqual(['Standard', 'Extended']);
+  expect(m.tracksOf(uid(111)).map((t) => t.kind)).toEqual(['video', 'audio']);
+  expect(m.tracksOf(uid(112))).toEqual([]);
   expect(m.related).toBeUndefined();
+  expect(server.paths()).toEqual([`/items/${uid(11)}/related`]);
 });
 
-test('the server’s editions and related titles join the page once asked', async () => {
-  const editions = [edition(111, 'Standard', true, 211), edition(112, 'Extended', false, 212)];
-  server.on(`GET /items/${uid(11)}`, () => ({body: {id: uid(11), editions}}));
+test('the server’s related titles join the page once asked', async () => {
   server.on(`GET /items/${uid(11)}/related`, () => ({
     body: {collections: [], next: {id: uid(12), kind: 'movie', parsedTitle: 'Bunny'}},
   }));
@@ -78,11 +67,10 @@ test('the server’s editions and related titles join the page once asked', asyn
   let draws = 0;
   m.subscribe(() => draws++);
   await m.load();
-  expect(m.editions.map((e) => e.name)).toEqual(['Standard', 'Extended']);
   expect(m.related?.next?.parsedTitle).toBe('Bunny');
   expect(draws).toBe(2);
   await m.load();
-  expect(server.paths().filter((p) => p === `/items/${uid(11)}`)).toHaveLength(1);
+  expect(server.paths()).toEqual([`/items/${uid(11)}/related`]);
 });
 
 test('a show lists its seasons with specials last and every episode in viewing order', async () => {
