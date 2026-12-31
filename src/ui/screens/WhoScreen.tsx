@@ -30,6 +30,8 @@ function useServerName(): string | undefined {
   return name;
 }
 
+const LOCKED = 'Too many tries. Try again in 15 minutes.';
+
 export function WhoScreen() {
   const model = useModel();
   const serverName = useServerName();
@@ -49,7 +51,7 @@ export function WhoScreen() {
       if (e instanceof ApiError && e.code === 'pin_required') return setPinFor(profile);
       setError(
         e instanceof ApiError && e.code === 'pin_locked'
-          ? 'Too many tries. Try again in 15 minutes.'
+          ? LOCKED
           : e instanceof ApiError && e.status === 403
           ? 'That PIN isn’t right.'
           : String(e),
@@ -62,11 +64,11 @@ export function WhoScreen() {
         <View style={styles.card}>
           <Face id={pinFor.id} name={pinFor.name} color={pinFor.color} size={120} />
           <Text style={styles.pinTitle}>{`Enter ${possessive(pinFor.name)} PIN`}</Text>
-          <PinPad onDone={(pin) => choose(pinFor, pin)} />
+          <PinPad onDone={(pin) => choose(pinFor, pin)} locked={error === LOCKED} />
           <Text style={[styles.hint, error ? {color: colors.accent} : null]}>
             {error ?? 'Forgot it? An adult in your household can reset it.'}
           </Text>
-          <Button title="Back" onPress={closePad} />
+          <Button title="Back" preferred={error === LOCKED} onPress={closePad} />
         </View>
       </View>
     );
@@ -123,14 +125,17 @@ export function WhoScreen() {
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'];
 
-/** Four digits, sent on the fourth. */
-function PinPad({onDone}: {onDone: (pin: string) => void}) {
+/** Four digits, sent on the fourth and held until onDone settles; `locked` turns the keys off. */
+function PinPad({onDone, locked}: {onDone: (pin: string) => Promise<unknown>; locked: boolean}) {
   const [pin, setPin] = useState('');
-  const press = (k: string) => {
+  const press = async (k: string) => {
+    if (pin.length === 4) return;
     if (k === '⌫') return setPin((p) => p.slice(0, -1));
-    const next = (pin + k).slice(0, 4);
-    setPin(next.length === 4 ? '' : next);
-    if (next.length === 4) onDone(next);
+    const next = pin + k;
+    setPin(next);
+    if (next.length < 4) return;
+    await onDone(next);
+    setPin('');
   };
   return (
     <>
@@ -145,6 +150,7 @@ function PinPad({onDone}: {onDone: (pin: string) => void}) {
             key={k}
             label={k === '⌫' ? 'Delete' : k}
             preferred={k === '1'}
+            disabled={locked}
             onPress={() => press(k)}
             style={styles.key}
             focusedStyle={styles.keyFocused}>

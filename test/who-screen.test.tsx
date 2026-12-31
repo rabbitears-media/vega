@@ -127,3 +127,40 @@ test('a plain-http server is marked not encrypted, as Apple marks it', () => {
   mount({plain: false});
   expect(screen.queryByText('Not encrypted')).toBeNull();
 });
+
+const typePin = (pin: string) => {
+  for (const k of pin) fireEvent.press(screen.getByLabelText(k));
+};
+
+test('while a PIN is checked its four dots stay and the keys send nothing more, as Apple’s pad does', () => {
+  const choose = jest.fn(() => new Promise<void>(() => {}));
+  mount({choose});
+  fireEvent.press(screen.getByTestId('profile-Avery'));
+  typePin('1234');
+  expect(screen.getByLabelText('4 of 4 digits entered')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Delete'));
+  typePin('5678');
+  expect(choose).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('4 of 4 digits entered')).toBeTruthy();
+});
+
+test('a wrong PIN clears the dots for another try', async () => {
+  const choose = jest.fn().mockRejectedValue(new ApiError('No.', 403));
+  mount({choose});
+  fireEvent.press(screen.getByTestId('profile-Avery'));
+  typePin('1234');
+  await screen.findByText('That PIN isn’t right.');
+  expect(screen.getByLabelText('0 of 4 digits entered')).toBeTruthy();
+  typePin('5678');
+  expect(choose).toHaveBeenLastCalledWith(avery, '5678');
+});
+
+test('once the server locks the PIN, the keys send nothing more', async () => {
+  const choose = jest.fn().mockRejectedValue(new ApiError('Locked.', 403, [], 'pin_locked'));
+  mount({choose});
+  fireEvent.press(screen.getByTestId('profile-Avery'));
+  typePin('1234');
+  await screen.findByText('Too many tries. Try again in 15 minutes.');
+  typePin('5678');
+  expect(choose).toHaveBeenCalledTimes(1);
+});
