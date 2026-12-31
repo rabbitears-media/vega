@@ -6,7 +6,15 @@
 import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
 import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {SKIP_LABEL} from '@rabbit-ears/core/segments';
-import React, {useCallback, useEffect, useReducer, useRef, useState, type ReactNode} from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {BackHandler, Text, View} from 'react-native';
 import {savePreferences} from '../../app/account';
 import {takeHandoff} from '../../app/lists-stations';
@@ -37,7 +45,7 @@ import {
   subtitleRows,
 } from './player/parts';
 import {VideoSurface} from './player/surface';
-import {FocusRow} from '../focus';
+import {FocusRow, Shown} from '../focus';
 import {useReady} from '../ready';
 
 /** Controls fade this long after the last press while playing. */
@@ -120,6 +128,15 @@ export function PlayerScreen({params}: {params: Params}) {
     },
     [c, nav],
   );
+
+  // In the background playback stops and the player is released, as Amazon requires, leaving the
+  // screen under it; a Watch Together goes on without this device.
+  const visible = useContext(Shown);
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!visible) closeRef.current('self');
+  }, [visible]);
 
   const scrub = (by: number) => {
     if (c.live || c.phase !== 'playing') return;

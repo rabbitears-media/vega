@@ -4,7 +4,11 @@ import {act, fireEvent, render, screen, within} from '@testing-library/react-nat
 import React from 'react';
 import {Text} from 'react-native';
 import {serverUrl} from '@rabbit-ears/core';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {appState} from '@amazon-devices/react-native-kepler';
 import type {AppModel} from '../src/app/model';
+import {Root} from '../src/ui/App';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {PlayerScreen} from '../src/ui/screens/PlayerScreen';
@@ -17,6 +21,8 @@ const remote: {send?: (e: {eventType: string; eventKeyAction?: number}) => void}
 const outputs: FakeOutput[] = [];
 /** How often the screen and its seek bar were drawn. */
 const mockDrawn = {screen: 0, bar: 0};
+/** What the app's shell shows, under the root that knows the app's state. */
+let mockShell: () => React.ReactElement | null = () => null;
 
 jest.mock('@amazon-devices/react-native-kepler', () => ({
   ...jest.requireActual('./__mocks__/react-native-kepler'),
@@ -24,6 +30,7 @@ jest.mock('@amazon-devices/react-native-kepler', () => ({
     remote.send = h;
   },
 }));
+jest.mock('../src/ui/Shell', () => ({Shell: () => mockShell()}));
 jest.mock('../src/player/w3c', () => ({
   W3cOutput: class {
     constructor() {
@@ -442,4 +449,48 @@ test('the playhead redraws only what shows it, only while the picture plays and 
   fetched.mockRestore();
   view.unmount();
   await act(settle);
+}, 30000);
+
+test('sent to the background, the player stops and closes as Back does', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: []}}));
+  const model = {
+    phase: {kind: 'browsing'},
+    start: async () => {},
+    setBackground: () => {},
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  mockShell = () => (
+    <NavProvider>
+      <Push />
+      <Stack />
+    </NavProvider>
+  );
+  const view = render(<Root model={model} />);
+  try {
+    expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+    await act(settle);
+    const out = outputs[0];
+    out.position = 61_000;
+    await act(async () => appState('background'));
+    await act(settle);
+    expect(out.stopped).toBe(true);
+    expect(screen.getByTestId('stack').props.children).toBe('');
+    expect(server.sent.find((x) => x.method === 'DELETE')?.query.get('positionMs')).toBe('61000');
+  } finally {
+    appState('active');
+    view.unmount();
+    await act(settle);
+  }
 }, 30000);
