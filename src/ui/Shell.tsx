@@ -9,7 +9,7 @@ import {snapshot} from '../player/capabilities';
 import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
 import {BarFocus, Focusable, FocusRow, Refocus, RemoteKeys, Shown} from './focus';
-import {useModel} from './model-context';
+import {useModel, useSessionModel, useStaticModel} from './model-context';
 import {NavProvider, useNav} from './nav';
 import {ROUTES, TABS} from './routes';
 import {TogetherBanner} from './screens/account/together';
@@ -24,7 +24,7 @@ import {useReady} from './ready';
 
 /** The library kinds the household has, as the replica holds them; the same set until they change. */
 export function useLibraryKinds(): Set<string> | undefined {
-  const model = useModel();
+  const model = useSessionModel();
   const replica = model.session?.replica;
   const [kinds, setKinds] = useState<Set<string>>();
   useEffect(() => {
@@ -46,7 +46,7 @@ export function useLibraryKinds(): Set<string> | undefined {
 }
 
 export function Shell() {
-  const model = useModel();
+  const model = useStaticModel();
   return (
     <Playback>
       <NavProvider
@@ -62,7 +62,7 @@ export function Shell() {
 
 /** The profile's one music player, and the device's station tuning, for every screen. */
 export function Playback({children}: {children: ReactNode}) {
-  const model = useModel();
+  const model = useSessionModel();
   const profileId = model.profile?.id;
   const [player, setPlayer] = useState<MusicPlayer>();
   useEffect(() => {

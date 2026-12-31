@@ -5,37 +5,55 @@ import React, {type ReactNode} from 'react';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
-import {Stack, useLibraryKinds} from '../src/ui/Shell';
+import {Shell, Stack, useLibraryKinds} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {Visibility, shown} from './support/shown';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
 
-jest.mock('../src/player/w3c', () => ({W3cOutput: class {}, vegaEnv: () => ({})}));
+jest.mock('../src/player/w3c', () => ({
+  W3cOutput: jest.requireActual('./player-support').FakeOutput,
+  vegaEnv: () => ({}),
+}));
 jest.mock('../src/ui/screens/player/surface', () => ({VideoSurface: () => null}));
 const mockDrawn: boolean[] = [];
+// The navigator the shell holds, as Home sees it.
+const mockNav: {current?: ReturnType<typeof useNav>} = {};
 jest.mock('../src/ui/screens/HomeScreen', () => {
-  const {createElement, useContext} = jest.requireActual('react');
+  const {Fragment, createElement, useContext} = jest.requireActual('react');
   const {Text} = jest.requireActual('react-native');
   const {Shown} = jest.requireActual('../src/ui/focus');
+  const {useNav: navOf} = jest.requireActual('../src/ui/nav');
+  // Apart from Home, so a push or pop draws Home no more than before.
+  const Holder = () => {
+    mockNav.current = navOf();
+    return null;
+  };
   return {
     HomeScreen: () => {
       const on = useContext(Shown);
       mockDrawn.push(on);
-      return createElement(Text, null, on ? 'Home shown' : 'Home hidden');
+      return createElement(
+        Fragment,
+        null,
+        createElement(Text, null, on ? 'Home shown' : 'Home hidden'),
+        createElement(Holder),
+      );
     },
   };
 });
 
-// A video page records each mount, by id.
+// A video page records each mount and each draw, by id.
 const mockMounts: string[] = [];
+const mockDraws: string[] = [];
 jest.mock('../src/ui/screens/youtube', () => {
   const {createElement, useEffect} = jest.requireActual('react');
   const {Text} = jest.requireActual('react-native');
   return {
     ...jest.requireActual('../src/ui/screens/youtube'),
     Video: ({params}: {params: {id: string}}) => {
+      mockDraws.push(params.id);
       useEffect(() => {
         mockMounts.push(params.id);
       }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,10 +71,14 @@ function Grab() {
 jest.setTimeout(60000);
 
 let fixture: Fixture;
+// The model's listeners, which a notice or a read of /me tells.
+const listeners = new Set<() => void>();
 beforeEach(() => {
   fixture = new Fixture();
   mockDrawn.length = 0;
   mockMounts.length = 0;
+  mockDraws.length = 0;
+  listeners.clear();
 });
 afterEach(() => fixture.remove());
 
@@ -72,7 +94,10 @@ function modelOf(replica: unknown) {
     session: {replica},
     image: (p?: string) => imageSource(BASE, 'token', p),
     url: (p?: string) => serverUrl(BASE, p),
-    subscribe: () => () => {},
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
     fail: () => {},
     storage: {get: () => undefined, set: () => {}},
   } as unknown as AppModel;
@@ -154,4 +179,25 @@ test('a pushed screen put in place of one of its kind mounts fresh', async () =>
   });
   await screen.findByText('video b', {}, wait);
   expect(mockMounts).toEqual(['a', 'b']);
+});
+
+test('a notice or a read of /me draws no pushed screen again', async () => {
+  const model = modelOf(await fixture.v1(undefined, true)) as AppModel & {notice?: string};
+  render(
+    <ModelContext.Provider value={model}>
+      <Shell />
+    </ModelContext.Provider>,
+  );
+  await screen.findByText('Home shown', {}, wait);
+  act(() => mockNav.current!.push({name: 'video', params: {id: 'a'}}));
+  await screen.findByText('video a', {}, wait);
+  mockDraws.length = 0;
+  const changed = () => act(() => listeners.forEach((l) => l()));
+  model.notice = 'Couldn’t tune in.';
+  changed();
+  model.notice = undefined;
+  changed();
+  model.profile = {...model.profile!};
+  changed();
+  expect(mockDraws).toEqual([]);
 });
