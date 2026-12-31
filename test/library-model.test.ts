@@ -327,6 +327,22 @@ describe('LibraryModel', () => {
     expect(again.filters.genre).toBeUndefined();
   });
 
+  test('a sort picked while the list reads again stays picked', async () => {
+    const m = new LibraryModel({
+      replica: await seeded(),
+      profileId: ADA,
+      kind: 'movie',
+      adult: true,
+    });
+    await m.load();
+    await m.setSort('released');
+    const again = m.load();
+    await m.setSort('title');
+    await m.setReversed(true);
+    await again;
+    expect([m.sort, m.reversed]).toEqual(['title', true]);
+  });
+
   test('filters outlive the screen, for the same profile and list', async () => {
     const replica = await seeded();
     const open = (profileId: string, kind: 'movie' | 'show') =>

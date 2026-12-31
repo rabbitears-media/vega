@@ -327,15 +327,19 @@ export class LibraryModel {
     return parts.length ? parts.join(' · ') : 'None';
   }
 
-  /** The sort and direction kept for the profile, then the titles; true once titles were read. */
+  /**
+   * The titles, and before the first are read the sort and direction kept for the profile, which
+   * a later load leaves as picked; true once titles were read.
+   */
   async load(): Promise<boolean> {
     const mine = ++this.loads;
+    const first = !this.loaded || this.waiting;
     let titles: Title[];
     let saved: string | undefined;
     try {
       [titles, saved] = await Promise.all([
         readTitles(this.o.replica, this.o.profileId, {kind: this.o.kind}),
-        this.o.replica.kept(this.sortKey),
+        first ? this.o.replica.kept(this.sortKey) : undefined,
       ]);
     } catch (e) {
       if (!(e instanceof ReplicaEmpty)) throw e;
