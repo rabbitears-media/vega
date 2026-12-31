@@ -152,15 +152,20 @@ const sentIds = () =>
     .filter((s) => s.path === '/playback/sessions')
     .map((s) => (s.body as {itemId: string}).itemId);
 
+// As on Apple TV, Albums opens on Recently added, newest first.
 test('Albums lists the albums, a sort reorders them and an album opens', async () => {
   await show();
   expect(await screen.findByLabelText('Abe, Beta Band')).toBeTruthy();
   expect(screen.getByText('3 albums')).toBeTruthy();
   const order = () =>
     screen.getAllByLabelText(/, (Beta Band|The Alpha)$/).map((n) => n.props.accessibilityLabel);
-  expect(order()).toEqual(['Abe, Beta Band', 'Moon, The Alpha', 'Zed, Beta Band']);
+  expect(order()).toEqual(['Zed, Beta Band', 'Moon, The Alpha', 'Abe, Beta Band']);
   // A tab's list never takes focus from the tab bar as the tab shows.
   expect(screen.getByLabelText('Abe, Beta Band').props.hasTVPreferredFocus).toBe(false);
+  press('Sort: Recently added');
+  await waitFor(() =>
+    expect(order()).toEqual(['Abe, Beta Band', 'Moon, The Alpha', 'Zed, Beta Band']),
+  );
   press('Sort: Title');
   await waitFor(() =>
     expect(order()).toEqual(['Moon, The Alpha', 'Abe, Beta Band', 'Zed, Beta Band']),
@@ -184,13 +189,13 @@ test('another sort starts in its normal order, as on tvOS', async () => {
 });
 
 test('Albums read on a page at a time as the grid nears its end, counting the whole', async () => {
-  // 250 more of Beta Band's, titled Zz 000 to Zz 249, after Abe, Moon and Zed.
+  // 250 more of Beta Band's, Zz 000 to Zz 249, each added before the last and before Abe, Moon and Zed.
   await show(undefined, (db) =>
     db.run(
       'WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 249) ' +
         'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, added_at) ' +
         `SELECT unhex(printf('00000000000070008000%012X', 1000 + i)), ${sqlId(100)}, ` +
-        `${sqlId(20)}, 'album', printf('Zz %03d', i), 0 FROM n`,
+        `${sqlId(20)}, 'album', printf('Zz %03d', i), 999 - i FROM n`,
     ),
   );
   expect(await screen.findByText('253 albums')).toBeTruthy();

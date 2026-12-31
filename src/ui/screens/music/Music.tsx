@@ -24,10 +24,10 @@ const TABS: {key: Tab; title: string; noun: string}[] = [
 
 const SORTS: Record<Tab, {key?: string; title: string}[]> = {
   albums: [
+    {key: 'added', title: 'Recently added'},
     {title: 'Title'},
     {key: 'artist', title: 'Artist'},
     {key: 'year', title: 'Year'},
-    {key: 'added', title: 'Recently added'},
   ],
   artists: [],
   songs: [
