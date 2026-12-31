@@ -26,7 +26,7 @@ import {
 } from '@rabbit-ears/core/format';
 import {shuffled} from '@rabbit-ears/core/shuffle';
 import {containerStep, countsOf} from '@rabbit-ears/core/watched';
-import React, {useMemo, useState, type ReactNode} from 'react';
+import React, {useMemo, useRef, useState, type ReactNode} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import {
   audioLabel,
@@ -788,10 +788,13 @@ function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
   const plays = usePlayKey();
   const target = playTarget(d.episodes, d.states)?.episode.id;
   // Focus lands on the target as first drawn, as Apple's default focus: one that moves later
-  // moves no focus.
-  const [focusAt] = useState(target);
+  // moves no focus. More covers the rows; drawn again as it closes, they take the target then.
+  const focusAt = useRef(target);
   const more = useContainerMore(d, item, 'season');
-  if (more.screen) return more.screen;
+  if (more.screen) {
+    focusAt.current = target;
+    return more.screen;
+  }
   const first = d.episodes[0];
   const minutes =
     item.metadata?.runtimeMinutes ??
@@ -840,7 +843,7 @@ function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
           <EpisodeRow
             d={d}
             item={e}
-            preferred={e.id === focusAt}
+            preferred={e.id === focusAt.current}
             current={e.id === target}
             onPlayKey={plays.title(e.id)}
             onPress={() => go.open(e)}

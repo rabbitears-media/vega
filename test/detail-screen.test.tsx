@@ -15,6 +15,7 @@ import {Fixture, poke, sqlId, uid} from './support/fixture';
 import type {Replica} from '../src/sync/replica';
 import {DetailModel} from '../src/app/detail';
 import {shuffled} from '@rabbit-ears/core/shuffle';
+import {pressBack, trapBack} from './support/back';
 import {askedFocus, trappingRow} from './support/focus';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
@@ -39,6 +40,7 @@ jest.mock('@rabbit-ears/core/shuffle', () => {
   return {...actual, shuffled: jest.fn(actual.shuffled)};
 });
 
+trapBack();
 let fixture: Fixture;
 /** The replica the page last opened reads. */
 let shown: Replica;
@@ -613,6 +615,13 @@ test('a season’s play target that moves after its first draw takes no focus', 
   expect(current('3. Part 3')).toBe(false);
   expect(screen.getByLabelText('4. Part 4').props.hasTVPreferredFocus).toBe(false);
   expect(asked).toEqual([]);
+  // More covers the rows; drawn again as it closes, they focus the target as it is now.
+  fireEvent.press(screen.getByLabelText('More'));
+  await until(() => screen.getByText('Add to playlist'));
+  await act(async () => pressBack());
+  await until(() => screen.getByLabelText('4. Part 4'));
+  expect(screen.getByLabelText('4. Part 4').props.hasTVPreferredFocus).toBe(true);
+  expect(screen.getByLabelText('3. Part 3').props.hasTVPreferredFocus).toBe(false);
 }, 30000);
 
 test('a collection’s place that moves after its first read takes no focus', async () => {
@@ -629,6 +638,13 @@ test('a collection’s place that moves after its first read takes no focus', as
   await until(() => expect(current('Comet')).toBe(true));
   expect(screen.getByLabelText('Comet').props.hasTVPreferredFocus).toBe(false);
   expect(asked).toEqual([]);
+  // More covers the rows; drawn again as it closes, they focus the place as it is now.
+  fireEvent.press(screen.getByLabelText('More'));
+  await until(() => screen.getByText('Add to playlist'));
+  await act(async () => pressBack());
+  await until(() => screen.getByLabelText('Comet'));
+  expect(screen.getByLabelText('Comet').props.hasTVPreferredFocus).toBe(true);
+  expect(screen.getByLabelText('Bunny').props.hasTVPreferredFocus).toBe(false);
 }, 30000);
 
 test('a person’s tiles carry the grid line, a show’s with its season count', async () => {

@@ -145,6 +145,8 @@ export function Collection({params}: {params: Params}) {
       model.fail('collection.progress', err, 'Couldn’t reach your server.');
     }
   };
+  // An overlay covers the rows; drawn again as it closes, they take the place then.
+  if (overlay) focusAt.current = undefined;
   if (overlay === 'more')
     return (
       <Choices
