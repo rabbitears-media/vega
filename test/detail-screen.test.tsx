@@ -446,6 +446,24 @@ test('a long season mounts its rows down to its Play episode’s, not every row,
   expect(marks()).toHaveLength(0);
 }, 30000);
 
+test('a person’s tiles carry the grid line, a show’s with its season count', async () => {
+  await open(70, new FakeServer(), false, Person, async (db) => {
+    await world(db);
+    await db.run(
+      'INSERT INTO credit(id, item_id, person_id, kind, character, position) ' +
+        `VALUES (${sqlId(83)}, ${sqlId(20)}, ${sqlId(70)}, 'cast', 'Pilot', 0)`,
+    );
+  });
+  await until(() => screen.getByText('1h 40m · 2020'));
+  expect(screen.getByText('45m · 2 seasons')).toBeTruthy();
+}, 30000);
+
+test('a collection’s rows carry the grid line', async () => {
+  await open(60, new FakeServer(), true, Collection);
+  await until(() => screen.getByText('1h 40m · 2020'));
+  expect(screen.getByText('2021')).toBeTruthy();
+}, 30000);
+
 test('a person’s titles carry their watch marks, and a watch change redraws them, a show’s by its episodes', async () => {
   await open(70, new FakeServer(), false, Person, async (db) => {
     await world(db);

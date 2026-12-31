@@ -84,7 +84,7 @@ export function Person({params}: {params: Params}) {
           <Tile
             item={item}
             preferred={index === 0}
-            line={itemLine(item)}
+            line={marks.get(item.id)?.line ?? itemLine(item)}
             step={marks.get(item.id)?.step}
             progress={marks.get(item.id)?.progress}
             onPlayKey={plays.title(item.id)}

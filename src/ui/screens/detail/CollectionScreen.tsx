@@ -2,13 +2,14 @@
 // order; Play plays on through it from the profile's place.
 import {NEXT_UP} from '@rabbit-ears/core/copy';
 import {playFraction} from '@rabbit-ears/core/data';
-import {itemLine, join} from '@rabbit-ears/core/format';
+import {join} from '@rabbit-ears/core/format';
 import {clearProgress, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
 import {shuffled} from '@rabbit-ears/core/shuffle';
 import {containerStep, countsOf, type WatchStep} from '@rabbit-ears/core/watched';
 import React, {useCallback, useEffect, useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {collectionPlace, readCollection, type CollectionPage, type Item} from '../../../app/detail';
+import {titleLine, yearOf} from '../../../app/library';
 import {moreMenu, title as entryTitle, type Entry} from '../../../app/menu';
 import {collectionStart} from '../../../app/play-key';
 import {
@@ -243,7 +244,14 @@ export function Collection({params}: {params: Params}) {
           current={i === index}
           step={stepOf(states.get(item.id))}
           progress={playFraction(item, states)}
-          line={join(itemLine(item), resumes && i === index && NEXT_UP)}
+          line={join(
+            titleLine(
+              'movie',
+              item.metadata?.runtimeMinutes,
+              yearOf(item.parsedYear ?? null, item.metadata?.releaseDate),
+            ),
+            resumes && i === index && NEXT_UP,
+          )}
           onPlayKey={plays.collectionRow(id, item.id)}
           onPress={() => nav.push({name: 'detail', params: {id: item.id}})}
         />
