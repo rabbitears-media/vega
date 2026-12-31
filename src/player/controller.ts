@@ -85,6 +85,8 @@ interface ControllerOptions {
   tuned?: Tuned<Schemas['StationPlayback'] | undefined>;
   /** The title's Watch together, which keeps the player in step once attached. */
   shared?: SharedTogether;
+  /** Keeps the profile's watch changes naming id from the screens until the function returned. */
+  hold?: (id: string) => (() => void) | undefined;
 }
 
 /** The part of the details' TogetherModel the player uses. */
@@ -140,6 +142,8 @@ export class PlayerController {
   /** The sidecar parsed last, by its file and track. */
   private parsed: {key: string; cues: Cue[]} | undefined;
   private reporter: ReturnType<typeof setInterval> | undefined;
+  /** Lets the watch changes of the title playing, and its playlist's or collection's, through. */
+  private unhold: (() => void) | undefined;
   /** One playback's segments, read with its file; a restart is the same playback. */
   private skips: Skips | undefined;
   private playhead: ReturnType<typeof setInterval> | undefined;
@@ -346,7 +350,8 @@ export class PlayerController {
 
   private snap = (q?: Quality) => snapshot(this.o.env, q ?? qualityOf(this.pick));
 
-  private async begin(start: Start) {
+  private async begin(start: ItemStart) {
+    this.holdWatch(start);
     const s = new PlaybackSession(this.o.api, start);
     this.session = s;
     const stream = await s.begin();
@@ -575,8 +580,20 @@ export class PlayerController {
     const s = this.session;
     this.session = undefined;
     this.clock();
-    if (!s?.stream) return;
-    await s.end(s.station ? undefined : at).catch((e) => this.o.report?.('player.end', e));
+    if (s?.stream)
+      await s.end(s.station ? undefined : at).catch((e) => this.o.report?.('player.end', e));
+    this.holdWatch(undefined);
+  }
+
+  /**
+   * While a title plays here its own reports change its watch state and progress every few
+   * seconds; the screens under the player hear them once, as it ends.
+   */
+  private holdWatch(start: ItemStart | undefined) {
+    this.unhold?.();
+    const ids = start ? [start.itemId, start.playlistId, start.collectionId] : [];
+    const held = ids.flatMap((id) => (id && this.o.hold?.(id)) || []);
+    this.unhold = held.length ? () => held.forEach((release) => release()) : undefined;
   }
 
   private finish() {
@@ -586,6 +603,7 @@ export class PlayerController {
 
   private fail(e: unknown) {
     if (this.stopped) return;
+    this.holdWatch(undefined);
     this.phase = 'failed';
     this.error =
       e instanceof ApiError && e.status === 409

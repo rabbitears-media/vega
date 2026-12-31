@@ -1,8 +1,9 @@
 // The video player against the server's playback API: Avery (1) plays movie
 // 11 and its file 500, whose sidecars the server serves at /subs/.
 import {PlayerController, type Params} from '../src/player/controller';
+import type {Group, Scope} from '../src/sync/replica';
 import {BASE, FakeServer} from './support/fake-server';
-import {uid} from './support/fixture';
+import {Fixture, poke, uid} from './support/fixture';
 import {FakeOutput, fakeEnv, item, settle, stream} from './player-support';
 
 const VTT = 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello\n';
@@ -412,6 +413,88 @@ test('at the end Up next offers what the server named, and Play now plays it fro
   expect(c.phase).toBe('playing');
   expect(c.title).toBe('Movie 12');
   c.close();
+});
+
+test('the screens under the player hear its titles’ watch changes once each, as each ends', async () => {
+  const fixture = new Fixture();
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  replica.profile = uid(1);
+  const heard: [Group, Scope][] = [];
+  replica.subscribe((g, s) => heard.push([g, s]));
+  const {server, output, c} = setup(
+    {playlist: uid(70), index: '3'},
+    {},
+    {hold: (id) => replica.hold(id)},
+  );
+  server.queue(
+    'POST /playback/sessions',
+    {status: 201, body: stream(201)},
+    {status: 201, body: stream(202)},
+  );
+  server.on('DELETE /playback/sessions/' + uid(202), () => ({status: 204}));
+  server.on(`GET /items/${uid(12)}`, () => ({body: item(12)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'movie', title: 'Movie 12', index: 4},
+  }));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(12)}`, () => ({status: 204}));
+  const reported = (...rows: [string, ...string[]][]) =>
+    poke(
+      replica,
+      async () => 0,
+      ...rows.map(([t, ...k]) => [t, uid(1), ...k] as [string, string, string]),
+    );
+  try {
+    await c.open();
+    await settle();
+    await reported(['watch_state', uid(11)], ['playlist_progress', uid(70)]);
+    await reported(['watch_state', uid(11)], ['watch_state', uid(13)]);
+    expect(heard).toEqual([['watched', {rows: {watch_state: [[uid(1), uid(13)]]}}]]);
+    heard.length = 0;
+    output.emit('ended');
+    await settle();
+    expect(c.phase).toBe('up-next');
+    expect(heard).toEqual([
+      ['watched', {rows: {watch_state: [[uid(1), uid(11)]]}}],
+      ['progress', {rows: {playlist_progress: [[uid(1), uid(70)]]}}],
+    ]);
+    heard.length = 0;
+    await c.playNext();
+    await settle();
+    await reported(['watch_state', uid(12)], ['playlist_progress', uid(70)]);
+    expect(heard).toEqual([]);
+    await c.close();
+    expect(heard).toEqual([
+      ['watched', {rows: {watch_state: [[uid(1), uid(12)]]}}],
+      ['progress', {rows: {playlist_progress: [[uid(1), uid(70)]]}}],
+    ]);
+  } finally {
+    await fixture.remove();
+  }
+});
+
+test('a title that fails to play lets its watch changes through', async () => {
+  const held: string[] = [];
+  const {server, c} = setup(
+    {},
+    {},
+    {
+      hold: (id) => {
+        held.push(id);
+        return () => held.splice(held.indexOf(id), 1);
+      },
+    },
+  );
+  server.on('POST /playback/sessions', () => ({
+    status: 409,
+    body: {code: 'conflict', message: 'No entry'},
+  }));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  await c.open();
+  await settle();
+  expect(c.phase).toBe('failed');
+  expect(held).toEqual([]);
+  await c.close();
 });
 
 test('Cancel on Up next closes the player', async () => {

@@ -63,6 +63,7 @@ export function PlayerScreen({params}: {params: Params}) {
         params,
         tuned: params.station ? takeHandoff(params.station) : undefined,
         shared,
+        hold: (id) => model.session?.replica.hold(id),
         report: (context, e) => model.fail(context, e),
       }),
     };
