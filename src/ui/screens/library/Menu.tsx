@@ -2,10 +2,10 @@
 // and Sort buttons, and the menus they open over the grid, which Back closes.
 import React, {useContext, type ReactNode} from 'react';
 import {ScrollView, Text, View} from 'react-native';
-import {Focusable, Shown} from '../../focus';
+import {Focusable, Shown, useStable} from '../../focus';
 import {Icon} from '../../icon';
 import {colors, type, sheet} from '../../theme';
-import {useBack, useStable} from '../account/parts';
+import {useBack} from '../account/parts';
 
 const LIT_DIM = 'rgba(28,28,30,0.7)';
 

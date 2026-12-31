@@ -3,7 +3,7 @@
 // the profile's amounts, pausing on a pending position Select plays from;
 // Back closes what is open, then the player.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
-import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
+import type {HWEvent} from '@amazon-devices/react-native-kepler';
 import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {SKIP_LABEL} from '@rabbit-ears/core/segments';
 import React, {
@@ -45,7 +45,7 @@ import {
   subtitleRows,
 } from './player/parts';
 import {VideoSurface} from './player/surface';
-import {FocusRow, Shown} from '../focus';
+import {FocusRow, Shown, useRemote} from '../focus';
 import {useReady} from '../ready';
 
 /** Controls fade this long after the last press while playing. */
@@ -252,10 +252,7 @@ export function PlayerScreen({params}: {params: Params}) {
         return;
     }
   };
-  const keyRef = useRef(key);
-  keyRef.current = key;
-  // Kepler registers a new handler with the platform again; this one never changes.
-  useTVEventHandler(useCallback((e: HWEvent) => keyRef.current(e), []));
+  useRemote(key);
 
   const stream = c.stream;
   useReady(

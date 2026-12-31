@@ -27,6 +27,18 @@ import {
 import {Icon, type IconName} from './icon';
 import {colors, type, sheet} from './theme';
 
+/** A callback that never changes and always runs the latest `fn`, so a memoized child holding it need not draw again. */
+export function useStable<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const latest = useRef(fn);
+  latest.current = fn;
+  return useCallback((...args: A) => latest.current(...args), []);
+}
+
+/** The remote's keys, heard through one registration however often `handler` changes. */
+export function useRemote(handler: (e: HWEvent) => void) {
+  useTVEventHandler(useStable(handler));
+}
+
 /**
  * Whether the tab bar holds focus, as a Focusable reads it when it mounts: a
  * tab's screen shown then leaves focus on the bar, its preferred controls
@@ -154,21 +166,17 @@ export function Focusable(p: FocusableProps) {
  * `rest`. A held key may repeat its key-down; only the first before its key-up acts.
  */
 export function RemoteKeys(p: {rest?: (key: HWEvent['eventType']) => void}) {
-  const rest = useRef(p.rest);
-  rest.current = p.rest;
   const down = useRef<string | undefined>(undefined);
-  useTVEventHandler(
-    useCallback((e: HWEvent) => {
-      if (e.eventKeyAction === 1) {
-        if (down.current === e.eventType) down.current = undefined;
-        return;
-      }
-      if (e.eventKeyAction !== 0 || down.current === e.eventType) return;
-      down.current = e.eventType;
-      if (e.eventType === 'playpause' && focusedPlay.current?.()) return;
-      rest.current?.(e.eventType);
-    }, []),
-  );
+  useRemote((e) => {
+    if (e.eventKeyAction === 1) {
+      if (down.current === e.eventType) down.current = undefined;
+      return;
+    }
+    if (e.eventKeyAction !== 0 || down.current === e.eventType) return;
+    down.current = e.eventType;
+    if (e.eventType === 'playpause' && focusedPlay.current?.()) return;
+    p.rest?.(e.eventType);
+  });
   return null;
 }
 
@@ -264,16 +272,11 @@ export function Field(p: TextInputProps) {
   // only the TV event handler hears it, so the field passes the shorter text on itself, on key up,
   // once the native cut has landed (on key down the native cut overtakes it and cuts twice).
   // shortcut: cuts the last character, wrong once the caret can leave the end; track it then.
-  const now = useRef({field: p, live: false});
-  now.current = {field: p, live: focused && shown};
-  useTVEventHandler(
-    useCallback((e: HWEvent) => {
-      const {field, live} = now.current;
-      if (!live || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
-      const text = field.value ?? '';
-      if (text) field.onChangeText?.(text.slice(0, -1));
-    }, []),
-  );
+  useRemote((e) => {
+    if (!focused || !shown || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
+    const text = p.value ?? '';
+    if (text) p.onChangeText?.(text.slice(0, -1));
+  });
   return (
     <TextInput
       placeholderTextColor={colors.secondary}

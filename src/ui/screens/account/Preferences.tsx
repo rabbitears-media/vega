@@ -41,12 +41,12 @@ import {
   type SettingRow,
   type SettingsNav,
 } from '../../../app/settings';
-import {Focusable} from '../../focus';
+import {Focusable, useRemote, useStable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
 import {useModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, sheet, type} from '../../theme';
-import {Face, Heading, Row, SectionRow, useBack, useRemote, useStable} from './parts';
+import {Face, Heading, Row, SectionRow, useBack} from './parts';
 
 const ICONS: Record<Section, IconName> = {
   browsing: 'layout-grid',

@@ -7,11 +7,11 @@ import type {WatchStep} from '@rabbit-ears/core/watched';
 import React, {type ReactNode} from 'react';
 import {Dimensions, FlatList, Image, ScrollView, Text, View, type ViewStyle} from 'react-native';
 import type {Item} from '../../../app/detail';
-import {Focusable, FocusRow} from '../../focus';
+import {Focusable, FocusRow, useStable} from '../../focus';
 import {Icon} from '../../icon';
 import {Tile as LibraryTile} from '../library/Tile';
 import {useStaticModel} from '../../model-context';
-import {useBack, useStable} from '../account/parts';
+import {useBack} from '../account/parts';
 import {colors, gutter, type, sheet} from '../../theme';
 
 /** An image the server serves, drawn once it is named. */
