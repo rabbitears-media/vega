@@ -97,10 +97,6 @@ export class TogetherModel {
     return this.current?.started === false;
   }
 
-  get others(): string[] {
-    return this.current ? others(this.current, this.o.profileId) : [];
-  }
-
   /** "In sync with Helga and Jason", or "Watch Together" alone in it. */
   get syncLabel(): string | undefined {
     return this.current && syncLabelFor(this.current, this.o.profileId);

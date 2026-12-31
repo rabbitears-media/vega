@@ -280,7 +280,7 @@ test('the profile’s own other device is named by its device, and lists beside 
   const t = model();
   await t.open();
   expect(t.lobbyMembers.map((m) => m.name)).toEqual(['You', 'Bedroom']);
-  expect(t.others).toEqual(['Bedroom']);
+  expect(t.syncLabel).toBe('In sync with Bedroom');
 });
 
 test('a screen that shows it keeps it current, and the last to close leaves after a moment', async () => {
