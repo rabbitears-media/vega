@@ -596,6 +596,26 @@ describe('a music station', () => {
     expect(p.state.active).toBe(false);
   });
 
+  test('a stop while the song before it is ending wins: the station is ended unplayed', async () => {
+    const p = player();
+    await p.play(SONGS, {from: 'Zed'});
+    let answer!: () => void;
+    server.on(
+      `DELETE /playback/sessions/${uid(901)}`,
+      () => new Promise((r) => (answer = () => r({status: 204}))),
+    );
+    server.queue(`POST /stations/${STATION}/playback`, live(23, 'Tuned'));
+    const tuning = p.tune(STATION, 'Late Songs');
+    await flush();
+    const stopping = p.stop();
+    answer();
+    await expect(tuning).resolves.toBeUndefined();
+    await stopping;
+    expect(audio.loaded).toHaveLength(1);
+    expect(sent('DELETE', `/playback/sessions/${uid(923)}`)).toHaveLength(1);
+    expect(p.state).toMatchObject({station: undefined, active: false});
+  });
+
   test('a stream that ends tunes in again; one off the air plays nothing', async () => {
     const p = player();
     server.queue(`POST /stations/${STATION}/playback`, live(21, 'First'), live(22, 'Second'), {

@@ -192,11 +192,12 @@ export class MusicPlayer {
     } catch {
       t = undefined;
     }
+    if (mine === this.attempt) await this.endSession();
+    // A stop or a newer start, before or while the old session ended, wins.
     if (mine !== this.attempt) {
       if (t?.state === 'on_air') await s.end().catch(() => {});
       return;
     }
-    await this.endSession();
     this.station.onAir = t?.onAir;
     if (t?.state !== 'on_air') {
       if (!t) this.alert = `“${name}” can’t be played`;
