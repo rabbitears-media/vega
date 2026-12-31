@@ -178,9 +178,10 @@ export function Music() {
                   round
                   title={`Sort: ${sort.title}`}
                   hint="Changes the sort"
-                  onPress={() =>
-                    setSortAt({...sortAt, [tab]: (sortAt[tab] + 1) % SORTS[tab].length})
-                  }
+                  onPress={() => {
+                    setSortAt({...sortAt, [tab]: (sortAt[tab] + 1) % SORTS[tab].length});
+                    setBackwards(false);
+                  }}
                 />
                 <Button
                   round

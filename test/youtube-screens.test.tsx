@@ -143,6 +143,14 @@ test('Order reverses the videos’ and the channels’ sort, each on its own', a
   await waitFor(() => expect(shown()).toEqual(['Workbench', 'Quiet', 'Hidden']), wait);
 }, 30000);
 
+test('another sort starts in its normal order, as on tvOS', async () => {
+  await draw(<YouTubeScreen />);
+  fireEvent.press(await screen.findByLabelText('Order: Normal', {}, wait));
+  await screen.findByLabelText('Order: Reversed', {}, wait);
+  fireEvent.press(screen.getByLabelText(/^Sort: /));
+  expect(await screen.findByLabelText('Order: Normal', {}, wait)).toBeTruthy();
+}, 30000);
+
 test('a channel resumes its video in progress and lists its own', async () => {
   await draw(<ChannelScreen params={{id: uid(11)}} />);
   expect(await screen.findByText('Workbench', {}, wait)).toBeTruthy();

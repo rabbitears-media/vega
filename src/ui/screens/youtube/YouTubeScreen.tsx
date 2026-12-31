@@ -110,7 +110,10 @@ export function YouTubeScreen() {
             <Button
               title={`Sort: ${sort.title}`}
               hint="Changes the order"
-              onPress={() => setSortAt((s) => ({...s, [view]: (s[view] + 1) % sorts.length}))}
+              onPress={() => {
+                setSortAt((s) => ({...s, [view]: (s[view] + 1) % sorts.length}));
+                setBackwards((b) => ({...b, [view]: false}));
+              }}
             />
             <Button
               title={reversed ? 'Order: Reversed' : 'Order: Normal'}

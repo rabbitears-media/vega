@@ -164,6 +164,15 @@ test('Albums lists the albums, a sort reorders them and an album opens', async (
   expect(await screen.findByText('Solo')).toBeTruthy();
 });
 
+test('another sort starts in its normal order, as on tvOS', async () => {
+  await show();
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Order: Normal');
+  await screen.findByLabelText('Order: Reversed');
+  fireEvent.press(screen.getByLabelText(/^Sort: /));
+  expect(await screen.findByLabelText('Order: Normal')).toBeTruthy();
+});
+
 test('Albums read on a page at a time as the grid nears its end, counting the whole', async () => {
   // 250 more of Beta Band's, titled Zz 000 to Zz 249, after Abe, Moon and Zed.
   await show(undefined, (db) =>
