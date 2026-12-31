@@ -2,6 +2,7 @@
 import React, {useMemo} from 'react';
 import {FlatList, Image, Text, View} from 'react-native';
 import {join, plural, since} from '@rabbit-ears/core/format';
+import {permute} from '@rabbit-ears/core/shuffle';
 import {channelTarget, resumeOrStart} from '../../../app/play-key';
 import {playRoute} from '../../../app/watch';
 import type {Audience} from '../../../app/youtube';
@@ -101,6 +102,17 @@ export function ChannelScreen({params}: {params: Params}) {
           <Text numberOfLines={1} style={h.span}>
             {target.video.title}
           </Text>
+        ) : null}
+        {videos.some((v) => !v.unavailable) ? (
+          <Button
+            iconOnly
+            icon="shuffle"
+            title="Shuffle"
+            onPress={() => {
+              const run = permute(videos.filter((v) => !v.unavailable));
+              nav.push(playRoute({id: run[0].id, positionMs: 0, run: run.map((v) => v.id)}));
+            }}
+          />
         ) : null}
         <WatchedButton
           step={channel.watchStep ?? 0}

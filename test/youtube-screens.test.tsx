@@ -135,6 +135,19 @@ test('a channel resumes its video in progress and lists its own', async () => {
   expect(pushed()).toEqual([{name: 'player', params: {id: uid(22)}}]);
 }, 30000);
 
+test('Shuffle on a channel plays its available videos in a shuffled run, each from its start', async () => {
+  // Vises (23) has only a missing file.
+  await draw(<ChannelScreen params={{id: uid(11)}} />, (db) =>
+    db.run(`UPDATE media_file SET missing_at = 1 WHERE id = ${sqlId(1023)}`),
+  );
+  fireEvent.press(await screen.findByLabelText('Shuffle', {}, wait));
+  const [{name, params}] = pushed();
+  const run = params.run.split(',');
+  expect(name).toBe('player');
+  expect([...run].sort()).toEqual([uid(21), uid(22)]);
+  expect(params).toEqual({id: run[0], startMs: '0', run: params.run});
+}, 30000);
+
 test('a channel with no video in progress plays its newest from the start', async () => {
   await draw(<ChannelScreen params={{id: uid(12)}} />);
   expect(await screen.findByText('Quiet', {}, wait)).toBeTruthy();
