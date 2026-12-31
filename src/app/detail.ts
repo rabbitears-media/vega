@@ -4,8 +4,7 @@
 // of reach leaves those out and is no error to the viewer.
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {title as itemTitle} from '@rabbit-ears/core/data';
-import {formatParts, join, language} from '@rabbit-ears/core/format';
-import {editable} from '@rabbit-ears/core/playlists';
+import {formatParts, join, language, resolution} from '@rabbit-ears/core/format';
 import {getProgress} from '@rabbit-ears/core/progress';
 import {mbps, resolutionLabel} from '@rabbit-ears/core/quality';
 import {uuid, type Db} from '../sync/db';
@@ -13,7 +12,14 @@ import {ReplicaEmpty, type Replica} from '../sync/replica';
 import {inView} from './in-view';
 import {ITEM_FILE} from './item-file';
 import {AUDIENCES, known} from './known';
-import {isFavorite, patchStates, readWatchStates, type WatchState} from './watch';
+import {
+  defaultEdition,
+  isFavorite,
+  patchStates,
+  readWatchStates,
+  runtimeOf,
+  type WatchState,
+} from './watch';
 
 export type Item = Schemas['Item'];
 export type Edition = Schemas['Edition'];
@@ -698,46 +704,67 @@ export async function collectionPlace(
 }
 
 export type PlaylistKind = Schemas['PlaylistKind'];
-export type Playlist = Schemas['Playlist'];
 
 /** The playlist kind a title goes in. */
 export const playlistKind = (kind: Item['kind'] | 'collection'): PlaylistKind =>
   kind === 'movie' || kind === 'collection' ? 'movies' : 'tv';
 
-/** The profile's playlists of kind that an adult may add to: their own and those shared for write. */
-export async function editablePlaylists(
-  api: Api,
-  profile: {id: string; kind: string},
-  kind: PlaylistKind,
-) {
-  const page = await ok(
-    api.GET('/profiles/{profileId}/playlists', {
-      params: {path: {profileId: profile.id}, query: {kind, limit: 200}},
-    }),
-  );
-  return page.items.filter((p) => editable(profile, p));
-}
-
-/** A new playlist of the profile's, which the server names under the id it is given. */
-export const createPlaylist = (api: Api, profileId: string, name: string, kind: PlaylistKind) =>
-  ok(
-    api.POST('/profiles/{profileId}/playlists', {params: {path: {profileId}}, body: {name, kind}}),
-  );
-
 /**
- * Adds a title, or a collection, last in a playlist. A title of several
- * editions added with none named answers `needsEdition`, for the caller to ask.
+ * A title's editions that have files, as getItem answers them: the default
+ * first, then by name, each with its copies, the tallest picture first. An
+ * untagged cut is "Standard", or "N-minute cut" while several have files.
  */
-export async function addToPlaylist(
-  api: Api,
-  profileId: string,
-  playlistId: string,
-  entry: {itemId?: string; collectionId?: string; editionId?: string},
-): Promise<void> {
-  await ok(
-    api.POST('/profiles/{profileId}/playlists/{playlistId}/entries', {
-      params: {path: {profileId, playlistId}},
-      body: entry,
-    }),
+export async function readEditions(db: Db, itemId: string): Promise<Edition[]> {
+  const cuts = await db.all(
+    `SELECT ${uuid('e.id')} AS id, COALESCE(e.tag, '') AS tag, ${runtimeOf('e.id')} AS runtime_ms,
+       e.id = ${defaultEdition("unhex(?1, '-')")} AS is_default
+     FROM edition e WHERE e.item_id = unhex(?1, '-')
+       AND EXISTS (SELECT 1 FROM edition_file ef WHERE ef.edition_id = e.id)
+     ORDER BY e.id`,
+    [itemId],
   );
+  const untagged = cuts.filter((c) => !c.tag).length;
+  const editions: Edition[] = [];
+  for (const c of cuts) {
+    const runtimeMs = num(c.runtime_ms);
+    const copies = await db.all(
+      `SELECT ${uuid('f.id')} AS id, t.width, t.height, f.missing_at IS NOT NULL AS missing
+       FROM edition_file ef JOIN media_file f ON f.id = ef.media_file_id
+         LEFT JOIN track t ON t.id = (SELECT v.id FROM track v
+           WHERE v.media_file_id = f.id AND v.kind = 'video' ORDER BY v.stream_index LIMIT 1)
+       WHERE ef.edition_id = unhex(?1, '-')
+       ORDER BY COALESCE(t.height, 0) DESC, COALESCE(t.width, 0) DESC, f.size_bytes DESC, f.id`,
+      [String(c.id)],
+    );
+    editions.push({
+      id: String(c.id),
+      name: c.tag
+        ? String(c.tag)
+        : untagged > 1 && runtimeMs !== undefined
+        ? `${Math.floor((runtimeMs + 30000) / 60000)}-minute cut`
+        : 'Standard',
+      isDefault: Number(c.is_default) === 1,
+      ...(runtimeMs !== undefined && {runtimeMs}),
+      copies: copies.map((f) => {
+        const width = num(f.width);
+        const height = num(f.height);
+        return {
+          mediaFileId: String(f.id),
+          ...((width || height) && {quality: resolution(width ?? 0, height ?? 0)}),
+          ...(width !== undefined && {width}),
+          ...(height !== undefined && {height}),
+          ...(Number(f.missing) === 1 && {unavailable: true}),
+        };
+      }),
+    });
+  }
+  return editions
+    .map((e, i) => ({e, i}))
+    .sort(
+      (a, b) =>
+        Number(b.e.isDefault) - Number(a.e.isDefault) ||
+        a.e.name.toLowerCase().localeCompare(b.e.name.toLowerCase()) ||
+        a.i - b.i,
+    )
+    .map(({e}) => e);
 }

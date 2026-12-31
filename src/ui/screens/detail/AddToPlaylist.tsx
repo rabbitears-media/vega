@@ -1,16 +1,11 @@
-// Add to playlist: the profile's own playlists and those shared for write that take the kind, or a new one.
-import {needsEdition, editionLabel} from '@rabbit-ears/core/editions';
+// Add to playlist: the profile's own playlists and those shared for write that take the kind, or a
+// new one. Each add shows at once and is queued for the server.
+import {editionLabel} from '@rabbit-ears/core/editions';
+import {count} from '@rabbit-ears/core/playlists';
 import React, {useEffect, useState} from 'react';
 import {Text} from 'react-native';
-import {
-  addToPlaylist,
-  createPlaylist,
-  editablePlaylists,
-  type Edition,
-  type Playlist,
-  type PlaylistKind,
-} from '../../../app/detail';
-import {count} from '@rabbit-ears/core/playlists';
+import {readEditions, type Edition, type PlaylistKind} from '../../../app/detail';
+import {PlaylistWrites, editable, readPlaylists, type PlaylistSummary} from '../../../app/lists';
 import {Button, Field} from '../../focus';
 import {useModel} from '../../model-context';
 import {colors, type, sheet} from '../../theme';
@@ -20,41 +15,47 @@ export interface AddTarget {
   kind: PlaylistKind;
   itemId?: string;
   collectionId?: string;
-  /** The edition chosen on the page; none asks the server, which asks the adult when there are several. */
+  /** The edition chosen on the page; none takes a title's only one, or asks which of several. */
   editionId?: string;
-  /** The title's editions, for that question. */
-  editions?: Edition[];
 }
+
+type Named = Pick<PlaylistSummary, 'id' | 'name'>;
 
 export function AddToPlaylist(p: {target: AddTarget; onClose: () => void}) {
   const model = useModel();
-  const [playlists, setPlaylists] = useState<Playlist[]>();
+  const [playlists, setPlaylists] = useState<PlaylistSummary[]>();
   const [error, setError] = useState<string>();
   const [naming, setNaming] = useState<string>();
-  const [asking, setAsking] = useState<{playlist: Playlist; editions: Edition[]}>();
-  const profile = model.profile!;
-
+  const [asking, setAsking] = useState<{playlist: Named; editions: Edition[]}>();
+  const {replica, queue} = model.session!;
   // Keyed on who the profile is, not its object, which every /me read replaces.
-  const {id, kind} = profile;
+  const profileId = model.profile!.id;
   useEffect(() => {
-    editablePlaylists(model.api, {id, kind}, p.target.kind)
-      .then(setPlaylists)
-      .catch(() => setError('Couldn’t reach your server.'));
-  }, [model, id, kind, p.target.kind]);
+    readPlaylists(replica, profileId, p.target.kind)
+      .then((all) => setPlaylists(all.filter(editable)))
+      .catch((e) => model.fail('playlist.list', e));
+  }, [model, replica, profileId, p.target.kind]);
 
-  const add = async (playlist: Playlist, editionId?: string) => {
+  const add = async (playlist: Named, editionId = p.target.editionId) => {
+    const {itemId, collectionId} = p.target;
     try {
-      await addToPlaylist(model.api, profile.id, playlist.id, {
-        itemId: p.target.itemId,
-        collectionId: p.target.collectionId,
-        editionId: editionId ?? p.target.editionId,
-      });
+      const writes = new PlaylistWrites(queue, replica, profileId);
+      if (collectionId) await writes.add(playlist.id, {collectionId});
+      else if (itemId) {
+        // As the server takes a title's only edition and refuses one of several unnamed.
+        let edition = editionId;
+        if (!edition) {
+          const editions = await replica.read((db) => readEditions(db, itemId));
+          if (editions.length > 1) return setAsking({playlist, editions});
+          edition = editions[0]?.id;
+        }
+        await writes.add(playlist.id, {itemId, editionId: edition});
+      }
       model.tell(`Added to ${playlist.name}.`);
       p.onClose();
     } catch (e) {
-      if (needsEdition(e) && p.target.editions?.length)
-        setAsking({playlist, editions: p.target.editions});
-      else setError('Couldn’t add it there.');
+      model.fail('playlist.add', e);
+      setError('Couldn’t add it there.');
     }
   };
 
@@ -75,8 +76,13 @@ export function AddToPlaylist(p: {target: AddTarget; onClose: () => void}) {
             const name = naming.trim();
             if (!name) return;
             try {
-              await add(await createPlaylist(model.api, profile.id, name, p.target.kind));
-            } catch {
+              const id = await new PlaylistWrites(queue, replica, profileId).create(
+                name,
+                p.target.kind,
+              );
+              await add({id, name});
+            } catch (e) {
+              model.fail('playlist.create', e);
               setError('Couldn’t make the playlist.');
             }
           }}

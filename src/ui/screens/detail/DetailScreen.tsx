@@ -342,7 +342,6 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
           kind: playlistKind(item.kind),
           itemId: item.id,
           editionId: editions.length > 1 ? chosen?.id : undefined,
-          editions,
         },
       });
   };

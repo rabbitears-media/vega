@@ -6,6 +6,7 @@ import {
   collectionPlace,
   fileSize,
   readCollection,
+  readEditions,
   readPerson,
   videoLine,
   type Track,
@@ -130,6 +131,40 @@ test('a star change reads the star again and nothing else of the page', async ()
   expect(draws).toBe(1);
   expect([m.episodes, m.children, m.credits]).toEqual([episodes, children, credits]);
   expect(m.episodes).toBe(episodes);
+});
+
+test('a title’s editions read from the replica as the server answers them, default first', async () => {
+  const {replica} = await model(11);
+  expect(await replica.read((db) => readEditions(db, uid(11)))).toEqual([
+    {
+      id: uid(111),
+      name: 'Standard',
+      isDefault: true,
+      runtimeMs: 6000000,
+      copies: [{mediaFileId: uid(211), quality: '1080p', width: 1920, height: 1080}],
+    },
+    {
+      id: uid(112),
+      name: 'Extended',
+      isDefault: false,
+      runtimeMs: 6000000,
+      copies: [{mediaFileId: uid(212)}],
+    },
+  ]);
+  // Two untagged cuts are named by their runtimes; one on disk is the default over one missing.
+  await poke(replica, async (db) => {
+    await db.run(`UPDATE edition SET tag = NULL, runtime_ms = 5400000 WHERE id = ${sqlId(112)}`);
+    await db.run(`UPDATE media_file SET missing_at = 1 WHERE id = ${sqlId(211)}`);
+  });
+  const [first, second] = await replica.read((db) => readEditions(db, uid(11)));
+  expect([first.name, first.isDefault, second.name, second.isDefault]).toEqual([
+    '90-minute cut',
+    true,
+    '100-minute cut',
+    false,
+  ]);
+  expect(second.copies[0].unavailable).toBe(true);
+  expect(await replica.read((db) => readEditions(db, uid(20)))).toEqual([]);
 });
 
 test('a person has their titles by name, and a collection its movies in release order', async () => {
