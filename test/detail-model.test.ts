@@ -11,7 +11,7 @@ import {
   videoLine,
   type Track,
 } from '../src/app/detail';
-import type {Replica} from '../src/sync/replica';
+import {ReplicaEmpty, type Replica} from '../src/sync/replica';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
@@ -93,10 +93,24 @@ test('a season has its show, its episodes and their states; an episode its seaso
   expect(ep.m.item?.showTitle).toBe('Orbit');
 });
 
+test('a page stays loading while there is no replica yet', async () => {
+  const replica = {read: () => Promise.reject(new ReplicaEmpty())} as unknown as Replica;
+  const m = new DetailModel({api: server.api(), replica, profileId: uid(1), itemId: uid(11)});
+  const drawn = jest.fn();
+  m.subscribe(drawn);
+  await m.load();
+  expect(m.loaded).toBe(false);
+  expect(drawn).not.toHaveBeenCalled();
+});
+
 test('a title the replica lacks is not found, and a favorite shows as one', async () => {
   const gone = await model(999);
+  const drawn = jest.fn();
+  gone.m.subscribe(drawn);
   await gone.m.load();
   expect(gone.m.item).toBeUndefined();
+  expect(gone.m.loaded).toBe(true);
+  expect(drawn).toHaveBeenCalledTimes(1);
   const {m, replica} = await model(11);
   await poke(replica, (db) =>
     db.run(

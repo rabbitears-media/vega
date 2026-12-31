@@ -461,10 +461,9 @@ export class DetailModel {
 
   /** Reads the replica, then asks the server once for the related titles. */
   async load(): Promise<void> {
-    await this.read();
-    if (!this.item) return;
+    if (!(await this.read())) return;
     this.set();
-    if (this.asked) return;
+    if (!this.item || this.asked) return;
     this.asked = true;
     await this.ask();
   }
@@ -505,7 +504,8 @@ export class DetailModel {
     this.listeners.forEach((l) => l());
   }
 
-  private async read() {
+  /** Whether the replica answered, a title it lacks included. */
+  private async read(): Promise<boolean> {
     const {replica, profileId, itemId} = this.o;
     try {
       const got = await replica.read(async (db) => {
@@ -544,7 +544,7 @@ export class DetailModel {
       });
       if (!got) {
         this.item = undefined;
-        return;
+        return true;
       }
       Object.assign(this, {
         item: got.item,
@@ -561,8 +561,10 @@ export class DetailModel {
       const ids = [itemId, ...got.episodes.map((e) => e.id), ...got.children.map((c) => c.id)];
       this.states = await readWatchStates(replica, profileId, ids);
       this.favorite = await isFavorite(replica, profileId, itemId);
+      return true;
     } catch (e) {
       if (!(e instanceof ReplicaEmpty)) throw e;
+      return false;
     }
   }
 

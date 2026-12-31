@@ -221,6 +221,12 @@ test('More opens a Watch Together whose lobby replaces Play, and Play together o
   });
 }, 30000);
 
+test('a title the replica lacks says Not available, not Loading', async () => {
+  await open(999);
+  await until(() => screen.getByText('Not available'));
+  expect(screen.queryByText('Loading…')).toBeNull();
+}, 30000);
+
 test('a movie’s rows give its audio, the video with the server’s verdict, and the file, with icon-only marks', async () => {
   const server = new FakeServer();
   server.on(`GET /items/${uid(11)}/related`, down);
