@@ -5,7 +5,7 @@ import React from 'react';
 import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useStack} from '../src/ui/nav';
 import {Stack} from '../src/ui/Shell';
 import {BASE, FakeServer, quietEvents} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
@@ -25,8 +25,8 @@ afterEach(() => fixture.remove());
 trapBack();
 
 function Pushed() {
-  const nav = useNav();
-  return <Text testID="pushed">{JSON.stringify(nav.stack.map((r) => r.name))}</Text>;
+  const stack = useStack();
+  return <Text testID="pushed">{JSON.stringify(stack.map((r) => r.name))}</Text>;
 }
 
 async function draw() {

@@ -9,7 +9,7 @@ import {remote} from '@amazon-devices/react-native-kepler';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {RemoteKeys} from '../src/ui/focus';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useNav, useStack} from '../src/ui/nav';
 import {PlayerScreen} from '../src/ui/screens/PlayerScreen';
 import {BASE, FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
@@ -44,12 +44,13 @@ jest.mock('../src/ui/screens/player/surface', () => ({VideoSurface: () => null})
 
 function Push({params}: {params: Record<string, string>}) {
   const nav = useNav();
+  const stack = useStack();
   const pushed = React.useRef(false);
   React.useEffect(() => {
     if (!pushed.current) nav.push({name: 'player'});
     pushed.current = true;
   }, [nav]);
-  return nav.stack.length ? <PlayerScreen params={params} /> : null;
+  return stack.length ? <PlayerScreen params={params} /> : null;
 }
 
 const playPause = () =>

@@ -11,7 +11,7 @@ import type {AppModel, Profile} from '../src/app/model';
 import {ActionQueue} from '../src/sync/queue';
 import type {SyncSession} from '../src/sync/session';
 import {ModelContext} from '../src/ui/model-context';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useStack} from '../src/ui/nav';
 import * as accountApp from '../src/app/account';
 import {changelog} from '../src/app/account';
 import * as account from '../src/ui/screens/account';
@@ -96,8 +96,8 @@ async function appModel(active: Profile = avery, extra: object = {}) {
 }
 
 function Pushed() {
-  const nav = useNav();
-  return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
+  const stack = useStack();
+  return <Text testID="pushed">{JSON.stringify(stack)}</Text>;
 }
 
 const mount = (model: AppModel, ui: React.ReactNode) =>

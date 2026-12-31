@@ -8,7 +8,7 @@ import type {MusicPlayer} from '../src/app/music-player';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
 import {RemoteKeys} from '../src/ui/focus';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useStack} from '../src/ui/nav';
 import * as playKeys from '../src/ui/play-key';
 import {Search} from '../src/ui/screens/library';
 import {MusicPlayerContext} from '../src/ui/screens/music/context';
@@ -56,8 +56,8 @@ const FOUND = {
 };
 
 function Pushed() {
-  const nav = useNav();
-  return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
+  const stack = useStack();
+  return <Text testID="pushed">{JSON.stringify(stack)}</Text>;
 }
 
 const draw = (replica: Replica, player?: MusicPlayer) => {

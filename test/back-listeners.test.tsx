@@ -4,7 +4,7 @@ import {act, render} from '@testing-library/react-native';
 import React, {useState} from 'react';
 import {BackHandler} from 'react-native';
 import {Shown} from '../src/ui/focus';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useNav, useStack} from '../src/ui/nav';
 import {Choices} from '../src/ui/screens/detail/parts';
 import {Panel} from '../src/ui/screens/library/Menu';
 import {pressBack, trapBack} from './support/back';
@@ -96,7 +96,7 @@ test('the navigator pops with the latest stack and leaves the root to the latest
   function Probe() {
     const nav = useNav();
     push = () => nav.push({name: 'detail'});
-    depth = nav.stack.length;
+    depth = useStack().length;
     return null;
   }
   const tree = (rootBack: () => boolean) => (

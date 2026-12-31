@@ -6,7 +6,7 @@ import {Text} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {RemoteKeys} from '../src/ui/focus';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useStack} from '../src/ui/nav';
 import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, account, poke, sqlId, uid} from './support/fixture';
@@ -33,8 +33,8 @@ const item = (n: number, title: string) => ({
 });
 
 function Pushed() {
-  const nav = useNav();
-  return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
+  const stack = useStack();
+  return <Text testID="pushed">{JSON.stringify(stack)}</Text>;
 }
 
 test('Home shows the replica’s items in the server’s rows and opens one on press', async () => {

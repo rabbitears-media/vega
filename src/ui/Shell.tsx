@@ -20,7 +20,7 @@ import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
 import {BarFocus, Focusable, FocusRow, Refocus, RemoteKeys, Shown} from './focus';
 import {useModel, useSessionModel, useStaticModel} from './model-context';
-import {NavProvider, useNav, type Route} from './nav';
+import {NavProvider, useNav, useStack, type Route} from './nav';
 import {ROUTES, TABS} from './routes';
 import {TogetherBanner} from './screens/account/together';
 import {MusicPlayerContext, useMusicPlayer, useMusicSelect} from './screens/music/context';
@@ -109,7 +109,7 @@ export function Playback({children}: {children: ReactNode}) {
 }
 
 export function Stack() {
-  const nav = useNav();
+  const stack = useStack();
   const [tab, setTab] = useState('home');
   const onBar = useRef(false);
   // The banner leaving with focus hands it to the shown tab, then to the tab's screen.
@@ -124,7 +124,7 @@ export function Stack() {
   const [roots, setRoots] = useState<Record<string, number>>({});
   const kinds = useLibraryKinds();
   const tabs = TABS.filter((t) => !t.library || kinds?.has(t.library));
-  const top = nav.stack[nav.stack.length - 1];
+  const top = stack[stack.length - 1];
   const shown = tabs.find((t) => t.key === tab) ?? tabs[0];
   const bump = (key: string) => setRefocus((r) => ({...r, [key]: (r[key] ?? 0) + 1}));
   useReady(!top && `tab ${shown.key}`);
@@ -180,8 +180,8 @@ export function Stack() {
             ))}
         </BarFocus.Provider>
       </View>
-      {nav.stack.map((route, i) => {
-        const under = i < nav.stack.length - 1;
+      {stack.map((route, i) => {
+        const under = i < stack.length - 1;
         // The player and Now playing pop the stack as their playback ends, or the player's is
         // hidden, which under another screen would pop that one: covered, each goes, and Back
         // mounts it afresh.

@@ -8,7 +8,7 @@ import type {AppModel} from '../src/app/model';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
 import {RemoteKeys} from '../src/ui/focus';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useStack} from '../src/ui/nav';
 import {Library} from '../src/ui/screens/library';
 import {BASE} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
@@ -30,8 +30,8 @@ beforeEach(() => {
 afterEach(() => fixture.remove());
 
 function Pushed() {
-  const nav = useNav();
-  return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
+  const stack = useStack();
+  return <Text testID="pushed">{JSON.stringify(stack)}</Text>;
 }
 
 const draw = (replica: Replica, kind = 'movies', profileKind = 'adult') => {

@@ -9,14 +9,17 @@ export interface Route {
 }
 
 interface Nav {
-  stack: Route[];
   push(route: Route): void;
   pop(): void;
 }
 
-const NavContext = createContext<Nav>({stack: [], push: () => {}, pop: () => {}});
+// The actions never change, so only the shell's Stack, which reads the stack, draws again on a
+// push or pop.
+const NavContext = createContext<Nav>({push: () => {}, pop: () => {}});
+const StackContext = createContext<Route[]>([]);
 
 export const useNav = () => useContext(NavContext);
+export const useStack = () => useContext(StackContext);
 
 /** Holds the stack; Back with nothing pushed is left to onRootBack, then the system. */
 export function NavProvider(p: {children: React.ReactNode; onRootBack?: () => boolean}) {
@@ -35,6 +38,10 @@ export function NavProvider(p: {children: React.ReactNode; onRootBack?: () => bo
     const sub = BackHandler.addEventListener('hardwareBackPress', back);
     return () => sub.remove();
   }, [back]);
-  const nav = useMemo(() => ({stack, push, pop}), [stack, push, pop]);
-  return <NavContext.Provider value={nav}>{p.children}</NavContext.Provider>;
+  const nav = useMemo(() => ({push, pop}), [push, pop]);
+  return (
+    <NavContext.Provider value={nav}>
+      <StackContext.Provider value={stack}>{p.children}</StackContext.Provider>
+    </NavContext.Provider>
+  );
 }

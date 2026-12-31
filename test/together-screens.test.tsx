@@ -12,7 +12,7 @@ import {remote} from '@amazon-devices/react-native-kepler';
 import {RemoteKeys, Shown} from '../src/ui/focus';
 import {Icon} from '../src/ui/icon';
 import {ModelContext} from '../src/ui/model-context';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useStack} from '../src/ui/nav';
 import {
   LeaveDialog,
   TogetherActions,
@@ -86,8 +86,8 @@ const model = {
 };
 
 function Pushed() {
-  const nav = useNav();
-  return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
+  const stack = useStack();
+  return <Text testID="pushed">{JSON.stringify(stack)}</Text>;
 }
 
 const wrap = (ui: React.ReactNode) => (

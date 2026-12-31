@@ -10,7 +10,7 @@ import {appState} from '@amazon-devices/react-native-kepler';
 import type {AppModel} from '../src/app/model';
 import {Root} from '../src/ui/App';
 import {ModelContext} from '../src/ui/model-context';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useNav, useStack} from '../src/ui/nav';
 import {PlayerScreen} from '../src/ui/screens/PlayerScreen';
 import {BASE, FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
@@ -62,18 +62,19 @@ jest.mock('../src/ui/screens/player/parts', () => {
 });
 
 function Stack() {
-  const nav = useNav();
-  return <Text testID="stack">{nav.stack.map((r) => r.name).join(',')}</Text>;
+  const stack = useStack();
+  return <Text testID="stack">{stack.map((r) => r.name).join(',')}</Text>;
 }
 
 function Push({params = {id: uid(11), startMs: '0'}}: {params?: Record<string, string>}) {
   const nav = useNav();
+  const stack = useStack();
   const pushed = React.useRef(false);
   React.useEffect(() => {
     if (!pushed.current) nav.push({name: 'player'});
     pushed.current = true;
   }, [nav]);
-  const top = nav.stack[nav.stack.length - 1];
+  const top = stack[stack.length - 1];
   return top ? <PlayerScreen params={params} /> : null;
 }
 

@@ -8,7 +8,7 @@ import {MusicPlayer} from '../src/app/music-player';
 import {ActionQueue} from '../src/sync/queue';
 import {RemoteKeys} from '../src/ui/focus';
 import {ModelContext} from '../src/ui/model-context';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useNav, useStack} from '../src/ui/nav';
 import {Album, Artist, Music, NowPlaying} from '../src/ui/screens/music';
 import {Playlist, PlaylistTiles} from '../src/ui/screens/lists';
 import {Search} from '../src/ui/screens/library';
@@ -93,6 +93,7 @@ const SCREENS: Record<string, React.ComponentType<{params: Record<string, string
  */
 function Stack({open}: {open?: {name: string; params?: Record<string, string>}}) {
   const nav = useNav();
+  const stack = useStack();
   const opened = React.useRef(false);
   React.useEffect(() => {
     if (open && !opened.current) {
@@ -100,7 +101,7 @@ function Stack({open}: {open?: {name: string; params?: Record<string, string>}})
       nav.push(open);
     }
   });
-  const top = nav.stack[nav.stack.length - 1];
+  const top = stack[stack.length - 1];
   const Screen = top && SCREENS[top.name];
   return (
     <>

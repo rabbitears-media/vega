@@ -11,7 +11,7 @@ import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {ModelContext} from '../src/ui/model-context';
 import {RemoteKeys} from '../src/ui/focus';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useStack} from '../src/ui/nav';
 import {MusicPlayerContext} from '../src/ui/screens/music/context';
 import {Occasion, Playlist, PlaylistTiles, Station, StationTiles} from '../src/ui/screens/lists';
 import {household} from './lists-support';
@@ -31,8 +31,8 @@ let replica: Replica;
 const failures: unknown[] = [];
 
 function Pushed() {
-  const nav = useNav();
-  return <Text testID="pushed">{JSON.stringify(nav.stack)}</Text>;
+  const stack = useStack();
+  return <Text testID="pushed">{JSON.stringify(stack)}</Text>;
 }
 const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
 

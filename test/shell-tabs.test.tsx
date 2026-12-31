@@ -5,7 +5,7 @@ import React from 'react';
 import {ProfileMemory} from '../src/app/account';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
-import {NavProvider, useNav} from '../src/ui/nav';
+import {NavProvider, useNav, useStack, type Route} from '../src/ui/nav';
 import {Stack} from '../src/ui/Shell';
 import {BASE, FakeServer, quietEvents} from './support/fake-server';
 import {Fixture, uid} from './support/fixture';
@@ -33,8 +33,10 @@ const shown = (tab: string) =>
 const press = (tab: string) => act(async () => fireEvent.press(screen.getByTestId(`tab-${tab}`)));
 
 let nav: ReturnType<typeof useNav>;
+let stack: Route[];
 function Grab() {
   nav = useNav();
+  stack = useStack();
   return null;
 }
 
@@ -122,7 +124,7 @@ test('a title opened, Back, then the tab pressed again leaves the title unfocuse
   const asked = askedFocus();
   const tile = () => screen.getByLabelText('PG Movie');
   await act(async () => fireEvent.press(tile()));
-  expect(nav.stack).toEqual([{name: 'detail', params: {id: uid(2)}}]);
+  expect(stack).toEqual([{name: 'detail', params: {id: uid(2)}}]);
   asked.length = 0;
   await act(async () => pressBack());
   expect(asked).toEqual([]);
@@ -141,7 +143,7 @@ test('the player opened over a tab leaves the tabs built', async () => {
   const tv = await screen.findByText('5 shows', {}, wait);
   await act(async () => nav.push({name: 'player', params: {id: uid(2)}}));
   expect(screen.queryByText('5 shows')).toBeNull();
-  await act(async () => nav.stack.length && pressBack());
+  await act(async () => stack.length && pressBack());
   expect(screen.getByText('5 shows')).toBe(tv);
   await shown('movies');
   expect(screen.getByText('9 movies')).toBe(movies);
@@ -174,7 +176,7 @@ test('the Watch Together banner is one across pushes: a dismissal holds and noth
   expect(listed()).toBe(1);
   // Over the player there is none; back from it, it lists once more, the dismissal still held.
   await act(async () => nav.push({name: 'player', params: {id: uid(2)}}));
-  await act(async () => nav.stack.length && pressBack());
+  await act(async () => stack.length && pressBack());
   await act(() => new Promise((r) => setTimeout(r, 100)));
   expect(screen.queryByTestId('together-banner')).toBeNull();
   expect(listed()).toBe(2);
