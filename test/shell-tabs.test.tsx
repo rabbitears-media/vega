@@ -2,6 +2,7 @@
 // press on the shown tab returns it to its first view, and Movies and TV keep their own.
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import {ProfileMemory} from '../src/app/account';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
@@ -55,6 +56,7 @@ async function draw(together: unknown[] = []) {
     subscribe: () => () => {},
     fail: () => {},
     storage: {get: () => undefined, set: () => {}},
+    memory: new ProfileMemory({get: () => undefined, set: () => {}}),
   } as unknown as AppModel;
   render(
     <ModelContext.Provider value={model}>
