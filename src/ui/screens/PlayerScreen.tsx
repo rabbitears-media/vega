@@ -49,7 +49,7 @@ import {FocusRow, Shown} from '../focus';
 import {useReady} from '../ready';
 
 /** Controls fade this long after the last press while playing. */
-const IDLE_MS = 5000;
+const IDLE_MS = 3000;
 
 type Popup = 'quality' | 'subtitles' | undefined;
 

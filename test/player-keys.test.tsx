@@ -162,6 +162,14 @@ test('Play/Pause on a station shows the controls and does not pause', async () =
   await act(settle);
 }, 30000);
 
+test('the controls fade 3 s after the last key, as on the other TV clients', async () => {
+  const {view} = await play(undefined, {station: uid(80)});
+  await act(() => new Promise((r) => setTimeout(r, 3400)));
+  expect(overlay()).toBe(false);
+  view.unmount();
+  await act(settle);
+}, 30000);
+
 test('the player’s key handler stays registered as the screen draws again', async () => {
   const {view} = await play();
   const before = mockHanded.size;
