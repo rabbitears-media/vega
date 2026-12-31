@@ -26,6 +26,8 @@ export interface OutputEvent {
   state: OutputState;
   /** The platform's own words when state is failed. */
   reason?: string;
+  /** When state is buffering: the wait is one Telemetry's stallCount counts. */
+  stall?: boolean;
 }
 
 /** What the player reports every ten seconds as throughput telemetry. */

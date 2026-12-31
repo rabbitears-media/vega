@@ -127,6 +127,8 @@ test('a later load fails again, and an error once playing is reported', async ()
 
 test('a wait once the picture has played counts as a stall, across loads; a seek’s wait does not', async () => {
   const {output} = setup();
+  const waits: (boolean | undefined)[] = [];
+  output.subscribe((e) => e.state === 'buffering' && waits.push(e.stall));
   await output.load(file('good.mkv'));
   elements[0].fire('waiting');
   expect(output.telemetry().stallCount).toBe(0);
@@ -135,6 +137,7 @@ test('a wait once the picture has played counts as a stall, across loads; a seek
   elements[0].seeking = true;
   elements[0].fire('waiting');
   expect(output.telemetry().stallCount).toBe(1);
+  expect(waits).toEqual([false, true, false]);
   await output.load(file('good.mkv'));
   elements[1].fire('waiting');
   elements[1].fire('playing');

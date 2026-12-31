@@ -675,6 +675,27 @@ test('the picture rolls once the player plays, and not while it waits for data',
   c.close();
 });
 
+test('only a wait the output calls a stall posts a stall event, not a seek’s', async () => {
+  const {server, output, c} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`POST /playback/sessions/${uid(201)}/events`, () => ({status: 204}));
+  await c.open();
+  await settle();
+  output.emit('playing');
+  output.position = 30_000;
+  output.emit('buffering');
+  await settle();
+  expect(body(server, 'POST', `/playback/sessions/${uid(201)}/events`)).toEqual([]);
+  output.emit('playing');
+  output.emit('buffering', undefined, true);
+  await settle();
+  expect(body(server, 'POST', `/playback/sessions/${uid(201)}/events`)).toEqual([
+    {kind: 'stall', positionMs: 30_000},
+  ]);
+  c.close();
+});
+
 test('the playhead is read for the views showing it only while the picture plays', async () => {
   jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
   const {server, output, c} = setup({});

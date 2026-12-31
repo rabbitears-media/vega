@@ -178,7 +178,7 @@ export class PlayerController {
     this.start = startOf(o.params, o.profile.id, this.snap);
     if (o.params.subtitle) this.subtitle = o.params.subtitle;
     this.fetchText = o.fetchText ?? ((url) => fetch(url).then((r) => r.text()));
-    this.off = o.output.subscribe((e) => this.heard(e.state, e.reason));
+    this.off = o.output.subscribe((e) => this.heard(e.state, e.reason, e.stall));
   }
 
   subscribe(listener: () => void): () => void {
@@ -514,7 +514,7 @@ export class PlayerController {
     return this.played && !this.buffering;
   }
 
-  private heard(state: OutputState, reason?: string) {
+  private heard(state: OutputState, reason?: string, stall?: boolean) {
     if (this.stopped) return;
     if (state === 'playing') this.played = true;
     this.buffering = state === 'buffering';
@@ -525,8 +525,7 @@ export class PlayerController {
       this.pauseReported = false;
       this.bg(this.resumed());
     }
-    if (state === 'buffering' && this.played && this.session)
-      this.bg(this.session.stalled(this.o.output.positionMs()));
+    if (stall && this.session) this.bg(this.session.stalled(this.o.output.positionMs()));
     if (state === 'failed') this.bg(this.failed(reason ?? 'The player failed.'));
     if (state === 'ended') this.bg(this.ended());
     this.sync?.ready();

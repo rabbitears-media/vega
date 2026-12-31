@@ -100,14 +100,16 @@ export class W3cOutput implements Output {
         el.addEventListener(type, () => mine() && this.emit(state));
       on('playing', 'playing');
       on('pause', 'paused');
-      on('waiting', 'buffering');
       on('ended', 'ended');
       let played = false;
       el.addEventListener('playing', () => {
         played = true;
       });
       el.addEventListener('waiting', () => {
-        if (mine() && played && !el.seeking) this.stalls++;
+        if (!mine()) return;
+        const stall = played && !el.seeking;
+        if (stall) this.stalls++;
+        this.emit('buffering', undefined, stall);
       });
       el.addEventListener('error', () => {
         const e = el.error as {code?: number; message?: string} | null;
@@ -232,8 +234,8 @@ export class W3cOutput implements Output {
     await settled(el.deinitialize());
   }
 
-  private emit(state: OutputState, reason?: string) {
-    this.listeners.forEach((l) => l({state, reason}));
+  private emit(state: OutputState, reason?: string, stall?: boolean) {
+    this.listeners.forEach((l) => l({state, reason, stall}));
   }
 }
 

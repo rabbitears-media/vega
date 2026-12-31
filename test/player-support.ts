@@ -53,8 +53,8 @@ export class FakeOutput implements Output {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
   }
-  emit(state: OutputState, reason?: string) {
-    this.listeners.forEach((l) => l({state, reason}));
+  emit(state: OutputState, reason?: string, stall?: boolean) {
+    this.listeners.forEach((l) => l({state, reason, stall}));
   }
 }
 
