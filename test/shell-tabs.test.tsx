@@ -115,24 +115,42 @@ test('a tab shown again, or uncovered by Back, is drawn at once without reading 
   expect(read).not.toHaveBeenCalled();
 });
 
-// Back leaves focus to the platform: the uncovered grid asks for none. A second press on the tab
-// starts it again at its top, with no title opened before taking focus.
+// Back asks the title opened for focus. A second press on the tab starts it again at its top, with
+// no title opened before taking focus.
 test('a title opened, Back, then the tab pressed again leaves the title unfocused', async () => {
   await draw();
   await shown('movies');
   await screen.findByText('9 movies', {}, wait);
   const asked = askedFocus();
   const tile = () => screen.getByLabelText('PG Movie');
+  await act(async () => fireEvent(tile(), 'focus'));
   await act(async () => fireEvent.press(tile()));
   expect(stack).toEqual([{name: 'detail', params: {id: uid(2)}}]);
   asked.length = 0;
   await act(async () => pressBack());
-  expect(asked).toEqual([]);
+  expect(asked).toEqual(['PG Movie']);
   expect(tile().props.hasTVPreferredFocus).toBe(false);
+  asked.length = 0;
   await press('movies');
   await screen.findByText('9 movies', {}, wait);
   expect(asked).not.toContain('PG Movie');
   expect(tile().props.hasTVPreferredFocus).toBe(false);
+});
+
+// As a pushed page's: Sort, preferred once its menu closed, asks only where nothing took focus.
+test('Back to a tab asks the title the user opened, not the control the tab prefers', async () => {
+  await draw();
+  await shown('movies');
+  await screen.findByText('9 movies', {}, wait);
+  fireEvent.press(screen.getByTestId('library-sort'));
+  await act(async () => fireEvent.press(screen.getByLabelText('Reverse order')));
+  const asked = askedFocus();
+  const tile = screen.getByLabelText('PG Movie');
+  await act(async () => fireEvent(tile, 'focus'));
+  await act(async () => fireEvent.press(tile));
+  asked.length = 0;
+  await act(async () => pressBack());
+  expect(asked).toEqual(['PG Movie']);
 });
 
 test('the player opened over a tab leaves the tabs built', async () => {

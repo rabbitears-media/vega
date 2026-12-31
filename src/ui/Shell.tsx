@@ -211,7 +211,8 @@ function musicKey(player: MusicPlayer | undefined, key: string) {
 
 /**
  * A tab's screen, kept while hidden; only the shown one takes the remote's keys, and is shown
- * while what holds the shell is. Drawn again only when its own props or Shown change.
+ * while what holds the shell is. Sent focus again, as a Page is, to the control last focused.
+ * Drawn again only when its own props or Shown change.
  */
 const TabPage = memo(function TabPage(p: {
   tab: (typeof TABS)[number];
@@ -223,13 +224,16 @@ const TabPage = memo(function TabPage(p: {
   const Current = p.tab.screen;
   const views = useMemo(() => ({tab: p.tab.key, kept: p.kept}), [p.tab.key, p.kept]);
   const outer = useContext(Shown);
+  const resume = useRef<unknown>(undefined);
   return (
     <View style={[styles.page, p.hidden && styles.gone]}>
       <Shown.Provider value={outer && p.shown}>
         <Refocus.Provider value={p.refocus}>
-          <TabViewsContext.Provider value={views}>
-            <Current params={{kind: p.tab.library ?? ''}} />
-          </TabViewsContext.Provider>
+          <Resume.Provider value={resume}>
+            <TabViewsContext.Provider value={views}>
+              <Current params={{kind: p.tab.library ?? ''}} />
+            </TabViewsContext.Provider>
+          </Resume.Provider>
         </Refocus.Provider>
       </Shown.Provider>
     </View>

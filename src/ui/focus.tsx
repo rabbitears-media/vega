@@ -68,8 +68,8 @@ export const Refocus = createContext(0);
 export const Shown = createContext(true);
 
 /**
- * The Focusable that last took focus under a pushed page. Back then asks that one for focus, not
- * the preferred control, which only a page where nothing took focus falls back on.
+ * The Focusable that last took focus under a pushed page or a tab. Back then asks that one for
+ * focus, not the preferred control, which only a page where nothing took focus falls back on.
  */
 export const Resume = createContext<{current?: unknown} | undefined>(undefined);
 
