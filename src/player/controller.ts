@@ -99,8 +99,8 @@ interface SharedTogether {
 }
 
 const REPORT_MS = 10_000;
-/** How often the player looks for a segment at the playhead. */
-const SEGMENT_MS = 250;
+/** How often the playhead is read while the picture plays: for a segment there, and the views showing it. */
+const PLAYHEAD_MS = 250;
 /** setTimeout's longest wait; a later instant is read again when the station is next tuned. */
 const MAX_TIMER = 2 ** 31 - 1;
 
@@ -142,7 +142,8 @@ export class PlayerController {
   private reporter: ReturnType<typeof setInterval> | undefined;
   /** One playback's segments, read with its file; a restart is the same playback. */
   private skips: Skips | undefined;
-  private segmentClock: ReturnType<typeof setInterval> | undefined;
+  private playhead: ReturnType<typeof setInterval> | undefined;
+  private watchers = new Set<() => void>();
   private fileDurationMs: number | undefined;
   private wake: ReturnType<typeof setTimeout> | undefined;
   private onNow: OnAir | undefined;
@@ -193,6 +194,21 @@ export class PlayerController {
   /** The cue on screen at positionMs. */
   cue(positionMs: number): string | undefined {
     return this.subtitle === 'off' ? undefined : cueAt(this.cues, positionMs);
+  }
+
+  /** The chosen subtitles have cues to show. */
+  get captioned(): boolean {
+    return this.subtitle !== 'off' && this.cues.length > 0;
+  }
+
+  /** Calls listener each time the playhead is read, which is only while the picture plays. */
+  onPlayhead(listener: () => void): () => void {
+    this.watchers.add(listener);
+    this.clock();
+    return () => {
+      this.watchers.delete(listener);
+      this.clock();
+    };
   }
 
   async open() {
@@ -309,7 +325,7 @@ export class PlayerController {
     this.stopped = true;
     this.phase = 'closed';
     clearTimeout(this.wake);
-    clearInterval(this.segmentClock);
+    this.clock();
     this.offLive?.();
     this.answered?.(undefined);
     // Silent at once; the server hears of it after.
@@ -344,7 +360,6 @@ export class PlayerController {
     await this.load(stream, !!this.together);
     if (this.stopped) return;
     this.reporter ??= setInterval(() => this.bg(this.tick()), REPORT_MS);
-    this.segmentClock ??= setInterval(() => this.atSegment(), SEGMENT_MS);
     if (this.together) this.follow();
     this.bg(this.loadTracks(stream));
   }
@@ -370,6 +385,7 @@ export class PlayerController {
       paused,
     );
     if (this.stream === stream) this.loaded = true;
+    this.clock();
     await this.loadCues();
   }
 
@@ -385,11 +401,12 @@ export class PlayerController {
     this.chapters = chapterList(file?.chapters ?? []);
     this.fileDurationMs = file?.durationMs;
     // Read as the player meets each, so a change of mode applies at once.
-    this.skips ??= new Skips(
-      file?.segments ?? [],
-      (kind) => skipMode(this.o.profile, kind),
-      () => !!this.together,
-    );
+    if (file?.segments?.length)
+      this.skips ??= new Skips(
+        file.segments,
+        (kind) => skipMode(this.o.profile, kind),
+        () => !!this.together,
+      );
     this.changed();
   }
 
@@ -555,10 +572,9 @@ export class PlayerController {
   private async endSession(at = this.phase === 'playing' ? this.o.output.positionMs() : undefined) {
     clearInterval(this.reporter);
     this.reporter = undefined;
-    clearInterval(this.segmentClock);
-    this.segmentClock = undefined;
     const s = this.session;
     this.session = undefined;
+    this.clock();
     if (!s?.stream) return;
     await s.end(s.station ? undefined : at).catch((e) => this.o.report?.('player.end', e));
   }
@@ -787,9 +803,8 @@ export class PlayerController {
   private async moved(sessionId: string) {
     clearInterval(this.reporter);
     this.reporter = undefined;
-    clearInterval(this.segmentClock);
-    this.segmentClock = undefined;
     this.session = undefined;
+    this.clock();
     const to = await ok(
       this.o.api.GET('/playback/sessions/{sessionId}', {params: {path: {sessionId}}}),
     ).then(
@@ -843,7 +858,11 @@ export class PlayerController {
       ms: () => out.positionMs(),
       play: () => out.play(),
       pause: () => out.pause(),
-      seek: (ms) => out.seek(ms),
+      seek: (ms) => {
+        out.seek(ms);
+        // Paused, the views showing the playhead are drawn again only on a change.
+        this.changed();
+      },
       transcoding: () => this.stream?.entry.videoAction === 'convert',
       jumped: (ms, drift) => this.bg(this.session?.syncJumped(ms, drift)),
       loaded: () =>
@@ -879,7 +898,30 @@ export class PlayerController {
     p?.catch((e) => this.o.report?.('player', e));
   }
 
+  /**
+   * Reads the playhead only while the picture plays and a segment or a view needs it. Every
+   * change to what decides that calls this, through changed() or directly.
+   */
+  private clock() {
+    const on =
+      !this.stopped &&
+      this.phase === 'playing' &&
+      !!this.session &&
+      this.loaded &&
+      !this.o.output.paused() &&
+      (!!this.skips || this.watchers.size > 0);
+    if (!on) {
+      clearInterval(this.playhead);
+      this.playhead = undefined;
+    } else
+      this.playhead ??= setInterval(() => {
+        this.atSegment();
+        this.watchers.forEach((w) => w());
+      }, PLAYHEAD_MS);
+  }
+
   private changed() {
+    this.clock();
     this.listeners.forEach((l) => l());
   }
 }

@@ -475,6 +475,44 @@ test('the picture rolls once the player plays, and not while it waits for data',
   c.close();
 });
 
+test('the playhead is read for the views showing it only while the picture plays', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
+  const {server, output, c} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on('GET /events', () => new Promise(() => {}));
+  let reads = 0;
+  const read = async () => {
+    reads = 0;
+    jest.advanceTimersByTime(1000);
+    await settle();
+    return reads;
+  };
+  const release = holdLoad(output);
+  const opened = c.open();
+  const off = c.onPlayhead(() => reads++);
+  await settle();
+  expect(await read()).toBe(0);
+  release();
+  await opened;
+  await settle();
+  expect(await read()).toBe(4);
+  c.togglePlay();
+  output.emit('paused');
+  expect(await read()).toBe(0);
+  c.togglePlay();
+  output.emit('playing');
+  expect(await read()).toBe(4);
+  // With no segments in the file, the clock runs only for a view.
+  const running = jest.getTimerCount();
+  off();
+  expect(jest.getTimerCount()).toBe(running - 1);
+  expect(await read()).toBe(0);
+  c.onPlayhead(() => reads++);
+  await c.close();
+  expect(await read()).toBe(0);
+});
+
 test('a Shuffle plays its own next row, never the server’s', async () => {
   const {server, output, c} = setup({run: [uid(11), uid(14), uid(12)].join(',')});
   server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
@@ -1196,6 +1234,21 @@ test('auto skips a segment once by itself; one the viewer seeks into shows its S
   await c.close();
 });
 
+test('a paused player looks for no segment until it plays', async () => {
+  const s = await segmented([INTRO], {introSkip: 'auto'});
+  await playTo(s, 90_000);
+  s.c.togglePlay();
+  s.output.emit('paused');
+  await playTo(s, 5_000);
+  expect(s.c.segment).toBeUndefined();
+  expect(s.output.seeks).toEqual([]);
+  s.c.togglePlay();
+  s.output.emit('playing');
+  await playTo(s, 5_000);
+  expect(s.output.seeks).toEqual([60_000]);
+  await s.c.close();
+});
+
 test('off shows nothing and skips nothing, each kind by its own setting', async () => {
   const s = await segmented([INTRO, MIDDLE], {introSkip: 'off'});
   await playTo(s, 5_000);
@@ -1258,6 +1311,9 @@ test('in a Watch Together auto shows the Skip control instead, and a skip moves 
   s.server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
   await s.c.open();
   await settle();
+  // Loaded held, it plays as the shared state starts it.
+  s.output.play();
+  s.output.emit('playing');
   await playTo(s, 3_550_000);
   expect(s.output.seeks).toEqual([]);
   expect(s.c.segment).toMatchObject({kind: 'credits'});

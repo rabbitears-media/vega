@@ -16,6 +16,19 @@ import {uid} from './support/fixture';
 import {FakeOutput, item, settle, stream} from './player-support';
 
 const outputs: FakeOutput[] = [];
+/** Each key handler handed to the platform as the screen draws; Kepler registers each new one again. */
+const mockHanded = new Set<unknown>();
+
+jest.mock('@amazon-devices/react-native-kepler', () => {
+  const kepler = jest.requireActual('./__mocks__/react-native-kepler');
+  return {
+    ...kepler,
+    useTVEventHandler: (h: unknown) => {
+      mockHanded.add(h);
+      return kepler.useTVEventHandler(h);
+    },
+  };
+});
 
 jest.mock('../src/player/w3c', () => ({
   W3cOutput: class {
@@ -145,6 +158,34 @@ test('Play/Pause on a station shows the controls and does not pause', async () =
   expect(pause.props['aria-disabled']).toBe(true);
   expect(StyleSheet.flatten(pause.props.style).opacity).toBeLessThan(0.5);
   expect(screen.queryAllByRole('button').some((b) => b === pause)).toBe(false);
+  view.unmount();
+  await act(settle);
+}, 30000);
+
+test('the player’s key handler stays registered as the screen draws again', async () => {
+  const {view} = await play();
+  const before = mockHanded.size;
+  act(() => remote({eventType: 'left', eventKeyAction: 0}));
+  act(() => remote({eventType: 'left', eventKeyAction: 1}));
+  fireEvent.press(screen.getByTestId('seek-bar'));
+  act(() => outputs[0].emit('playing'));
+  expect(mockHanded.size).toBe(before);
+  view.unmount();
+  await act(settle);
+}, 30000);
+
+test('Next up’s countdown leaves Play now’s key handler registered', async () => {
+  const {server, view} = await play({itemId: uid(12), kind: 'movie', title: 'Movie 12'});
+  server.on(`PUT /profiles/${uid(1)}/preferences`, () => ({body: {}}));
+  act(() => outputs[0].emit('ended'));
+  expect(await screen.findByText('Next up: Movie 12')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Autoplay: Off'));
+  fireEvent(screen.getByLabelText('Play now'), 'focus');
+  expect(await screen.findByText('Plays in 10s')).toBeTruthy();
+  mockHanded.clear();
+  await act(() => new Promise((r) => setTimeout(r, 2200)));
+  expect(screen.getByText('Plays in 8s')).toBeTruthy();
+  expect(mockHanded.size).toBe(0);
   view.unmount();
   await act(settle);
 }, 30000);

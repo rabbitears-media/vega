@@ -6,7 +6,7 @@
 import {useTVEventHandler, type HWEvent} from '@amazon-devices/react-native-kepler';
 import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {SKIP_LABEL} from '@rabbit-ears/core/segments';
-import React, {useCallback, useEffect, useReducer, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useReducer, useRef, useState, type ReactNode} from 'react';
 import {BackHandler, Text, View} from 'react-native';
 import {savePreferences} from '../../app/account';
 import {takeHandoff} from '../../app/lists-stations';
@@ -84,11 +84,8 @@ export function PlayerScreen({params}: {params: Params}) {
   useEffect(() => {
     const off = c.subscribe(redraw);
     c.open();
-    // The picture's clock: position and cues move between the controller's changes.
-    const tick = setInterval(redraw, 250);
     return () => {
       off();
-      clearInterval(tick);
       c.close();
     };
   }, [c]);
@@ -207,7 +204,7 @@ export function PlayerScreen({params}: {params: Params}) {
     c.phase === 'playing' && target === undefined && !strip && !popup && !c.upNext && !leaving
       ? c.segment
       : undefined;
-  useTVEventHandler((e: HWEvent) => {
+  const key = (e: HWEvent) => {
     if (e.eventKeyAction === 1) {
       if (held.current?.key === e.eventType) release();
       return;
@@ -236,10 +233,12 @@ export function PlayerScreen({params}: {params: Params}) {
         if (onBar.current && c.chapters.length && target === undefined && !c.live) setStrip(true);
         return;
     }
-  });
+  };
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  // Kepler registers a new handler with the platform again; this one never changes.
+  useTVEventHandler(useCallback((e: HWEvent) => keyRef.current(e), []));
 
-  const position = c.positionMs;
-  const cue = c.cue(position);
   const stream = c.stream;
   useReady(
     c.phase === 'playing' && c.rolling && (output.paused() ? 'player paused' : 'player playing'),
@@ -253,11 +252,16 @@ export function PlayerScreen({params}: {params: Params}) {
   return (
     <View style={styles.screen}>
       <VideoSurface output={output} />
-      {cue ? (
-        <Text style={[styles.cue, controls ? styles.cueHigh : styles.cueLow]} testID="cue">
-          {cue}
-        </Text>
-      ) : null}
+      <Playhead c={c} on={c.captioned}>
+        {(ms) => {
+          const cue = c.cue(ms);
+          return cue ? (
+            <Text style={[styles.cue, controls ? styles.cueHigh : styles.cueLow]} testID="cue">
+              {cue}
+            </Text>
+          ) : null;
+        }}
+      </Playhead>
       {c.phase === 'starting' ? (
         <View style={styles.center}>
           <Text style={styles.sub}>Loading…</Text>
@@ -309,9 +313,13 @@ export function PlayerScreen({params}: {params: Params}) {
                     </Text>
                   ) : null}
                   {chapters.length && !strip ? (
-                    <Text style={styles.line} numberOfLines={1}>
-                      {chapterLine(chapters, position)}
-                    </Text>
+                    <Playhead c={c} on={!!controls}>
+                      {(ms) => (
+                        <Text style={styles.line} numberOfLines={1}>
+                          {chapterLine(chapters, ms)}
+                        </Text>
+                      )}
+                    </Playhead>
                   ) : null}
                 </View>
                 {strip ? null : (
@@ -344,35 +352,43 @@ export function PlayerScreen({params}: {params: Params}) {
               </View>
             ) : null}
             {segment ? <SkipGap /> : null}
-            <SeekBar
-              positionMs={position}
-              durationMs={c.durationMs}
-              targetMs={target}
-              scan={scan}
-              live={c.live}
-              preferred={!!controls && !popup && !strip}
-              marks={chapters.map((ch) => ch.startMs)}
-              preview={
-                target === undefined
-                  ? undefined
-                  : {
-                      uri: frame(target),
-                      chapter: chapters.length ? chapterLine(chapters, target) : undefined,
-                    }
-              }
-              onFocus={() => (onBar.current = true)}
-              onPress={commit}
-            />
+            <Playhead c={c} on={!!controls && !c.live}>
+              {(ms) => (
+                <SeekBar
+                  positionMs={ms}
+                  durationMs={c.durationMs}
+                  targetMs={target}
+                  scan={scan}
+                  live={c.live}
+                  preferred={!!controls && !popup && !strip}
+                  marks={chapters.map((ch) => ch.startMs)}
+                  preview={
+                    target === undefined
+                      ? undefined
+                      : {
+                          uri: frame(target),
+                          chapter: chapters.length ? chapterLine(chapters, target) : undefined,
+                        }
+                  }
+                  onFocus={() => (onBar.current = true)}
+                  onPress={commit}
+                />
+              )}
+            </Playhead>
             {strip ? (
-              <ChapterStrip
-                chapters={chapters}
-                playing={chapterAt(chapters, position)}
-                frame={(ms) => frame(ms + 1000)}
-                play={(ms) => {
-                  setStrip(false);
-                  c.seek(ms);
-                }}
-              />
+              <Playhead c={c} on>
+                {(ms) => (
+                  <ChapterStrip
+                    chapters={chapters}
+                    playing={chapterAt(chapters, ms)}
+                    frame={(f) => frame(f + 1000)}
+                    play={(f) => {
+                      setStrip(false);
+                      c.seek(f);
+                    }}
+                  />
+                )}
+              </Playhead>
             ) : null}
           </View>
         </View>
@@ -432,4 +448,16 @@ export function PlayerScreen({params}: {params: Params}) {
       ) : null}
     </View>
   );
+}
+
+/** What shows the playhead, drawn again as it moves while `on`; still while it stands. */
+function Playhead(p: {
+  c: PlayerController;
+  on: boolean;
+  children: (positionMs: number) => ReactNode;
+}) {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const {c, on} = p;
+  useEffect(() => (on ? c.onPlayhead(redraw) : undefined), [c, on]);
+  return <>{p.children(c.positionMs)}</>;
 }

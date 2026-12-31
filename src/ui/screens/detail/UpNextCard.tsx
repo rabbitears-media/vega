@@ -22,6 +22,29 @@ interface UpNextCardProps {
 }
 
 export function UpNextCard(p: UpNextCardProps) {
+  return (
+    <View style={styles.card}>
+      <Text numberOfLines={2} style={styles.title}>{`${NEXT_UP}: ${p.title}`}</Text>
+      {p.line ? (
+        <Text numberOfLines={1} style={styles.line}>
+          {p.line}
+        </Text>
+      ) : null}
+      <Countdown autoplay={p.autoplay} play={p.play} wait={p.wait} />
+      <FocusRow style={styles.row}>
+        <Button preferred playKey title="Play now" onPress={p.play} />
+        <Button title="Cancel" onPress={p.cancel} />
+        <Button
+          title={p.autoplay ? 'Autoplay: On' : 'Autoplay: Off'}
+          onPress={() => p.onAutoplay(!p.autoplay)}
+        />
+      </FocusRow>
+    </View>
+  );
+}
+
+/** "Plays in 10s", a second at a time while autoplay is on; alone drawn again each second. */
+function Countdown(p: Pick<UpNextCardProps, 'autoplay' | 'play' | 'wait'>) {
   const [left, setLeft] = useState<number>();
   const {autoplay, play, wait} = p;
   useEffect(() => {
@@ -36,25 +59,7 @@ export function UpNextCard(p: UpNextCardProps) {
       stopped = true;
     };
   }, [autoplay, play, wait]);
-  return (
-    <View style={styles.card}>
-      <Text numberOfLines={2} style={styles.title}>{`${NEXT_UP}: ${p.title}`}</Text>
-      {p.line ? (
-        <Text numberOfLines={1} style={styles.line}>
-          {p.line}
-        </Text>
-      ) : null}
-      {left !== undefined ? <Text style={styles.line}>{`Plays in ${left}s`}</Text> : null}
-      <FocusRow style={styles.row}>
-        <Button preferred playKey title="Play now" onPress={p.play} />
-        <Button title="Cancel" onPress={p.cancel} />
-        <Button
-          title={p.autoplay ? 'Autoplay: On' : 'Autoplay: Off'}
-          onPress={() => p.onAutoplay(!p.autoplay)}
-        />
-      </FocusRow>
-    </View>
-  );
+  return left !== undefined ? <Text style={styles.line}>{`Plays in ${left}s`}</Text> : null;
 }
 
 const styles = sheet({

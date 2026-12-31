@@ -15,6 +15,8 @@ import {takeMarkers} from './support/ready';
 
 const remote: {send?: (e: {eventType: string; eventKeyAction?: number}) => void} = {};
 const outputs: FakeOutput[] = [];
+/** How often the screen and its seek bar were drawn. */
+const mockDrawn = {screen: 0, bar: 0};
 
 jest.mock('@amazon-devices/react-native-kepler', () => ({
   ...jest.requireActual('./__mocks__/react-native-kepler'),
@@ -32,7 +34,23 @@ jest.mock('../src/player/w3c', () => ({
   },
   vegaEnv: () => jest.requireActual('./player-support').fakeEnv,
 }));
-jest.mock('../src/ui/screens/player/surface', () => ({VideoSurface: () => null}));
+jest.mock('../src/ui/screens/player/surface', () => ({
+  VideoSurface: () => {
+    mockDrawn.screen++;
+    return null;
+  },
+}));
+jest.mock('../src/ui/screens/player/parts', () => {
+  const {createElement} = jest.requireActual('react');
+  const parts = jest.requireActual('../src/ui/screens/player/parts');
+  return {
+    ...parts,
+    SeekBar: (p: object) => {
+      mockDrawn.bar++;
+      return createElement(parts.SeekBar, p);
+    },
+  };
+});
 
 function Stack() {
   const nav = useNav();
@@ -347,6 +365,81 @@ test('in a segment Skip Intro or Skip Credits shows over the bar’s end, takes 
   fireEvent.press(screen.getByLabelText('Skip Credits'));
   expect(out.seeks.at(-1)).toBe(3_600_000);
   expect(screen.getByTestId('seek-bar').props.hasTVPreferredFocus).toBe(false);
+  view.unmount();
+  await act(settle);
+}, 30000);
+
+test('the playhead redraws only what shows it, only while the picture plays and it shows', async () => {
+  outputs.length = 0;
+  const sidecars = [{trackId: uid(602), format: 'webvtt', forced: true, url: '/subs/602.vtt'}];
+  const fetched = jest
+    .spyOn(global, 'fetch')
+    .mockImplementation(
+      async () => new Response('WEBVTT\n\n00:00:31.000 --> 00:00:33.000\n<i>Bonjour</i>\n'),
+    );
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201, {sidecars})}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: []}}));
+  server.on(`PUT /playback/sessions/${uid(201)}/position`, () => ({status: 204}));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  const view = render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Push />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  await act(settle);
+  const out = outputs[0];
+  act(() => out.emit('playing'));
+  const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const drawn = async (ms: number) => {
+    const before = {...mockDrawn};
+    await wait(ms);
+    return {screen: mockDrawn.screen - before.screen, bar: mockDrawn.bar - before.bar};
+  };
+
+  // Playing with the controls up: the bar moves on its own, the screen stays as drawn.
+  out.position = 30_000;
+  const playing = await drawn(600);
+  expect(playing.screen).toBe(0);
+  expect(playing.bar).toBeGreaterThan(0);
+  expect(screen.getByTestId('seek-bar').props.accessibilityLabel).toBe('0:30 of 1:00:00');
+
+  // Paused, nothing moves.
+  act(() => {
+    out.pause();
+    out.emit('paused');
+  });
+  out.position = 31_000;
+  expect(await drawn(600)).toEqual({screen: 0, bar: 0});
+  expect(screen.queryByTestId('cue')).toBeNull();
+
+  // Playing with the controls faded, only the subtitles follow the picture.
+  act(() => {
+    out.play();
+    out.emit('playing');
+  });
+  await wait(5_300);
+  expect(await drawn(600)).toEqual({screen: 0, bar: 0});
+  expect(screen.getByTestId('cue').props.children).toBe('Bonjour');
+  out.position = 34_000;
+  await wait(300);
+  expect(screen.queryByTestId('cue')).toBeNull();
+  expect(fetched).toHaveBeenCalledTimes(1);
+  fetched.mockRestore();
   view.unmount();
   await act(settle);
 }, 30000);
