@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import {Text} from 'react-native';
 import {mismatchDetail, mismatchTitle} from '../../app/mismatch';
 import {findServer} from '../../app/server';
@@ -6,6 +6,7 @@ import {Button, Field, FocusRow} from '../focus';
 import {useModel} from '../model-context';
 import {Page, pageStyles} from './Page';
 import {useReady} from '../ready';
+import {useBack} from './account/parts';
 
 export function ServerScreen() {
   const model = useModel();
@@ -57,6 +58,7 @@ export function UnencryptedScreen() {
   const model = useModel();
   const phase = model.phase;
   useReady(phase.kind === 'unencrypted' && 'unencrypted');
+  useBack(useCallback(() => model.signOut(), [model]));
   if (phase.kind !== 'unencrypted') return null;
   return (
     <Page title="This connection isn’t encrypted" name={phase.found.health.serverName} plain large>

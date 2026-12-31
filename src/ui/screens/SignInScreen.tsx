@@ -1,6 +1,6 @@
 // Linking with a code an adult approves elsewhere, as every TV client signs
 // in; a password is the way out where no other device is at hand.
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {Image, Text, View} from 'react-native';
 import {codeParts, linkAddress, linkStatus, runLink, type LinkState} from '../../app/link';
 import type {Found} from '../../app/server';
@@ -9,9 +9,12 @@ import {useModel} from '../model-context';
 import {colors, gutter, type, sheet} from '../theme';
 import {Brand, FieldLabel, Page, pageStyles} from './Page';
 import {useReady} from '../ready';
+import {useBack} from './account/parts';
 
 export function SignInScreen({found}: {found: Found}) {
+  const model = useModel();
   const [password, setPassword] = useState(false);
+  useBack(useCallback(() => model.signOut(), [model]));
   return password ? (
     <PasswordView found={found} back={() => setPassword(false)} />
   ) : (

@@ -1,16 +1,20 @@
-// The link screen: the countdown ticks without the code's picture being drawn again.
-import {act, render, screen} from '@testing-library/react-native';
+// The sign-in pages: the link screen's countdown ticks without the code's
+// picture being drawn again, and the remote's Back returns to the server.
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import {Image} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import type {Found} from '../src/app/server';
 import {ModelContext} from '../src/ui/model-context';
+import {UnencryptedScreen} from '../src/ui/screens/ServerScreen';
 import {SignInScreen} from '../src/ui/screens/SignInScreen';
+import {pressBack, trapBack} from './support/back';
 import {BASE, FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
 
 const found = {base: BASE, health: {}} as unknown as Found;
 
+trapBack();
 afterEach(() => jest.useRealTimers());
 
 test('each second the countdown changes and the QR picture keeps its source', async () => {
@@ -37,4 +41,31 @@ test('each second the countdown changes and the QR picture keeps its source', as
   act(() => jest.advanceTimersByTime(1000));
   expect(screen.getByText(/expires in 9:58/)).toBeTruthy();
   expect(screen.UNSAFE_getByType(Image).props.source).toBe(before);
+});
+
+function mount(screenEl: React.ReactElement, extra: object = {}) {
+  const server = new FakeServer();
+  const model = {
+    anonymous: () => server.api(),
+    subscribe: () => () => {},
+    signOut: jest.fn(async () => {}),
+    ...extra,
+  } as unknown as AppModel;
+  render(<ModelContext.Provider value={model}>{screenEl}</ModelContext.Provider>);
+  return model;
+}
+
+test('the remote’s Back on the link and password pages goes back to the server, as Apple’s does', () => {
+  const linking = mount(<SignInScreen found={found} />);
+  act(() => pressBack());
+  expect(linking.signOut).toHaveBeenCalledTimes(1);
+  fireEvent.press(screen.getByText('Sign in with a password instead'));
+  act(() => pressBack());
+  expect(linking.signOut).toHaveBeenCalledTimes(2);
+});
+
+test('the remote’s Back on the unencrypted warning goes back to the server', () => {
+  const model = mount(<UnencryptedScreen />, {phase: {kind: 'unencrypted', found}});
+  act(() => pressBack());
+  expect(model.signOut).toHaveBeenCalled();
 });
