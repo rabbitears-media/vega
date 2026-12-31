@@ -65,10 +65,11 @@ export function Person({params}: {params: Params}) {
       style={L.page}
       contentContainerStyle={L.content}
       numColumns={COLUMNS}
-      initialNumToRender={12}
+      // Rows, not tiles, with numColumns.
+      initialNumToRender={3}
       windowSize={5}
       removeClippedSubviews
-      maxToRenderPerBatch={8}
+      maxToRenderPerBatch={2}
       updateCellsBatchingPeriod={50}
       data={items}
       keyExtractor={(i) => i.id}

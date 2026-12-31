@@ -141,8 +141,9 @@ export function YouTubeScreen() {
         <Message>{empty}</Message>
       ) : videos ? (
         <FlatList
-          initialNumToRender={8}
-          maxToRenderPerBatch={8}
+          // Rows, not tiles, with numColumns.
+          initialNumToRender={3}
+          maxToRenderPerBatch={2}
           windowSize={3}
           updateCellsBatchingPeriod={50}
           removeClippedSubviews
@@ -158,8 +159,9 @@ export function YouTubeScreen() {
         />
       ) : (
         <FlatList
-          initialNumToRender={8}
-          maxToRenderPerBatch={8}
+          // Rows, not tiles, with numColumns.
+          initialNumToRender={3}
+          maxToRenderPerBatch={2}
           windowSize={3}
           updateCellsBatchingPeriod={50}
           removeClippedSubviews

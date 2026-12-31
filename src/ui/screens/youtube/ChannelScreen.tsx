@@ -156,8 +156,9 @@ export function ChannelScreen({params}: {params: Params}) {
   return (
     <View style={h.page}>
       <FlatList
-        initialNumToRender={8}
-        maxToRenderPerBatch={8}
+        // Rows, not tiles, with numColumns.
+        initialNumToRender={3}
+        maxToRenderPerBatch={2}
         windowSize={3}
         updateCellsBatchingPeriod={50}
         removeClippedSubviews

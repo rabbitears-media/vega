@@ -49,10 +49,11 @@ export function OccasionScreen({params}: {params: Params}) {
         numColumns={COLUMNS}
         keyExtractor={(t) => t.id}
         contentContainerStyle={styles.content}
-        initialNumToRender={12}
+        // Rows, not tiles, with numColumns.
+        initialNumToRender={3}
         windowSize={5}
         removeClippedSubviews
-        maxToRenderPerBatch={12}
+        maxToRenderPerBatch={2}
         updateCellsBatchingPeriod={50}
         onEndReachedThreshold={1}
         onEndReached={() => titles.length >= pages * PAGE && setPages((n) => n + 1)}
