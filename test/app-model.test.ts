@@ -151,6 +151,17 @@ test('choosing a profile is remembered, and a launch that remembers continues as
   expect(launch.profile?.id).toBe(uid(1));
 });
 
+test('picking a profile after Switch ends a failed pass’s wait for the doorbell at once', async () => {
+  server.on('POST /me/lock', () => ({status: 204}));
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  await m.choose(avery as never);
+  await m.switchProfile();
+  const wake = jest.spyOn(m.session!.engine, 'wake');
+  await m.choose(avery as never);
+  expect(wake).toHaveBeenCalled();
+});
+
 test('in the background no session waits on the doorbell, one opened there included', async () => {
   const suspend = jest.spyOn(SyncEngine.prototype, 'suspend');
   const resume = jest.spyOn(SyncEngine.prototype, 'resume');

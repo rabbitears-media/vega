@@ -262,6 +262,8 @@ export class AppModel {
       this.session.replica.profile = profile.id;
       this.session.follow();
       this.session.catchUp();
+      // A follow begun before Switch may be waiting out the locked device's refusals.
+      this.session.engine.wake();
     }
     this.go({kind: 'browsing'});
   }
