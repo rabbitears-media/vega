@@ -97,3 +97,22 @@ test('an action at the touched limit is queued, not sent at once', async () => {
   expect(server.sent).toEqual([]);
   expect(await queued(replica)).toEqual([{operation_id: 'putWatchStates'}]);
 });
+
+test('a batch refused whole is sent one at a time, then in batches again once the refused action is dropped', async () => {
+  const {replica, queue} = await setup();
+  await mark(queue, 2);
+  for (let i = 0; i < 3; i++) await mark(queue, 1);
+  server.on('POST /sync/actions', (_u, body) => {
+    const actions = (body as {actions: {id: string; touched: unknown[]}[]}).actions;
+    if (actions.some((a) => a.touched.length === 2))
+      return {status: 400, body: {code: 'bad_request', message: 'refused'}};
+    return {body: {results: actions.map((a) => ({id: a.id, result: 'accepted'}))}};
+  });
+
+  expect((await queue.flush()).kind).toBe('done');
+
+  expect(server.sent.map((s) => (s.body as {actions: unknown[]}).actions.length)).toEqual([
+    4, 1, 3,
+  ]);
+  expect(await queued(replica)).toEqual([]);
+});

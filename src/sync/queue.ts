@@ -269,6 +269,7 @@ export class ActionQueue {
           await this.remove([first.seq]);
           this.removed = true;
           this.tell(first.operationId, e.code);
+          limit = BATCH_LIMIT;
           continue;
         }
         if (results.some((r) => r.code === 'unsupported_version')) {
