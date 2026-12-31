@@ -1364,6 +1364,19 @@ test('a route that says where to start, and a Watch Together, never ask', async 
   await c.close();
 });
 
+test('the live poll asks a server that lists events-exact-kinds only for the kinds the player reads', async () => {
+  const {server, c} = setup({startMs: '0'});
+  playing(server);
+  server.on('GET /health', () => ({body: {status: 'ok', features: ['events-exact-kinds']}}));
+  server.on('GET /events', () => new Promise(() => {}));
+  await c.open();
+  await settle();
+  const ask = server.sent.find((s) => s.path === '/events');
+  expect(ask?.query.getAll('kinds')).toEqual(['playback', 'watch_together']);
+  expect(ask?.query.get('exact')).toBe('true');
+  await c.close();
+});
+
 test('a session another device moved closes the player saying where it went', async () => {
   const {server, output, c} = setup({startMs: '0'});
   playing(server);

@@ -6,7 +6,7 @@ import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {ApiError, ok, serverUrl, type Api, type Schemas, type ServerUrl} from '@rabbit-ears/core';
 import {title as itemTitle, epTitle} from '@rabbit-ears/core/data';
 import {clock, join} from '@rabbit-ears/core/format';
-import {follow as followLive, type LiveEvent} from '@rabbit-ears/core/live';
+import type {LiveEvent} from '@rabbit-ears/core/live';
 import {containerLine, type Container} from '@rabbit-ears/core/progress';
 import {
   AUTO,
@@ -33,6 +33,7 @@ import {
   type Port,
   type Together,
 } from '@rabbit-ears/core/together';
+import {followKinds} from '../app/features';
 import {stillWatching} from '../app/together';
 import {network, snapshot, type Env} from './capabilities';
 import {cueAt, parseCues, type Cue} from './cues';
@@ -226,7 +227,9 @@ export class PlayerController {
       if (this.o.params.together) await this.join(this.o.params.together);
       else if (this.o.params.startMs === undefined && !(await this.handOff(this.start))) return;
       if (this.stopped) return;
-      this.offLive = followLive(this.o.api, {onEvents: (es) => this.heardLive(es)});
+      this.offLive = followKinds(this.o.api, ['playback', 'watch_together'], {
+        onEvents: (es) => this.heardLive(es),
+      });
       await Promise.all([this.name(this.start.itemId), this.begin(this.start)]);
       this.bg(this.findNext());
     } catch (e) {
