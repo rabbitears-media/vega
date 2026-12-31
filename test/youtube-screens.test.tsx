@@ -13,6 +13,7 @@ import {VideoScreen} from '../src/ui/screens/youtube/VideoScreen';
 import {YouTubeScreen} from '../src/ui/screens/youtube/YouTubeScreen';
 import {YouTubeModel} from '../src/app/youtube';
 import type {Db} from '../src/sync/db';
+import type {Replica} from '../src/sync/replica';
 import {BASE} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {build} from './support/youtube-fixture';
@@ -57,7 +58,7 @@ async function draw(ui: React.ReactElement, more?: (db: Db) => Promise<unknown>)
       </NavProvider>
     </ModelContext.Provider>,
   );
-  return {server, youtube};
+  return {server, youtube, replica};
 }
 
 const wait = {timeout: 10000};
@@ -290,4 +291,53 @@ test('Play/Pause on a channel tile plays as its Play does where Select opens it'
     {name: 'player', params: {id: uid(22)}},
     {name: 'player', params: {id: uid(24), startMs: '0'}},
   ]);
+}, 30000);
+
+/** Favorite pressed shows its star, and read is not called; a library change after, it is. */
+async function starredAlone(read: jest.SpyInstance, replica: Replica) {
+  try {
+    await act(async () => fireEvent.press(screen.getByLabelText('Favorite')));
+    expect(await screen.findByLabelText('Unfavorite', {}, wait)).toBeTruthy();
+    await act(() => new Promise((r) => setTimeout(r, 600)));
+    expect(read).not.toHaveBeenCalled();
+    await act(() => poke(replica, async () => {}, ['item', uid(21)]));
+    await waitFor(() => expect(read).toHaveBeenCalled(), wait);
+  } finally {
+    read.mockRestore();
+  }
+}
+
+test('a star on a channel redraws its star alone, not the channel and its videos', async () => {
+  const {replica} = await draw(<ChannelScreen params={{id: uid(11)}} />);
+  await screen.findByLabelText('Favorite', {}, wait);
+  const read = jest.spyOn(YouTubeModel.prototype, 'channel');
+  await starredAlone(read, replica);
+}, 30000);
+
+test('a star on a video redraws its star alone, not the video and its neighbors', async () => {
+  const {replica} = await draw(<VideoScreen params={{id: uid(22)}} />);
+  await screen.findByLabelText('Favorite', {}, wait);
+  const read = jest.spyOn(YouTubeModel.prototype, 'video');
+  await starredAlone(read, replica);
+}, 30000);
+
+test('a star made elsewhere reads nothing on the tab, which shows no stars', async () => {
+  const {replica} = await draw(<YouTubeScreen />);
+  await screen.findByLabelText('Hush', {}, wait);
+  const read = jest.spyOn(YouTubeModel.prototype, 'videos');
+  try {
+    await act(() =>
+      poke(replica, (db) => db.run(`INSERT INTO favorite VALUES (${sqlId(1)}, ${sqlId(24)}, 0)`), [
+        'favorite',
+        uid(1),
+        uid(24),
+      ]),
+    );
+    await act(() => new Promise((r) => setTimeout(r, 600)));
+    expect(read).not.toHaveBeenCalled();
+    await act(() => poke(replica, async () => {}, ['item', uid(21)]));
+    await waitFor(() => expect(read).toHaveBeenCalled(), wait);
+  } finally {
+    read.mockRestore();
+  }
 }, 30000);

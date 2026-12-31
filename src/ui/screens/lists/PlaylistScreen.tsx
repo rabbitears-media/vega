@@ -61,10 +61,9 @@ export function PlaylistScreen({params}: {params: Params}) {
               id,
               order.map((r) => r.itemId),
             );
-      const favorite = await readFavorite(replica, profileId, id);
-      return {playlist, entries, order, place, favorite};
+      return {playlist, entries, order, place};
     },
-    ['playlists', 'library', 'favorites'],
+    ['playlists', 'library'],
     id,
     {
       // A smart playlist's rows are chosen by watch states; another's show them.
@@ -75,6 +74,12 @@ export function PlaylistScreen({params}: {params: Params}) {
         return (item) => shown.has(item);
       },
     },
+  );
+  const star = useLive(
+    model,
+    (replica, profileId) => readFavorite(replica, profileId, id),
+    ['favorites'],
+    id,
   );
   // The server's place, drawn over the replica's once it answers; the last answer stands meanwhile.
   const [served, setServed] = useState<{place: Place | undefined}>();
@@ -89,7 +94,7 @@ export function PlaylistScreen({params}: {params: Params}) {
       live = false;
     };
   }, [value, model, id]);
-  if (value === undefined) return <Text style={styles.empty}>Loading…</Text>;
+  if (value === undefined || !star.loaded) return <Text style={styles.empty}>Loading…</Text>;
   if (value === null) return <Text style={styles.empty}>This playlist isn’t available.</Text>;
   const {playlist, entries, order} = value;
   const place = served ? served.place : value.place;
@@ -101,7 +106,7 @@ export function PlaylistScreen({params}: {params: Params}) {
     order.map((r) => r.title),
   );
   const current = place?.resumes ? order[place.index]?.entryId : undefined;
-  const favorite = value.favorite;
+  const favorite = star.value;
 
   const run = (what: string, work: () => Promise<unknown>) =>
     work()

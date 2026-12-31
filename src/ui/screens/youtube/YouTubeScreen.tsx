@@ -67,7 +67,7 @@ export function YouTubeScreen() {
       const videos = await youtube.videos({...q, limit: pages * PAGE});
       return {videos, base, pages};
     },
-    ['library', 'favorites'],
+    ['library'],
     `${base}/${pages}`,
     {
       // Channels show unwatched counts; Videos only order or filter by watch state in these two cases.

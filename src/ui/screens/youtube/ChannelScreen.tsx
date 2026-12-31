@@ -28,11 +28,8 @@ export function ChannelScreen({params}: {params: Params}) {
   const youtube = useYouTube(app);
   const {value: data, loaded} = useLive(
     app,
-    async () => {
-      const detail = await youtube?.channel(params.id);
-      return detail && {...detail, favorite: await youtube!.isFavorite(params.id)};
-    },
-    ['library', 'favorites'],
+    async () => youtube?.channel(params.id),
+    ['library'],
     `${!!youtube}/${params.id}`,
     {
       // Asked only after this render, when shown is set.
@@ -41,11 +38,17 @@ export function ChannelScreen({params}: {params: Params}) {
         v && youtube ? {...v, ...(await youtube.patchChannel(v, ids))} : v,
     },
   );
+  const star = useLive(
+    app,
+    async () => !!youtube && youtube.isFavorite(params.id),
+    ['favorites'],
+    `${!!youtube}/${params.id}`,
+  );
   const shown = useMemo(
     () => new Set([params.id, ...(data?.videos.map((x) => x.id) ?? [])]),
     [params.id, data?.videos],
   );
-  if (!loaded)
+  if (!loaded || !star.loaded)
     return (
       <View style={h.page}>
         <Message>Loading…</Message>
@@ -57,7 +60,8 @@ export function ChannelScreen({params}: {params: Params}) {
         <Message>Not available</Message>
       </View>
     );
-  const {channel, videos, favorite} = data;
+  const {channel, videos} = data;
+  const favorite = star.value;
   const target = channelTarget(videos);
   const allWatched = channel.unwatchedCount === 0;
   const adult = app.profile?.kind === 'adult';

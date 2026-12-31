@@ -71,7 +71,7 @@ function useHome(model: AppModel): HomeModel | undefined {
   }, [home, replica, model, gate]);
   useReplicaChanges(
     replica,
-    ['library', 'playlists', 'stations', 'household', 'favorites'],
+    ['library', 'playlists', 'stations', 'household'],
     () => home?.load().catch((e) => model.fail('home.load', e)),
     500,
   );

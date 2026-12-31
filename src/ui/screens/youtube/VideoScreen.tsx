@@ -25,16 +25,19 @@ export function VideoScreen({params}: {params: Params}) {
     reload,
   } = useLive(
     app,
-    async () => {
-      const detail = await youtube?.video(params.id);
-      return detail && {...detail, favorite: await youtube!.isFavorite(params.id)};
-    },
-    ['library', 'favorites'],
+    async () => youtube?.video(params.id),
+    ['library'],
     `${!!youtube}/${params.id}`,
     {
       // Asked only after this render, when shown is set.
       watch: (v): Watch => (v ? (id) => shown.has(id) : undefined),
     },
+  );
+  const star = useLive(
+    app,
+    async () => !!youtube && youtube.isFavorite(params.id),
+    ['favorites'],
+    `${!!youtube}/${params.id}`,
   );
   const shown = useMemo(
     () =>
@@ -45,7 +48,7 @@ export function VideoScreen({params}: {params: Params}) {
       ),
     [data],
   );
-  if (!loaded)
+  if (!loaded || !star.loaded)
     return (
       <View style={h.page}>
         <Message>Loading…</Message>
@@ -57,7 +60,8 @@ export function VideoScreen({params}: {params: Params}) {
         <Message>Not available</Message>
       </View>
     );
-  const {video, more, previous, next, favorite} = data;
+  const {video, more, previous, next} = data;
+  const favorite = star.value;
   const save = (p: Promise<unknown>) =>
     p.then(reload).catch((e) => app.fail('youtube.video', e, 'That did not save.'));
   /** In place of this page, so Back returns to where it was opened from. */
@@ -104,7 +108,11 @@ export function VideoScreen({params}: {params: Params}) {
                   hint={
                     favorite ? 'Takes the video out of favorites' : 'Adds the video to favorites'
                   }
-                  onPress={() => save(youtube.setFavorite(video.id, !favorite))}
+                  onPress={() =>
+                    youtube
+                      .setFavorite(video.id, !favorite)
+                      .catch((e) => app.fail('youtube.video', e, 'That did not save.'))
+                  }
                 />
                 {together?.canOpen ? (
                   <Button title="Watch Together" icon="users" onPress={() => together.open()} />

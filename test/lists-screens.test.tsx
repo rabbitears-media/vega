@@ -223,6 +223,26 @@ test('a playlist marks its titles watched and stars at once, queued for the serv
   expect(queued.map((r) => r.operation_id)).toEqual(['putFavorite', 'putWatchStates']);
 }, 60000);
 
+test('a star made elsewhere redraws a playlist’s star alone, and a library change reads the page again', async () => {
+  const asked = () =>
+    server.sent.filter((s) => s.path.endsWith(`/playlists/${uid(31)}/progress`)).length;
+  show(<Playlist params={{id: uid(31)}} />);
+  expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
+  await waitFor(() => expect(asked()).toBe(1));
+  await act(() =>
+    poke(
+      replica,
+      (db) => db.run(`INSERT INTO favorite_playlist VALUES (${sqlId(1)}, ${sqlId(31)}, 0)`),
+      ['favorite_playlist', uid(1), uid(31)],
+    ),
+  );
+  await waitFor(() => expect(screen.getByLabelText('Unstar')).toBeTruthy());
+  await act(() => new Promise((r) => setTimeout(r, 600)));
+  expect(asked()).toBe(1);
+  await act(() => poke(replica, async () => {}, ['item', uid(21)]));
+  await waitFor(() => expect(asked()).toBe(2));
+}, 60000);
+
 test('a video playlist shuffles into a run of its titles', async () => {
   show(<Playlist params={{id: uid(31)}} />);
   expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();

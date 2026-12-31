@@ -210,7 +210,7 @@ test('Home leads with the title in progress, resumes it, and lists the others un
 }, 30000);
 
 // Home stays built under the player, which writes the title's watch state every ten seconds.
-test('Home covered asks for nothing as watch states and the library change, and once each when shown', async () => {
+test('Home covered asks for nothing as watch states and the library change, once each when shown, and nothing for a star', async () => {
   const replica = await fixture.v1(async (db) => {
     await account(db, 1, 'Avery');
     await db.run(
@@ -259,6 +259,14 @@ test('Home covered asks for nothing as watch states and the library change, and 
   expect(asked()).toBe(before);
   await shown(true);
   await waitFor(() => expect(asked()).toBe(before + 2));
+  await quiet();
+  expect(asked()).toBe(before + 2);
+  // No row shows a star.
+  await poke(
+    replica,
+    (db) => db.run(`INSERT INTO favorite VALUES (${sqlId(1)}, ${sqlId(11)}, 0)`),
+    ['favorite', uid(1), uid(11)],
+  );
   await quiet();
   expect(asked()).toBe(before + 2);
 }, 30000);
