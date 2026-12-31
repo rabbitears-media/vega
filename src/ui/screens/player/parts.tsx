@@ -192,7 +192,7 @@ export function SeekBar(p: {
 }
 
 /** `1080p Direct play 8 Mb/s`, or `1080p Auto 3 Mb/s` while Auto picks the rung. */
-export const pillLabel = (s: Stream, adjusting: boolean) => {
+const pillLabel = (s: Stream, adjusting: boolean) => {
   if (adjusting) return 'Adjusting…';
   const t = pillText(s);
   return [t.res, t.hdr, t.label, t.bitrate].filter(Boolean).join(' ');
@@ -471,20 +471,11 @@ export function ChapterStrip(p: {
 }
 
 /** A card centered over the picture, its first button focused. */
-export function Card(p: {
-  title: string;
-  lines?: string[];
-  buttons: {title: string; onPress: () => void}[];
-}) {
+export function Card(p: {title: string; buttons: {title: string; onPress: () => void}[]}) {
   return (
     <View style={styles.scrim}>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{p.title}</Text>
-        {(p.lines ?? []).map((l) => (
-          <Text key={l} style={styles.cardLine}>
-            {l}
-          </Text>
-        ))}
         <FocusRow style={styles.cardButtons}>
           {p.buttons.map((b, i) => (
             <Focusable
@@ -694,7 +685,6 @@ export const styles = sheet({
     lineHeight: 60,
     textAlign: 'center',
   },
-  cardLine: {color: colors.secondary, fontSize: 30, marginTop: 12, textAlign: 'center'},
   cardButtons: {gap: 20, marginTop: 36},
   cardButton: {
     alignItems: 'center',
