@@ -89,12 +89,11 @@ export function Playback({children}: {children: ReactNode}) {
       p.stop().catch(() => {});
     };
   }, [model, profileId]);
-  // Amazon's rule: playback stops in the background. A station cannot pause, so it stops, as
-  // pausing one leaves it on Apple TV.
+  // Amazon's rule: playback stops in the background. Pausing a station leaves it.
   const shown = useContext(Shown);
   useEffect(() => {
     if (shown || !player) return;
-    (player.state.station ? player.stop() : player.pause()).catch(() => {});
+    player.pause().catch(() => {});
   }, [shown, player]);
   return <MusicPlayerContext.Provider value={player}>{children}</MusicPlayerContext.Provider>;
 }
@@ -217,7 +216,7 @@ const TabPage = memo(function TabPage(p: {
 
 /** What the Bar's chip is on a tab: in a row of its own above a pushed screen, so the screen never lies under it. */
 function MiniPlayer() {
-  const shown = useMusicSelect((s) => (!!s.song && s.active) || !!s.alert);
+  const shown = useMusicSelect((s) => !!s.song || !!s.alert);
   return shown ? (
     <View style={styles.mini}>
       <NowPlayingChip />

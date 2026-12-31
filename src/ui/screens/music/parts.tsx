@@ -266,7 +266,7 @@ export function NowPlayingChip() {
           {() => <Text style={styles.alertText}>{alert}</Text>}
         </Focusable>
       ) : null}
-      {song && active ? (
+      {song ? (
         <Focusable
           label={`Now playing: ${song.title}, ${song.artistName}`}
           hint="Opens Now playing"

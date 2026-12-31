@@ -98,9 +98,10 @@ test('the song pauses as the app goes to the background, and stays paused back',
   expect(player.state).toMatchObject({playing: false, song: {title: 'One'}});
 });
 
-// A station cannot pause: on Apple TV pausing one leaves it.
-test('a station stops as the app goes to the background', async () => {
+// A station cannot pause: on Apple TV pausing one leaves it and keeps the queue.
+test('a station is left as the app goes to the background, and the queue’s song waits', async () => {
   const {player, show} = await mount();
+  await act(() => player.play([one], {from: 'Zed'}));
   server.on(`DELETE /playback/sessions/${uid(920)}`, () => ({status: 204}));
   const now = {
     itemId: ids.one,
@@ -120,7 +121,11 @@ test('a station stops as the app goes to the background', async () => {
   show(false);
   await waitFor(() => expect(player.state.station).toBeUndefined());
   expect(outputs[0].stopped).toBe(true);
-  expect(server.paths('DELETE')).toEqual([`/playback/sessions/${uid(920)}`]);
+  expect(server.paths('DELETE')).toEqual([
+    `/playback/sessions/${uid(901)}`,
+    `/playback/sessions/${uid(920)}`,
+  ]);
+  expect(player.state).toMatchObject({song: {title: 'One'}, active: false, playing: false});
 });
 
 test('a song playing here keeps its watch changes from the screens until it stops', async () => {

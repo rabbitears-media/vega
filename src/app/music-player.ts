@@ -199,11 +199,15 @@ export class MusicPlayer {
       return;
     }
     this.station.onAir = t?.onAir;
-    if (t?.state !== 'on_air') {
-      if (!t) this.alert = `“${name}” can’t be played`;
+    if (!t) {
+      this.alert = `“${name}” can’t be played`;
+      this.leaveStation();
+      return this.finish();
+    }
+    if (t.state !== 'on_air') {
       await this.finish();
       // Off the air it is tuned in again as it resumes.
-      const wait = untilMs(t?.resumesAt);
+      const wait = untilMs(t.resumesAt);
       if (mine === this.attempt && wait !== undefined && wait <= MAX_TIMER)
         this.wake = setTimeout(() => this.tune(stationId, name).catch(() => {}), wait);
       return;
@@ -230,7 +234,13 @@ export class MusicPlayer {
     }, wait);
   }
 
+  /** A station cannot pause, so pausing one, as a video starting does, leaves it. */
   async pause(): Promise<void> {
+    if (this.station) {
+      this.attempt++;
+      this.leaveStation();
+      return this.finish();
+    }
     if (this.starting) this.pauseStart = true;
     if (!this.stream || !this.playing) return;
     this.o.output.pause();
@@ -339,7 +349,7 @@ export class MusicPlayer {
     this.emit();
   }
 
-  /** Ends playback and empties the queue, so the chip and Now playing go. */
+  /** Ends playback, a station's too, and empties the queue, so the chip and Now playing go. */
   async stop(): Promise<void> {
     this.attempt++;
     this.starting = false;
@@ -350,6 +360,7 @@ export class MusicPlayer {
     await this.finish();
   }
 
+  /** The queue, which waited, is current again. */
   private leaveStation() {
     clearTimeout(this.wake);
     this.station = undefined;
@@ -507,6 +518,7 @@ export class MusicPlayer {
       if (update?.action === 'restart') return this.load(s);
       if (update) return this.emit();
       this.alert = `“${this.station.name}” can’t be played`;
+      this.leaveStation();
       return this.finish();
     }
     if (!s || !song) return;

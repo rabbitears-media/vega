@@ -596,6 +596,39 @@ describe('a music station', () => {
     expect(p.state.active).toBe(false);
   });
 
+  test('a pause leaves it: its session ends and the queue’s song is current again, not playing', async () => {
+    const p = player();
+    await p.play(SONGS, {from: 'Zed'});
+    server.queue(`POST /stations/${STATION}/playback`, live(24, 'Tuned'));
+    await p.tune(STATION, 'Late Songs');
+    const started = sent('POST', '/playback/sessions').length;
+    await p.pause();
+    expect(sent('DELETE', `/playback/sessions/${uid(924)}`)).toHaveLength(1);
+    expect(audio.calls.at(-1)).toBe('stop');
+    expect(p.state).toMatchObject({station: undefined, active: false, playing: false, from: 'Zed'});
+    expect(titles(p)).toEqual(['One', 'Two', 'Three']);
+    expect(sent('POST', '/playback/sessions')).toHaveLength(started);
+    await p.resume();
+    expect(sent('POST', '/playback/sessions')).toHaveLength(started + 1);
+    expect(p.state).toMatchObject({song: {title: 'One'}, active: true, playing: true});
+  });
+
+  test('a tuning that fails leaves it with an alert and keeps the queue', async () => {
+    const p = player();
+    await p.play(SONGS, {from: 'Zed'});
+    server.queue(`POST /stations/${STATION}/playback`, {
+      status: 503,
+      body: {code: 'unavailable', message: 'down'},
+    });
+    await p.tune(STATION, 'Late Songs');
+    expect(p.state).toMatchObject({
+      station: undefined,
+      alert: '“Late Songs” can’t be played',
+      active: false,
+    });
+    expect(titles(p)).toEqual(['One', 'Two', 'Three']);
+  });
+
   test('a stop while the song before it is ending wins: the station is ended unplayed', async () => {
     const p = player();
     await p.play(SONGS, {from: 'Zed'});
@@ -654,7 +687,11 @@ describe('a music station', () => {
       await p.tune(STATION, 'Late Songs');
       audio.emit({kind: 'failed', message: 'codec'});
       await jest.advanceTimersByTimeAsync(0);
-      expect(p.state).toMatchObject({alert: '“Late Songs” can’t be played', active: false});
+      expect(p.state).toMatchObject({
+        alert: '“Late Songs” can’t be played',
+        active: false,
+        station: undefined,
+      });
       await jest.advanceTimersByTimeAsync(5 * 60000);
       expect(sent('GET', `/stations/${STATION}`)).toHaveLength(0);
     } finally {

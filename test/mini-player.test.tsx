@@ -81,6 +81,13 @@ test('a pushed screen shows no mini player when no song plays', async () => {
   expect(screen.queryByLabelText(CHIP)).toBeNull();
 });
 
+// As on Apple TV, the queue a station leaves shows its song, paused.
+test('a pushed screen shows the mini player for the queue’s song with no session open', async () => {
+  draw('whats-new', {...playing, active: false, playing: false});
+  expect(await screen.findByText('What’s new')).toBeTruthy();
+  expect(screen.getByLabelText(CHIP)).toBeTruthy();
+});
+
 test('Now playing shows no mini player over itself', async () => {
   draw('now-playing', playing);
   expect(await screen.findByText('Up next')).toBeTruthy();
