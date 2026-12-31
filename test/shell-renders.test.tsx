@@ -4,7 +4,7 @@ import {act, fireEvent, render, renderHook, screen, waitFor} from '@testing-libr
 import React, {type ReactNode} from 'react';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
-import {NavProvider} from '../src/ui/nav';
+import {NavProvider, useNav} from '../src/ui/nav';
 import {Stack, useLibraryKinds} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
@@ -28,12 +28,35 @@ jest.mock('../src/ui/screens/HomeScreen', () => {
   };
 });
 
+// A video page records each mount, by id.
+const mockMounts: string[] = [];
+jest.mock('../src/ui/screens/youtube', () => {
+  const {createElement, useEffect} = jest.requireActual('react');
+  const {Text} = jest.requireActual('react-native');
+  return {
+    ...jest.requireActual('../src/ui/screens/youtube'),
+    Video: ({params}: {params: {id: string}}) => {
+      useEffect(() => {
+        mockMounts.push(params.id);
+      }, []); // eslint-disable-line react-hooks/exhaustive-deps
+      return createElement(Text, null, `video ${params.id}`);
+    },
+  };
+});
+
+let nav: ReturnType<typeof useNav>;
+function Grab() {
+  nav = useNav();
+  return null;
+}
+
 jest.setTimeout(60000);
 
 let fixture: Fixture;
 beforeEach(() => {
   fixture = new Fixture();
   mockDrawn.length = 0;
+  mockMounts.length = 0;
 });
 afterEach(() => fixture.remove());
 
@@ -61,6 +84,7 @@ async function draw() {
     <ModelContext.Provider value={model}>
       <Visibility>
         <NavProvider>
+          <Grab />
           <Stack />
         </NavProvider>
       </Visibility>
@@ -118,4 +142,16 @@ test('a library change that leaves the kinds as they were keeps the tabs as they
     ]),
   );
   await waitFor(() => expect([...result.current!].sort()).toEqual(['movies', 'music', 'tv']));
+});
+
+test('a pushed screen put in place of one of its kind mounts fresh', async () => {
+  await draw();
+  act(() => nav.push({name: 'video', params: {id: 'a'}}));
+  await screen.findByText('video a', {}, wait);
+  act(() => {
+    nav.pop();
+    nav.push({name: 'video', params: {id: 'b'}});
+  });
+  await screen.findByText('video b', {}, wait);
+  expect(mockMounts).toEqual(['a', 'b']);
 });

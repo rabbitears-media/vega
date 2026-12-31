@@ -171,7 +171,12 @@ export function Stack() {
             ))}
         </BarFocus.Provider>
       </View>
-      {Screen ? <Screen params={top.params ?? {}} /> : null}
+      {Screen ? (
+        <Screen
+          key={`${nav.stack.length}:${top.name}:${top.params?.id ?? ''}`}
+          params={top.params ?? {}}
+        />
+      ) : null}
     </View>
   );
 }
