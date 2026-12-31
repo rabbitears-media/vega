@@ -85,7 +85,7 @@ export function Collection({params}: {params: Params}) {
 
   useWatchChanges(
     replica,
-    page ? (item) => page.movies.some((m) => m.id === item) : undefined,
+    page ? (item) => item === id || page.movies.some((m) => m.id === item) : undefined,
     (ids) => {
       readPlace();
       if (!ids) return load().catch((e) => model.fail('collection.load', e));

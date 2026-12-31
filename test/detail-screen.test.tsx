@@ -386,6 +386,17 @@ test('a collection asks the server its place on open and after its movies’ wat
   await until(() => expect(asked()).toHaveLength(2));
 }, 30000);
 
+test('a collection asks the server its place again when its own progress changes', async () => {
+  const server = new FakeServer();
+  const asked = () =>
+    server.sent.filter((s) => s.path.endsWith(`/collections/${uid(60)}/progress`));
+  await open(60, server, true, Collection);
+  await until(() => screen.getByLabelText('Bunny'));
+  await until(() => expect(asked()).toHaveLength(1));
+  await act(() => poke(shown, async () => {}, ['collection_progress', uid(1), uid(60)]));
+  await until(() => expect(asked()).toHaveLength(2));
+}, 30000);
+
 test('a show shuffles its episodes when Shuffle is pressed, not as it draws', async () => {
   const shuffle = shuffled as jest.Mock;
   shuffle.mockClear();
