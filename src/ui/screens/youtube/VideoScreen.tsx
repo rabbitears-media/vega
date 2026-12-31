@@ -1,5 +1,6 @@
 // A video: its header and actions, the videos either side of it and more from
 // its channel.
+import {PLAY_TOGETHER} from '@rabbit-ears/core/copy';
 import {videoSub} from '@rabbit-ears/core/format';
 import React, {useMemo} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
@@ -90,12 +91,18 @@ export function VideoScreen({params}: {params: Params}) {
             <TogetherActions together={together}>
               <FocusRow style={h.actions}>
                 <Button
-                  title={video.positionMs > 0 ? 'Resume' : 'Play'}
+                  title={
+                    together?.current ? PLAY_TOGETHER : video.positionMs > 0 ? 'Resume' : 'Play'
+                  }
                   icon="play-filled"
                   primary
                   preferred
                   hint="Plays the video"
-                  onPress={() => nav.push({name: 'player', params: {id: video.id}})}
+                  onPress={() =>
+                    together?.current
+                      ? together.playTogether()
+                      : nav.push({name: 'player', params: {id: video.id}})
+                  }
                 />
                 <WatchedButton
                   step={video.watchStep ?? 0}

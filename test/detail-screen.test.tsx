@@ -221,6 +221,48 @@ test('More opens a Watch Together whose lobby replaces Play, and Play together o
   });
 }, 30000);
 
+// A Watch Together this device is in and someone has started: the page plays for everyone, and
+// the title's own edition and audio stay out of it.
+test('while in a started Watch Together, Play plays together and the Edition and Audio pickers go', async () => {
+  const server = new FakeServer();
+  const at = '2026-12-14T10:00:00Z';
+  const wt = {
+    id: uid(90),
+    itemId: uid(11),
+    kind: 'movie',
+    title: 'Antenna',
+    status: 'open',
+    started: true,
+    members: [
+      {accountId: uid(1), name: 'Avery', thisDevice: true, joinedAt: at},
+      {accountId: uid(2), name: 'Helga', joinedAt: at},
+    ],
+    playing: false,
+    positionMs: 0,
+    effectivePositionMs: 0,
+    version: 2,
+    serverTimeMs: Date.now(),
+    effectiveAtMs: Date.now(),
+  };
+  server.on('GET /watch-together', () => ({body: {items: [wt]}}));
+  server.on(`GET /watch-together/${uid(90)}`, () => new Promise(() => {}));
+  server.on(`PUT /watch-together/${uid(90)}/state`, () => ({body: {...wt, playing: true}}));
+  await open(11, server);
+  const play = await screen.findByLabelText('Play together', {}, {timeout: 10000});
+  expect(screen.queryByLabelText('Play')).toBeNull();
+  expect(screen.queryByLabelText(/^Edition/)).toBeNull();
+  expect(screen.queryByLabelText('Audio')).toBeNull();
+  fireEvent.press(play);
+  await waitFor(() => expect(server.paths('PUT')).toEqual([`/watch-together/${uid(90)}/state`]));
+  expect(server.sent.find((s) => s.method === 'PUT')?.body).toMatchObject({playing: true});
+  // The player opens in the session, as the shared start reaches this device.
+  await waitFor(() => expect(pushed()).toHaveLength(1));
+  expect(pushed()[0]).toEqual({
+    name: 'player',
+    params: {id: uid(11), startMs: '0', together: uid(90)},
+  });
+}, 30000);
+
 test('a title the replica lacks says Not available, not Loading', async () => {
   await open(999);
   await until(() => screen.getByText('Not available'));

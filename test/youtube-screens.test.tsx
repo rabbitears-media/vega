@@ -14,7 +14,7 @@ import {YouTubeScreen} from '../src/ui/screens/youtube/YouTubeScreen';
 import {YouTubeModel} from '../src/app/youtube';
 import type {Db} from '../src/sync/db';
 import type {Replica} from '../src/sync/replica';
-import {BASE} from './support/fake-server';
+import {BASE, type FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {build} from './support/youtube-fixture';
 import {imageSource} from '../src/app/model';
@@ -33,8 +33,13 @@ function Pushed() {
 }
 const pushed = () => JSON.parse(screen.getByTestId('pushed').props.children);
 
-async function draw(ui: React.ReactElement, more?: (db: Db) => Promise<unknown>) {
+async function draw(
+  ui: React.ReactElement,
+  more?: (db: Db) => Promise<unknown>,
+  answer?: (server: FakeServer) => void,
+) {
   const {replica, queue, server, model: youtube} = await build(fixture);
+  answer?.(server);
   if (more) await poke(replica, more);
   replica.profile = uid(1);
   const model = {
@@ -210,6 +215,45 @@ test('a video watched and being watched again reads Resume, shows its progress a
   fireEvent.press(await screen.findByLabelText('Resume', {}, wait));
   expect(pushed()).toEqual([{name: 'player', params: {id: uid(21)}}]);
   expect(JSON.stringify(screen.toJSON())).toContain('"width":"50%"');
+}, 30000);
+
+test('while in a started Watch Together, a video’s Play plays together', async () => {
+  const at = '2026-12-14T10:00:00Z';
+  const wt = {
+    id: uid(90),
+    itemId: uid(22),
+    kind: 'video',
+    title: 'Dovetails',
+    status: 'open',
+    started: true,
+    members: [
+      {accountId: uid(1), name: 'Avery', thisDevice: true, joinedAt: at},
+      {accountId: uid(2), name: 'Helga', joinedAt: at},
+    ],
+    playing: false,
+    positionMs: 0,
+    effectivePositionMs: 0,
+    version: 2,
+    serverTimeMs: Date.now(),
+    effectiveAtMs: Date.now(),
+  };
+  const {server} = await draw(<VideoScreen params={{id: uid(22)}} />, undefined, (s) => {
+    s.on('GET /watch-together', () => ({body: {items: [wt]}}));
+    s.on(`GET /watch-together/${uid(90)}`, () => new Promise(() => {}));
+    s.on(`PUT /watch-together/${uid(90)}/state`, () => ({body: {...wt, playing: true}}));
+  });
+  const play = await screen.findByLabelText('Play together', {}, wait);
+  expect(screen.queryByLabelText('Resume')).toBeNull();
+  fireEvent.press(play);
+  await waitFor(
+    () => expect(server.paths('PUT')).toEqual([`/watch-together/${uid(90)}/state`]),
+    wait,
+  );
+  await waitFor(() => expect(pushed()).toHaveLength(1), wait);
+  expect(pushed()[0]).toEqual({
+    name: 'player',
+    params: {id: uid(22), startMs: '0', together: uid(90)},
+  });
 }, 30000);
 
 test('Next and Previous open a neighbor in place of the video', async () => {

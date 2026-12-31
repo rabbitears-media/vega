@@ -1,6 +1,7 @@
 // Movie, show, season or episode details, by the item's kind, as on Android TV:
 // the poster and header with the controls beneath, then what the title is
 // related to, its cast and its crew. Back pops the page.
+import {PLAY_TOGETHER} from '@rabbit-ears/core/copy';
 import {
   epCode,
   title as itemTitle,
@@ -291,6 +292,8 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   const go = useOpen();
   const plays = usePlayKey();
   const together = useTogetherDetails(item.id);
+  // In one, which plays the default edition and audio, for every member at once.
+  const synced = !!together?.current;
   const scroll = useHeaderScroll();
   const marks = useMarks();
   const {overlay, open, close} = useOverlay();
@@ -458,8 +461,8 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
                   preferred
                   primary
                   icon="play-filled"
-                  title={resuming ? 'Resume' : 'Play'}
-                  onPress={() => play()}
+                  title={synced ? PLAY_TOGETHER : resuming ? 'Resume' : 'Play'}
+                  onPress={() => (synced ? together?.playTogether() : play())}
                 />
                 <WatchedButton
                   step={step}
@@ -475,13 +478,13 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
                     onPress={() => open({kind: 'more'})}
                   />
                 ) : null}
-                {editions.length > 1 ? (
+                {editions.length > 1 && !synced ? (
                   <Button
                     title={`Edition: ${chosen?.name ?? ''}`}
                     onPress={() => open({kind: 'edition'})}
                   />
                 ) : null}
-                {audio.length > 1 ? (
+                {audio.length > 1 && !synced ? (
                   <Button title="Audio" onPress={() => open({kind: 'audio'})} />
                 ) : null}
               </FocusRow>
