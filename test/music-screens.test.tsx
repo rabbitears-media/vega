@@ -203,6 +203,31 @@ test('a reversed Albums leaves Artists in its order and keeps its own', async ()
   expect(await screen.findByLabelText('Order: Reversed')).toBeTruthy();
 });
 
+// A new list starts at the top, as the Library's does: the list is drawn anew, not scrolled.
+test('a sort or a filter draws the grid and the Songs list anew', async () => {
+  await show();
+  await screen.findByLabelText('Abe, Beta Band');
+  const list = () => screen.UNSAFE_getByType(FlatList).instance;
+  let was = list();
+  press('Sort: Recently added');
+  await waitFor(() =>
+    expect(screen.getAllByLabelText(/, Beta Band$/)[0].props.accessibilityLabel).toBe(
+      'Abe, Beta Band',
+    ),
+  );
+  expect(list() === was).toBe(false);
+  press('Songs');
+  await screen.findByLabelText('Two, Beta Band');
+  was = list();
+  press('Order: Normal');
+  await screen.findByLabelText('Order: Reversed');
+  await waitFor(() => expect(list() === was).toBe(false));
+  was = list();
+  press('Genre: All');
+  await screen.findByLabelText('Genre: Rock');
+  await waitFor(() => expect(list() === was).toBe(false));
+});
+
 test('Albums read on a page at a time as the grid nears its end, counting the whole', async () => {
   // 250 more of Beta Band's, Zz 000 to Zz 249, each added before the last and before Abe, Moon and Zed.
   await show(undefined, (db) =>

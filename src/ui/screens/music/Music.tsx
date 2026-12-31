@@ -74,6 +74,8 @@ export function Music() {
   const backwards = backwardsOn[tab];
   const genre = genres[genreAt];
   const filtered = !!genre || starred;
+  // A new list starts at the top, not where the last one was scrolled.
+  const listKey = `${tab}:${sort?.key}:${backwards}:${genre?.id}:${starred}`;
 
   useEffect(() => {
     catalog?.genres().then(setGenres, (e) => model.fail('music.genres', e));
@@ -202,7 +204,7 @@ export function Music() {
             </Text>
           ) : tab === 'songs' ? (
             <FlatList
-              key="songs"
+              key={listKey}
               data={songs}
               keyExtractor={(s) => s.id}
               renderItem={({item, index}) => (
@@ -225,7 +227,7 @@ export function Music() {
             />
           ) : (
             <FlatList
-              key={tab}
+              key={listKey}
               numColumns={COLUMNS}
               data={list.items as (Album | Artist)[]}
               keyExtractor={(r) => r.id}
