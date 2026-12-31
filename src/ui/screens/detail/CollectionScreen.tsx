@@ -160,7 +160,7 @@ export function Collection({params}: {params: Params}) {
     <FlatList
       style={L.page}
       contentContainerStyle={L.content}
-      initialNumToRender={12}
+      initialNumToRender={Math.max(12, index + 1)}
       windowSize={5}
       removeClippedSubviews
       maxToRenderPerBatch={8}

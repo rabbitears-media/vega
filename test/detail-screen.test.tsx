@@ -309,6 +309,29 @@ test('a collection’s movie row opens the movie on Select and plays the collect
   ]);
 }, 30000);
 
+test('a long collection mounts its rows down to its Play movie’s, not every row', async () => {
+  const server = new FakeServer().on(
+    `GET /profiles/${uid(1)}/collections/${uid(60)}/progress`,
+    () => ({
+      body: {status: 'resuming', index: 29, count: 40, itemId: uid(1129)},
+    }),
+  );
+  await open(60, server, true, Collection, async (db) => {
+    await world(db);
+    for (let n = 4; n <= 40; n++) {
+      const title = `Part ${String(n).padStart(2, '0')}`;
+      await db.run(
+        'INSERT INTO item(id, library_id, kind, parsed_title, sort_title, added_at) VALUES ' +
+          `(${sqlId(1100 + n)}, ${sqlId(100)}, 'movie', ?, ?, 0)`,
+        [title, title],
+      );
+      await db.run(`INSERT INTO collection_movie VALUES (${sqlId(60)}, ${sqlId(1100 + n)})`);
+    }
+  });
+  await until(() => screen.getByLabelText('Part 30'));
+  expect(screen.queryByLabelText('Part 40')).toBeNull();
+}, 30000);
+
 test('a star made elsewhere redraws the star alone, and a library change reads the page again', async () => {
   const reload = jest.spyOn(DetailModel.prototype, 'reload');
   try {
