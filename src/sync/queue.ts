@@ -15,11 +15,7 @@ export const TOUCHED_LIMIT = 5000;
 /** The largest request body replaySyncActions takes, an `x-upload` operation's. */
 export const BODY_LIMIT = 16 * 1024 * 1024;
 
-/** Counts the queued changes, which every action but an error report is: a report writes no row. */
-export const CHANGES_QUEUED =
-  "SELECT count(*) AS n FROM queue.action WHERE operation_id <> 'reportClientErrors'";
-
-const REPORT = 'reportClientErrors';
+export const CHANGES_QUEUED = 'SELECT count(*) AS n FROM queue.action';
 
 /** Every operation act queues: REPLAY_FINGERPRINT covers their requests. */
 export const QUEUED_OPERATIONS = [
@@ -44,13 +40,7 @@ export const QUEUED_OPERATIONS = [
 export type QueuedOperation = (typeof QUEUED_OPERATIONS)[number];
 
 /** A create under a client id answered `conflict` met its own row: the server made it and lost the answer. */
-const CREATES = new Set([
-  'createPlaylist',
-  'addPlaylistEntry',
-  'addPlaylistEntries',
-  'createCollection',
-  'createStation',
-]);
+const CREATES = new Set(['createPlaylist', 'addPlaylistEntry']);
 
 export type Flush =
   /** Every action sent was answered and no change is queued. */
@@ -294,11 +284,8 @@ export class ActionQueue {
         this.removed ||= answered.length > 0;
         for (const {action, result} of answered)
           if (result.result === 'rejected') this.tell(action.operationId, result.code);
-        // The server stopped at its first failure; a report it stopped at is dropped so no change waits behind it.
-        if (answered.length < batch.length) {
-          if (batch[answered.length].operationId !== REPORT) return {kind: 'offline'};
-          await this.remove([batch[answered.length].seq]);
-        }
+        // The server stopped at its first failure.
+        if (answered.length < batch.length) return {kind: 'offline'};
       } catch (e) {
         // Only the server's own code refuses the device; a proxy's 401 is no answer.
         if (e instanceof ApiError && e.code === 'unauthorized') return {kind: 'refused', error: e};
@@ -309,7 +296,7 @@ export class ActionQueue {
   }
 
   private tell(operationId: string, code?: string) {
-    if (operationId === REPORT || (code === 'conflict' && CREATES.has(operationId))) return;
+    if (code === 'conflict' && CREATES.has(operationId)) return;
     this.o.notice?.(operationId, code);
   }
 

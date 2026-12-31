@@ -1,8 +1,7 @@
-import {ID} from '../src/sync/db';
 import {ActionQueue, TOUCHED_LIMIT, Unreachable, type Touched} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {FakeServer} from './support/fake-server';
-import {Fixture, uid, poke} from './support/fixture';
+import {Fixture, uid} from './support/fixture';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -90,24 +89,6 @@ test('an action over the touched limit is not sent while the queue before it is 
   expect(server.paths()).toEqual(['/sync/actions']);
   expect(await queued(replica)).toEqual([{operation_id: 'putWatchStates'}]);
   expect(kicks()).toBe(0);
-});
-
-test('an action over the touched limit goes while only an error report is unsent', async () => {
-  server.on(`PUT ${BATCH}`, () => ({status: 204}));
-  server.on('POST /sync/actions', () => ({status: 503, body: {message: 'down'}}));
-  const {replica, queue} = await setup();
-  await poke(replica, (db) =>
-    db.run(
-      'INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) ' +
-        `VALUES ('r', 'reportClientErrors', 'POST', '/client-errors', '{}', ${ID}, 1)`,
-      [profile],
-    ),
-  );
-
-  await mark(queue, TOUCHED_LIMIT + 1);
-
-  expect(server.paths()).toEqual(['/sync/actions', BATCH]);
-  expect(await queued(replica)).toEqual([{operation_id: 'reportClientErrors'}]);
 });
 
 test('an action at the touched limit is queued, not sent at once', async () => {

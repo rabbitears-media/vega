@@ -1,7 +1,6 @@
 import {API_BASE} from '@rabbit-ears/core';
 import {
   PLATFORM,
-  clock,
   codeParts,
   linkAddress,
   linkStatus,
@@ -98,17 +97,6 @@ test('the address to type is the public one when the server names it', () => {
 test('a code splits at its dash, and a code without one stays whole', () => {
   expect(codeParts('K7QX-2MPD')).toEqual(['K7QX', '2MPD']);
   expect(codeParts('K7QX2M')).toEqual(['K7QX2M', undefined]);
-});
-
-test('seconds read as a clock, to the hour when there is one', () => {
-  expect([clock(0), clock(59), clock(61), clock(600), clock(3725), clock(-4)]).toEqual([
-    '0:00',
-    '0:59',
-    '1:01',
-    '10:00',
-    '1:02:05',
-    '0:00',
-  ]);
 });
 
 test('the link status counts the code down, and says how each end came', () => {

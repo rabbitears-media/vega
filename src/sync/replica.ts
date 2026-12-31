@@ -336,11 +336,11 @@ export class Replica {
   }
 
   /**
-   * Makes the snapshot in file part current once it passes its check and
-   * prepare has run inside it; the file is taken either way. A snapshot that
-   * fails leaves the current replica as it was.
+   * Makes the snapshot in file part current once it passes its check; the
+   * file is taken either way. A snapshot that fails leaves the current
+   * replica as it was.
    */
-  adopt(part: string, prepare: (db: Db) => Promise<void> = async () => {}): Promise<void> {
+  adopt(part: string): Promise<void> {
     return this.exclusive(async () => {
       try {
         const file = await this.folder.open(part);
@@ -353,7 +353,6 @@ export class Replica {
           await segments.install(file);
           await people.install(file);
           await standIns.install(file);
-          await prepare(file);
           await file.run('COMMIT');
           await file.close();
           const name = `replica-${version}-${randomId()}.sqlite`;
