@@ -308,11 +308,14 @@ test('a held Play/Pause presses once until it is released', () => {
 // screen shown has the keys.
 test('a focused play Button in a screen kept but not shown leaves Play/Pause alone', () => {
   const pressed = jest.fn();
+  // The shell's one listener, above the screens it shows and hides.
   const view = (shown: boolean) => (
-    <Shown.Provider value={shown}>
+    <>
       <RemoteKeys />
-      <Button title="Play" icon="play-filled" testID="b" onPress={pressed} />
-    </Shown.Provider>
+      <Shown.Provider value={shown}>
+        <Button title="Play" icon="play-filled" testID="b" onPress={pressed} />
+      </Shown.Provider>
+    </>
   );
   render(view(true));
   fireEvent(screen.getByTestId('b'), 'focus');
@@ -322,4 +325,26 @@ test('a focused play Button in a screen kept but not shown leaves Play/Pause alo
   screen.rerender(view(true));
   playPause();
   expect(pressed).toHaveBeenCalledTimes(1);
+});
+
+// A screen kept under a pushed one, or a tab behind another, leaves the remote's keys to the
+// screen shown.
+test('a remote listener in a screen kept but not shown hears no key until shown again', () => {
+  const rest: string[] = [];
+  const view = (shown: boolean) => (
+    <Shown.Provider value={shown}>
+      <RemoteKeys rest={(key) => rest.push(key)} />
+    </Shown.Provider>
+  );
+  const right = () =>
+    act(() => {
+      remote({eventType: 'right', eventKeyAction: 0});
+      remote({eventType: 'right', eventKeyAction: 1});
+    });
+  render(view(false));
+  right();
+  expect(rest).toEqual([]);
+  screen.rerender(view(true));
+  right();
+  expect(rest).toEqual(['right']);
 });

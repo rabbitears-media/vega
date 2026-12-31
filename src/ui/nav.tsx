@@ -3,7 +3,7 @@ import React, {createContext, useCallback, useContext, useEffect, useMemo, useSt
 import {BackHandler} from 'react-native';
 import {useStable} from './focus';
 
-interface Route {
+export interface Route {
   name: string;
   params?: Record<string, string>;
 }

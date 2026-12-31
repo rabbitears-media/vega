@@ -34,9 +34,17 @@ export function useStable<A extends unknown[], R>(fn: (...args: A) => R): (...ar
   return useCallback((...args: A) => latest.current(...args), []);
 }
 
-/** The remote's keys, heard through one registration however often `handler` changes. */
+/**
+ * The remote's keys while the screen it is used in is shown, heard through one registration
+ * however often `handler` changes.
+ */
 export function useRemote(handler: (e: HWEvent) => void) {
-  useTVEventHandler(useStable(handler));
+  const shown = useContext(Shown);
+  useTVEventHandler(
+    useStable((e: HWEvent) => {
+      if (shown) handler(e);
+    }),
+  );
 }
 
 /**
@@ -267,13 +275,12 @@ export function FocusRow(p: ViewProps) {
 /** A text field that shows when it holds focus, as the remote moves onto it. */
 export function Field(p: TextInputProps) {
   const [focused, setFocused] = useState(false);
-  const shown = useContext(Shown);
   // Backspace from a remote or keyboard cuts the native text but raises no change event on Vega;
   // only the TV event handler hears it, so the field passes the shorter text on itself, on key up,
   // once the native cut has landed (on key down the native cut overtakes it and cuts twice).
   // shortcut: cuts the last character, wrong once the caret can leave the end; track it then.
   useRemote((e) => {
-    if (!focused || !shown || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
+    if (!focused || e.eventKeyAction !== 1 || e.eventType !== 'backspace') return;
     const text = p.value ?? '';
     if (text) p.onChangeText?.(text.slice(0, -1));
   });

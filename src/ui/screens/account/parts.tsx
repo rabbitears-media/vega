@@ -1,22 +1,23 @@
 // What the account screens share, as Android TV draws them: a row that fills
 // light under the remote's focus, a profile's face, and a dialog card.
 import {color} from '@rabbit-ears/core/data';
-import React, {useEffect, type ReactNode} from 'react';
+import React, {useContext, useEffect, type ReactNode} from 'react';
 import {BackHandler, Dimensions, Text, View, type ViewStyle} from 'react-native';
-import {Focusable} from '../../focus';
+import {Focusable, Shown} from '../../focus';
 import {Icon, type IconName} from '../../icon';
 import {colors, type, sheet} from '../../theme';
 
 /** Calls back on the remote's Back while this screen shows, ahead of the screen under it. */
 export function useBack(back: (() => void) | undefined) {
+  const shown = useContext(Shown);
   useEffect(() => {
-    if (!back) return;
+    if (!back || !shown) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       back();
       return true;
     });
     return () => sub.remove();
-  }, [back]);
+  }, [back, shown]);
 }
 
 /** The color of a row's secondary text: its rest color, or a tint of the dark content on a lit row. */

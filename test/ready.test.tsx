@@ -3,6 +3,7 @@ import {render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {AppModel} from '../src/app/model';
 import type {Found} from '../src/app/server';
+import {Shown} from '../src/ui/focus';
 import {ModelContext} from '../src/ui/model-context';
 import {relogReady, useReady} from '../src/ui/ready';
 import {ServerScreen, UnencryptedScreen} from '../src/ui/screens/ServerScreen';
@@ -29,6 +30,21 @@ test('a marker is logged each time it appears or changes, not on every draw', ()
   r.rerender(<Probe marker={false} />);
   r.rerender(<Probe marker="detail 1" />);
   expect(takeMarkers()).toEqual(['detail 1', 'detail 1']);
+});
+
+// A screen kept under a pushed one is not in place until Back shows it again.
+test('a screen kept but not shown logs no marker, and logs it again once shown', () => {
+  const view = (shown: boolean) => (
+    <Shown.Provider value={shown}>
+      <Probe marker="detail 1" />
+    </Shown.Provider>
+  );
+  const r = render(view(true));
+  expect(takeMarkers()).toEqual(['detail 1']);
+  r.rerender(view(false));
+  expect(takeMarkers()).toEqual([]);
+  r.rerender(view(true));
+  expect(takeMarkers()).toEqual(['detail 1']);
 });
 
 test('a marker still shown is logged again after the device log’s one-second suppression', () => {

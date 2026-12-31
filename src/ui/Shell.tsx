@@ -1,6 +1,16 @@
 // Browsing: the top bar of tabs over the tab's screen, and screens pushed
-// over both. The D-pad's up from a tab's first row reaches the bar.
-import React, {memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+// over both, each kept hidden under the next for Back to show as it was.
+// The D-pad's up from a tab's first row reaches the bar.
+import React, {
+  memo,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {Text, View} from 'react-native';
 import {stationSeam} from '../app/lists-stations';
 import {MusicPlayer} from '../app/music-player';
@@ -10,7 +20,7 @@ import {PlaybackSession} from '../player/session';
 import {W3cOutput, vegaEnv} from '../player/w3c';
 import {BarFocus, Focusable, FocusRow, Refocus, RemoteKeys, Shown} from './focus';
 import {useModel, useSessionModel, useStaticModel} from './model-context';
-import {NavProvider, useNav} from './nav';
+import {NavProvider, useNav, type Route} from './nav';
 import {ROUTES, TABS} from './routes';
 import {TogetherBanner} from './screens/account/together';
 import {MusicPlayerContext, useMusicPlayer, useMusicSelect} from './screens/music/context';
@@ -128,7 +138,6 @@ export function Stack() {
     else if (covered.current) bump(shown.key);
     covered.current = !!top;
   }, [top, shown.key]);
-  const Screen = top && ROUTES[top.name];
   const music = useMusicPlayer();
   return (
     <View style={styles.page}>
@@ -171,12 +180,20 @@ export function Stack() {
             ))}
         </BarFocus.Provider>
       </View>
-      {Screen ? (
-        <Screen
-          key={`${nav.stack.length}:${top.name}:${top.params?.id ?? ''}`}
-          params={top.params ?? {}}
-        />
-      ) : null}
+      {nav.stack.map((route, i) => {
+        const under = i < nav.stack.length - 1;
+        // The player and Now playing pop the stack as their playback ends, or the player's is
+        // hidden, which under another screen would pop that one: covered, each goes, and Back
+        // mounts it afresh.
+        if (under && (route.name === 'player' || route.name === 'now-playing')) return null;
+        return (
+          <Page
+            key={`${i + 1}:${route.name}:${route.params?.id ?? ''}`}
+            route={route}
+            covered={under}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -213,6 +230,31 @@ const TabPage = memo(function TabPage(p: {
           <TabViewsContext.Provider value={views}>
             <Current params={{kind: p.tab.library ?? ''}} />
           </TabViewsContext.Provider>
+        </Refocus.Provider>
+      </Shown.Provider>
+    </View>
+  );
+});
+
+/**
+ * A pushed screen, kept while another is pushed over it: hidden and not shown, as a tab behind
+ * another is, and sent focus again as Back uncovers it. Drawn again only when its own props or
+ * Shown change.
+ */
+const Page = memo(function Page(p: {route: Route; covered: boolean}) {
+  const Screen = ROUTES[p.route.name];
+  const outer = useContext(Shown);
+  const [refocus, uncovered] = useReducer((n: number) => n + 1, 0);
+  const was = useRef(p.covered);
+  useEffect(() => {
+    if (was.current && !p.covered) uncovered();
+    was.current = p.covered;
+  }, [p.covered]);
+  return (
+    <View style={[styles.page, p.covered && styles.gone]}>
+      <Shown.Provider value={outer && !p.covered}>
+        <Refocus.Provider value={refocus}>
+          <Screen params={p.route.params ?? {}} />
         </Refocus.Provider>
       </Shown.Provider>
     </View>

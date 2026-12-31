@@ -1,6 +1,9 @@
 // What the shell draws again over Ada's (101) seeded replica: Home stands in for every tab's
 // screen, saying whether it is shown each time it is drawn.
 import {act, fireEvent, render, renderHook, screen, waitFor} from '@testing-library/react-native';
+// @ts-expect-error The mock's own helper, absent from the platform's types.
+// eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
+import {remote} from '@amazon-devices/react-native-kepler';
 import React, {type ReactNode} from 'react';
 import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
@@ -9,6 +12,8 @@ import {Shell, Stack, useLibraryKinds} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {Visibility, shown} from './support/shown';
+import {pressBack, trapBack} from './support/back';
+import {askedFocus} from './support/focus';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
 
@@ -44,23 +49,56 @@ jest.mock('../src/ui/screens/HomeScreen', () => {
   };
 });
 
-// A video page records each mount and each draw, by id.
+// A video page records each mount and each draw, by id, whether it is shown, and the remote's keys
+// and Backs it hears; it has one control, preferred.
 const mockMounts: string[] = [];
 const mockDraws: string[] = [];
+const mockShown: Record<string, boolean> = {};
+const mockHeard: string[] = [];
 jest.mock('../src/ui/screens/youtube', () => {
-  const {createElement, useEffect} = jest.requireActual('react');
+  const {createElement, useContext, useEffect} = jest.requireActual('react');
   const {Text} = jest.requireActual('react-native');
+  const {Focusable, Shown, useRemote, useStable} = jest.requireActual('../src/ui/focus');
+  const {useBack} = jest.requireActual('../src/ui/screens/account/parts');
   return {
     ...jest.requireActual('../src/ui/screens/youtube'),
     Video: ({params}: {params: {id: string}}) => {
       mockDraws.push(params.id);
+      mockShown[params.id] = useContext(Shown);
       useEffect(() => {
         mockMounts.push(params.id);
       }, []); // eslint-disable-line react-hooks/exhaustive-deps
-      return createElement(Text, null, `video ${params.id}`);
+      useRemote((e: {eventType: string; eventKeyAction: number}) => {
+        if (e.eventKeyAction === 0) mockHeard.push(`${params.id} ${e.eventType}`);
+      });
+      useBack(useStable(() => mockHeard.push(`${params.id} back`)));
+      return createElement(Focusable, {preferred: true, label: `video ${params.id}`}, () =>
+        createElement(Text, null, `video ${params.id}`),
+      );
     },
   };
 });
+
+// The players record each mount and unmount.
+const mockLife: string[] = [];
+// A declaration, so the hoisted mocks below can call it.
+function mockMountsOf(name: string) {
+  return () => {
+    const {useEffect} = jest.requireActual('react');
+    useEffect(() => {
+      mockLife.push(`${name} on`);
+      return () => {
+        mockLife.push(`${name} off`);
+      };
+    }, []);
+    return null;
+  };
+}
+jest.mock('../src/ui/screens/player', () => ({Player: mockMountsOf('player')}));
+jest.mock('../src/ui/screens/music', () => ({
+  ...jest.requireActual('../src/ui/screens/music'),
+  NowPlaying: mockMountsOf('now-playing'),
+}));
 
 let nav: ReturnType<typeof useNav>;
 function Grab() {
@@ -78,8 +116,11 @@ beforeEach(() => {
   mockDrawn.length = 0;
   mockMounts.length = 0;
   mockDraws.length = 0;
+  mockHeard.length = 0;
+  mockLife.length = 0;
   listeners.clear();
 });
+trapBack();
 afterEach(() => fixture.remove());
 
 const wait = {timeout: 20000};
@@ -200,4 +241,57 @@ test('a notice or a read of /me draws no pushed screen again', async () => {
   model.profile = {...model.profile!};
   changed();
   expect(mockDraws).toEqual([]);
+});
+
+const names = () => nav.stack.map((r) => r.name);
+
+test('a screen pushed over another keeps it, hidden and not shown, for Back to show as it was', async () => {
+  await draw();
+  const asked = askedFocus();
+  act(() => nav.push({name: 'video', params: {id: 'a'}}));
+  act(() => nav.push({name: 'video', params: {id: 'b'}}));
+  await screen.findByText('video b', {}, wait);
+  expect(mockMounts).toEqual(['a', 'b']);
+  expect(mockShown).toEqual({a: false, b: true});
+  asked.length = 0;
+  act(() => nav.pop());
+  expect(mockMounts).toEqual(['a', 'b']);
+  expect(mockShown.a).toBe(true);
+  // Its preferred control asks for focus again, as a tab's does when Back uncovers it.
+  expect(asked).toEqual(['video a']);
+});
+
+test('Back and the remote reach only the screen shown, never one kept under it', async () => {
+  await draw();
+  act(() => nav.push({name: 'video', params: {id: 'a'}}));
+  act(() => nav.push({name: 'player', params: {id: uid(2)}}));
+  act(() => remote({eventType: 'right', eventKeyAction: 0}));
+  act(() => pressBack());
+  expect(mockHeard).toEqual([]);
+  expect(names()).toEqual(['video']);
+  act(() => remote({eventType: 'right', eventKeyAction: 0}));
+  act(() => pressBack());
+  expect(mockHeard).toEqual(['a right', 'a back']);
+});
+
+// Each plays on while mounted, and pops itself as its playback ends, which must not pop the screen
+// over it.
+test('the player and Now playing are never kept under another screen', async () => {
+  await draw();
+  for (const name of ['player', 'now-playing']) {
+    act(() => nav.push({name, params: {id: uid(2)}}));
+    act(() => nav.push({name: 'video', params: {id: 'over'}}));
+    act(() => nav.pop());
+    act(() => nav.pop());
+  }
+  expect(mockLife).toEqual([
+    'player on',
+    'player off',
+    'player on',
+    'player off',
+    'now-playing on',
+    'now-playing off',
+    'now-playing on',
+    'now-playing off',
+  ]);
 });

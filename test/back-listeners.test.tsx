@@ -35,6 +35,21 @@ test('a Panel kept under another screen leaves Back to the screen shown', () => 
   expect(registrations()).toBe(0);
 });
 
+test('Choices kept under another screen leave Back to the screen shown, until shown again', () => {
+  const close = jest.fn();
+  const view = (shown: boolean) => (
+    <Shown.Provider value={shown}>
+      <Choices title="More" rows={[]} onClose={close} />
+    </Shown.Provider>
+  );
+  const r = render(view(false));
+  pressBack();
+  expect(close).not.toHaveBeenCalled();
+  r.rerender(view(true));
+  pressBack();
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
 test('Choices register Back once across draws and close with the latest onClose', () => {
   const first = jest.fn();
   const latest = jest.fn();
