@@ -208,6 +208,42 @@ test('Play/Pause on a grid tile plays the title from the start when it has no pr
   );
 });
 
+test('a replaced profile object, the same profile, loads the library once', async () => {
+  const replica = await seeded();
+  const listeners = new Set<() => void>();
+  const model = {
+    base: BASE,
+    profile: {id: uid(0x65), kind: 'adult'},
+    session: {replica},
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Library params={{kind: 'movies'}} />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('9 movies', {}, {timeout: 20000})).toBeTruthy();
+  const reads = jest.spyOn(replica, 'read');
+  model.profile = {...model.profile!};
+  act(() => listeners.forEach((l) => l()));
+  await act(() => new Promise((r) => setTimeout(r, 300)));
+  expect(reads).not.toHaveBeenCalled();
+  expect(screen.getByText('9 movies')).toBeTruthy();
+  model.profile = {id: uid(0x66), kind: 'adult'} as typeof model.profile;
+  act(() => listeners.forEach((l) => l()));
+  await waitFor(() => expect(reads).toHaveBeenCalled(), {timeout: 20000});
+});
+
 test('the tab hidden reads nothing as the library changes, and once when shown', async () => {
   const replica = await seeded();
   const model = {

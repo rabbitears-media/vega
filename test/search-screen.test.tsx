@@ -218,6 +218,42 @@ test('a server out of reach says so', async () => {
   expect(await screen.findByText('Search isn’t available right now.', {}, wait)).toBeTruthy();
 });
 
+test('a replaced profile object, the same profile, restores the answer once', async () => {
+  const replica = await fixture.v1(undefined, true);
+  const kept = jest.spyOn(replica, 'kept');
+  const listeners = new Set<() => void>();
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(0x65), kind: 'adult'},
+    session: {replica},
+    image: (p?: string) => imageSource(BASE, 'token', p),
+    url: (p?: string) => serverUrl(BASE, p),
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Search />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  await waitFor(() => expect(kept).toHaveBeenCalledTimes(1), wait);
+  model.profile = {...model.profile!};
+  act(() => listeners.forEach((l) => l()));
+  await act(() => new Promise((r) => setTimeout(r, 300)));
+  expect(kept).toHaveBeenCalledTimes(1);
+  model.profile = {id: uid(0x66), kind: 'adult'} as typeof model.profile;
+  act(() => listeners.forEach((l) => l()));
+  await waitFor(() => expect(kept).toHaveBeenCalledTimes(2), wait);
+});
+
 test('the tab comes back to the last answer', async () => {
   server.queue('GET /search', {body: FOUND});
   const replica = await fixture.v1(undefined, true);

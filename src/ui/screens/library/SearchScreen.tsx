@@ -16,19 +16,20 @@ import {useReady} from '../../ready';
 /** A SearchModel for the active profile, and the hit to take focus once the kept answer is drawn. */
 function useSearch(model: AppModel): {search?: SearchModel; focus?: string} {
   const replica = model.session?.replica;
-  const profile = model.profile;
+  // Keyed on who the profile is, not its object, which every /me read replaces.
+  const profileId = model.profile?.id;
   const search = useMemo(
     () =>
-      replica && profile
+      replica && profileId
         ? new SearchModel({
             api: model.api,
             replica,
             base: model.base!,
-            profileId: profile.id,
+            profileId,
             fail: (c, e) => model.fail(c, e),
           })
         : undefined,
-    [model, replica, profile],
+    [model, replica, profileId],
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const [focus, setFocus] = useState<string>();

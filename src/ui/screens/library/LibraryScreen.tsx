@@ -48,13 +48,15 @@ const LIFT_ROOM = sheet({room: {height: 28}}).room.height;
 /** A LibraryModel for the active profile, loading again as the replica changes. */
 function useLibrary(model: AppModel, kind: ItemKind): LibraryModel | undefined {
   const replica = model.session?.replica;
-  const profile = model.profile;
+  // Keyed on who the profile is, not its object, which every /me read replaces.
+  const profileId = model.profile?.id;
+  const profileKind = model.profile?.kind;
   const library = useMemo(
     () =>
-      replica && profile
-        ? new LibraryModel({replica, profileId: profile.id, kind, adult: profile.kind === 'adult'})
+      replica && profileId
+        ? new LibraryModel({replica, profileId, kind, adult: profileKind === 'adult'})
         : undefined,
-    [replica, profile, kind],
+    [replica, profileId, profileKind, kind],
   );
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
