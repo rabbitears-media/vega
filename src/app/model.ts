@@ -84,6 +84,8 @@ export class AppModel {
   private client: Api | undefined;
   private listeners = new Set<() => void>();
   private background = false;
+  /** The last lock sent, settled once answered. */
+  private locking: Promise<void> | undefined;
   /** Proves answers by the server's id in the kept Me, which sign-in and each read of /me keep. */
   private check = new ServerCheck({
     fetch: (req) => this.send(req),
@@ -265,6 +267,8 @@ export class AppModel {
    */
   async choose(profile: Profile, pin?: string, active = false) {
     if (!active) {
+      // Who's watching shows before its lock is answered; a lock taken after this unlock undoes it.
+      await this.locking;
       if (this.session && !this.session.replica.isEmpty) await this.session.queue.flush();
       await ok(
         this.api.POST('/profiles/{profileId}/unlock', {
@@ -301,15 +305,13 @@ export class AppModel {
    * it as it was. The queue goes first: a locked device's PIN profile changes
    * are refused.
    */
-  private async lock() {
-    try {
+  private lock(): Promise<void> {
+    this.locking = (async () => {
       await this.session?.lastFlush();
       await ok(this.api.POST('/me/lock'));
-      // A profile picked meanwhile has kept its own unlock.
-      if (this.me && !this.profile) this.keepMe({...this.me, locked: true});
-    } catch {
-      // Unlocked as it was.
-    }
+      if (this.me) this.keepMe({...this.me, locked: true});
+    })().catch(() => {});
+    return this.locking;
   }
 
   /** Signs out here and on the server, dropping the replica and what it has not sent. */

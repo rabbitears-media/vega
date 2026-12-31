@@ -266,6 +266,30 @@ test('Who’s watching locks the device as it shows, unless the kept Me says it 
   expect(locks()).toBe(2);
 });
 
+test('a pick waits for Switch’s lock to be answered, which would undo its unlock, as Apple’s does', async () => {
+  server.on('POST /me/lock', () => ({status: 204}));
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  await m.choose(avery as never);
+  let answer!: () => void;
+  server.on('POST /me/lock', () => new Promise((r) => (answer = () => r({status: 204}))));
+  const switching = m.switchProfile();
+  const lockAndUnlock = () =>
+    server.paths('POST').filter((p) => p === '/me/lock' || p.endsWith('/unlock'));
+  while (lockAndUnlock().length < 3) await new Promise((r) => setImmediate(r));
+  expect(m.phase).toEqual({kind: 'who'});
+
+  const picking = m.choose(avery as never);
+  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+  expect(lockAndUnlock().at(-1)).toBe('/me/lock');
+  answer();
+  await switching;
+  await picking;
+  expect(lockAndUnlock().slice(-2)).toEqual(['/me/lock', `/profiles/${uid(1)}/unlock`]);
+  expect(m.phase).toEqual({kind: 'browsing'});
+  expect(m.me?.locked).toBe(false);
+});
+
 test('picking a profile after Switch ends a failed pass’s wait for the doorbell at once', async () => {
   server.on('POST /me/lock', () => ({status: 204}));
   const m = model();
