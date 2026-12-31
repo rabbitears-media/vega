@@ -149,7 +149,7 @@ test('plays, skips back by the profile’s amount to a pending position, and pla
   expect(server.sent.find((x) => x.method === 'DELETE')?.query.get('positionMs')).toBe('40000');
 }, 30000);
 
-test('a title that ends shows Next up; its Autoplay switch is saved for the profile and starts the countdown', async () => {
+test('a title that ends shows Up next; its Autoplay switch is saved for the profile and starts the countdown', async () => {
   outputs.length = 0;
   const server = new FakeServer();
   server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
@@ -180,7 +180,7 @@ test('a title that ends shows Next up; its Autoplay switch is saved for the prof
   expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
   await act(settle);
   act(() => outputs[0].emit('ended'));
-  expect(await screen.findByText('Next up: Movie 12')).toBeTruthy();
+  expect(await screen.findByText('Up next: Movie 12')).toBeTruthy();
   expect(screen.queryByText(/Plays in/)).toBeNull();
   fireEvent.press(screen.getByLabelText('Autoplay: Off'));
   expect(await screen.findByText('Plays in 10s')).toBeTruthy();

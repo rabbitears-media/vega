@@ -124,14 +124,14 @@ test('one Play/Pause with the seek bar focused pauses once', async () => {
   await act(settle);
 }, 30000);
 
-test('Play/Pause on Next up’s Play now plays the next title once', async () => {
+test('Play/Pause on Up next’s Play now plays the next title once', async () => {
   const {server, view} = await play({itemId: uid(12), kind: 'movie', title: 'Movie 12'});
   act(() => outputs[0].emit('ended'));
-  expect(await screen.findByText('Next up: Movie 12')).toBeTruthy();
+  expect(await screen.findByText('Up next: Movie 12')).toBeTruthy();
   fireEvent(screen.getByLabelText('Play now'), 'focus');
   playPause();
   await act(settle);
-  expect(screen.queryByText('Next up: Movie 12')).toBeNull();
+  expect(screen.queryByText('Up next: Movie 12')).toBeNull();
   expect(server.sent.filter((x) => x.method === 'POST')).toHaveLength(2);
   view.unmount();
   await act(settle);
@@ -182,11 +182,11 @@ test('the player’s key handler stays registered as the screen draws again', as
   await act(settle);
 }, 30000);
 
-test('Next up’s countdown leaves Play now’s key handler registered', async () => {
+test('Up next’s countdown leaves Play now’s key handler registered', async () => {
   const {server, view} = await play({itemId: uid(12), kind: 'movie', title: 'Movie 12'});
   server.on(`PUT /profiles/${uid(1)}/preferences`, () => ({body: {}}));
   act(() => outputs[0].emit('ended'));
-  expect(await screen.findByText('Next up: Movie 12')).toBeTruthy();
+  expect(await screen.findByText('Up next: Movie 12')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Autoplay: Off'));
   fireEvent(screen.getByLabelText('Play now'), 'focus');
   expect(await screen.findByText('Plays in 10s')).toBeTruthy();

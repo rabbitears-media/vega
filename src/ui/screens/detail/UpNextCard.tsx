@@ -1,6 +1,5 @@
 // The card over a finished title's player: what plays next, a countdown while
 // autoplay is on, and Play now, Cancel and the Autoplay switch.
-import {NEXT_UP} from '@rabbit-ears/core/copy';
 import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import {countdown} from '../../../app/watch';
@@ -24,7 +23,7 @@ interface UpNextCardProps {
 export function UpNextCard(p: UpNextCardProps) {
   return (
     <View style={styles.card}>
-      <Text numberOfLines={2} style={styles.title}>{`${NEXT_UP}: ${p.title}`}</Text>
+      <Text numberOfLines={2} style={styles.title}>{`Up next: ${p.title}`}</Text>
       {p.line ? (
         <Text numberOfLines={1} style={styles.line}>
           {p.line}
