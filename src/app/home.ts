@@ -16,6 +16,7 @@ import {
   videoSub,
 } from '@rabbit-ears/core/format';
 import {placeIn} from '@rabbit-ears/core/progress';
+import {localDate} from '@rabbit-ears/core/stations';
 import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ID, uuid} from '../sync/db';
 import {ReplicaEmpty, type Replica} from '../sync/replica';
@@ -307,7 +308,7 @@ export class HomeModel {
       this.o.api.GET('/profiles/{profileId}/home', {
         params: {
           path: {profileId: this.o.profileId},
-          query: {date: (this.o.today ?? localDay)(), ...(rows && {rows})},
+          query: {date: (this.o.today ?? localDate)(), ...(rows && {rows})},
         },
       }),
     );
@@ -413,10 +414,4 @@ export class HomeModel {
       }))
       .filter((row) => row.entries.length > 0);
   }
-}
-
-function localDay(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

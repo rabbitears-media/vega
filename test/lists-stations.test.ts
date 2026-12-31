@@ -202,11 +202,6 @@ describe('tuning in', () => {
     expect(takeHandoff(uid(51))).toBeUndefined();
   });
 
-  test('it wakes when the program on ends, or the next starts when nothing is on', async () => {
-    expect((await tuner(at(20, 30))).wakeIn()).toBe(60 * 60000);
-    expect((await tuner(at(19, 15))).wakeIn()).toBe(45 * 60000);
-  });
-
   test('with the player’s seam the server starts the session and its answer shows', async () => {
     const t = await tuner(at(20, 30));
     const onAir = {...t.station.onAir, positionMs: 31 * 60000};

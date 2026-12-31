@@ -1,11 +1,11 @@
 // Add to playlist: the profile's own playlists and those shared for write that take the kind, or a
 // new one. Each add shows at once and is queued for the server.
 import {editionLabel} from '@rabbit-ears/core/editions';
-import {count} from '@rabbit-ears/core/playlists';
+import {count, editable} from '@rabbit-ears/core/playlists';
 import React, {useEffect, useState} from 'react';
 import {Text} from 'react-native';
 import {readEditions, type Edition, type PlaylistKind} from '../../../app/detail';
-import {PlaylistWrites, editable, readPlaylists, type PlaylistSummary} from '../../../app/lists';
+import {PlaylistWrites, readPlaylists, type PlaylistSummary} from '../../../app/lists';
 import {Button, Field} from '../../focus';
 import {useModel} from '../../model-context';
 import {colors, type, sheet} from '../../theme';
@@ -30,11 +30,12 @@ export function AddToPlaylist(p: {target: AddTarget; onClose: () => void}) {
   const {replica, queue} = model.session!;
   // Keyed on who the profile is, not its object, which every /me read replaces.
   const profileId = model.profile!.id;
+  const profileKind = model.profile!.kind;
   useEffect(() => {
     readPlaylists(replica, profileId, p.target.kind)
-      .then((all) => setPlaylists(all.filter(editable)))
+      .then((all) => setPlaylists(all.filter((l) => editable({kind: profileKind}, l))))
       .catch((e) => model.fail('playlist.list', e));
-  }, [model, replica, profileId, p.target.kind]);
+  }, [model, replica, profileId, profileKind, p.target.kind]);
 
   const add = async (playlist: Named, editionId = p.target.editionId) => {
     const {itemId, collectionId} = p.target;

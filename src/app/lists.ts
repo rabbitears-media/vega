@@ -50,10 +50,6 @@ export interface PlaylistSummary {
 export const summary = (p: Pick<PlaylistSummary, 'kind' | 'itemCount' | 'durationMs'>) =>
   `${count(p)} · ${minutes(p.durationMs) || '0m'}`;
 
-/** Whether the profile adds to, removes from and reorders the playlist; a smart one follows its rules. */
-export const editable = (p: Pick<PlaylistSummary, 'access' | 'smart'>) =>
-  !p.smart && p.access !== 'read';
-
 /**
  * Playlists the profile owns or that reach it, by name, of one kind or any.
  * Counts cover only the play order's rows the profile may browse.

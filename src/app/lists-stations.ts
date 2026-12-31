@@ -1,10 +1,9 @@
 // Stations as the replica schedules them: what is on and what follows, read
 // for the profile at an instant the way the server answers it, and the tuner
 // that keeps a tuned-in station current. Playback itself is the player's.
-import type {Api, Schemas} from '@rabbit-ears/core';
+import {API_BASE, type Api, type Schemas} from '@rabbit-ears/core';
 import {
   tuneIn,
-  untilMs,
   type OnAir,
   type Program,
   type Station,
@@ -254,7 +253,7 @@ export async function readStations(
         ...(s.rating && {rating: String(s.rating)}),
         onAir: await readOnAir(replica, profileId, String(s.id), open, now.getTime()),
         ...(s.cover_id !== null && {
-          imageUrl: `/api/v2/stations/${s.id}/image?v=${s.cover_id}`,
+          imageUrl: `${API_BASE}/stations/${s.id}/image?v=${s.cover_id}`,
         }),
         createdAt: iso(s.created_at),
         modifiedAt: iso(s.modified_at),
@@ -340,11 +339,5 @@ export class StationTuner {
           onAir,
           ...(onAir.next && {resumesAt: onAir.next.startsAt}),
         };
-  }
-
-  /** Milliseconds to the next change of what is on, never under a second; undefined when none is scheduled. */
-  wakeIn(): number | undefined {
-    const {now, next} = this.station.onAir;
-    return untilMs(now?.endsAt ?? next?.startsAt, this.o.now?.().getTime());
   }
 }
