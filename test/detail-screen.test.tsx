@@ -15,7 +15,7 @@ import {Fixture, poke, sqlId, uid} from './support/fixture';
 import type {Replica} from '../src/sync/replica';
 import {DetailModel} from '../src/app/detail';
 import {shuffled} from '@rabbit-ears/core/shuffle';
-import {trappingRow} from './support/focus';
+import {askedFocus, trappingRow} from './support/focus';
 import {takeMarkers} from './support/ready';
 import {imageSource} from '../src/app/model';
 import {serverUrl} from '@rabbit-ears/core';
@@ -572,6 +572,63 @@ test('a long season mounts its rows down to its Play episode’s, not every row,
   );
   await until(() => expect(screen.getByText('S2 E41 · Part 41')).toBeTruthy());
   expect(marks()).toHaveLength(0);
+}, 30000);
+
+/** Whether a row is drawn as the one Play plays. */
+const current = (label: string) =>
+  StyleSheet.flatten(screen.getByLabelText(label).props.style).backgroundColor === colors.raised;
+
+// As Apple's default focus: the play target as the page first drew it takes focus; one that moves
+// later, as a watch change read on Back or Watched moves it, is drawn as the target but asks none.
+test('a season’s play target that moves after its first draw takes no focus', async () => {
+  await open(24, new FakeServer(), false, Detail, async (db) => {
+    await world(db);
+    for (let n = 2; n <= 4; n++)
+      await db.run(
+        'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, season_number, ' +
+          `episode_number, sort_title, added_at) VALUES (${sqlId(1000 + n)}, ${sqlId(101)}, ${sqlId(
+            24,
+          )}, 'episode', ?, 2, ?, ?, 0)`,
+        [`Part ${n}`, n, `Part ${n}`],
+      );
+    await db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
+        `VALUES (${sqlId(1)}, ${sqlId(1003)}, 60000, 0, 0, 5)`,
+    );
+  });
+  await until(() => screen.getByLabelText('4. Part 4'));
+  expect(screen.getByLabelText('3. Part 3').props.hasTVPreferredFocus).toBe(true);
+  const asked = askedFocus();
+  await act(() =>
+    poke(
+      shown,
+      (db) =>
+        db.run(
+          `UPDATE watch_state SET watched = 1, position_ms = 0 WHERE item_id = ${sqlId(1003)}`,
+        ),
+      ['watch_state', uid(1), uid(1003)],
+    ),
+  );
+  await until(() => expect(current('4. Part 4')).toBe(true));
+  expect(current('3. Part 3')).toBe(false);
+  expect(screen.getByLabelText('4. Part 4').props.hasTVPreferredFocus).toBe(false);
+  expect(asked).toEqual([]);
+}, 30000);
+
+test('a collection’s place that moves after its first read takes no focus', async () => {
+  const server = new FakeServer().queue(
+    `GET /profiles/${uid(1)}/collections/${uid(60)}/progress`,
+    {body: {status: 'resuming', index: 1, count: 3, itemId: uid(12)}},
+    {body: {status: 'resuming', index: 2, count: 3, itemId: uid(13)}},
+  );
+  await open(60, server, true, Collection);
+  await until(() => expect(current('Bunny')).toBe(true));
+  expect(screen.getByLabelText('Bunny').props.hasTVPreferredFocus).toBe(true);
+  const asked = askedFocus();
+  await act(() => poke(shown, async () => {}, ['collection_progress', uid(1), uid(60)]));
+  await until(() => expect(current('Comet')).toBe(true));
+  expect(screen.getByLabelText('Comet').props.hasTVPreferredFocus).toBe(false);
+  expect(asked).toEqual([]);
 }, 30000);
 
 test('a person’s tiles carry the grid line, a show’s with its season count', async () => {

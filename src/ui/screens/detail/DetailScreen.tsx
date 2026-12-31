@@ -786,9 +786,12 @@ function ShowDetail({d, item}: {d: DetailModel; item: Item}) {
 function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
   const go = useOpen();
   const plays = usePlayKey();
+  const target = playTarget(d.episodes, d.states)?.episode.id;
+  // Focus lands on the target as first drawn, as Apple's default focus: one that moves later
+  // moves no focus.
+  const [focusAt] = useState(target);
   const more = useContainerMore(d, item, 'season');
   if (more.screen) return more.screen;
-  const target = playTarget(d.episodes, d.states)?.episode.id;
   const first = d.episodes[0];
   const minutes =
     item.metadata?.runtimeMinutes ??
@@ -837,7 +840,8 @@ function SeasonDetail({d, item}: {d: DetailModel; item: Item}) {
           <EpisodeRow
             d={d}
             item={e}
-            preferred={e.id === target}
+            preferred={e.id === focusAt}
+            current={e.id === target}
             onPlayKey={plays.title(e.id)}
             onPress={() => go.open(e)}
           />
@@ -851,6 +855,7 @@ function EpisodeRow(p: {
   d: DetailModel;
   item: Item;
   preferred: boolean;
+  current: boolean;
   onPlayKey: () => void;
   onPress: () => void;
 }) {
@@ -863,7 +868,7 @@ function EpisodeRow(p: {
       label={`${item.episodeNumber ?? 0}. ${text(item)}`}
       hint="Opens it"
       focusedStyle={L.episodeOn}
-      style={[L.episodeRow, p.preferred && L.episodeCurrent]}
+      style={[L.episodeRow, p.current && L.episodeCurrent]}
       onPlayKey={p.onPlayKey}
       onPress={p.onPress}>
       {(focused) => (

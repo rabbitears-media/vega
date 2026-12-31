@@ -6,7 +6,7 @@ import {join, plural} from '@rabbit-ears/core/format';
 import {clearProgress, moveProgress, place as placeOf} from '@rabbit-ears/core/progress';
 import {shuffled} from '@rabbit-ears/core/shuffle';
 import {containerStep, countsOf, type WatchStep} from '@rabbit-ears/core/watched';
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {collectionPlace, readCollection, type CollectionPage, type Item} from '../../../app/detail';
 import {titleLine, yearOf} from '../../../app/library';
@@ -43,10 +43,12 @@ export function Collection({params}: {params: Params}) {
   const replica = model.session?.replica;
   const profileId = model.profile?.id;
   const [page, setPage] = useState<CollectionPage | null>();
-  const [place, setPlace] = useState<Place>();
+  // null until first read.
+  const [place, setPlace] = useState<Place | null>(null);
   const [states, setStates] = useState(new Map<string, WatchState>());
   const [favorite, setFavorite] = useState(false);
   const [overlay, setOverlay] = useState<'more' | 'add'>();
+  const focusAt = useRef<number>(undefined);
   const id = params.id;
 
   const load = useCallback(async () => {
@@ -102,7 +104,10 @@ export function Collection({params}: {params: Params}) {
   const {collection, movies} = page;
   const ctx = {api: model.api, profile: {id: profileId!}};
   const container = {kind: 'collection' as const, id};
-  const {resumes, index} = collectionStart(place, movies.length);
+  const {resumes, index} = collectionStart(place ?? undefined, movies.length);
+  // Focus lands on the place as first read, as Apple's default focus: one that moves later moves
+  // no focus.
+  if (place !== null) focusAt.current ??= index;
   const step = containerStep(countsOf(movies, states));
   const play = (at: number, from?: number) => {
     const movie = movies[at];
@@ -237,6 +242,7 @@ export function Collection({params}: {params: Params}) {
       renderItem={({item, index: i}) => (
         <MovieRow
           movie={item}
+          preferred={i === (focusAt.current ?? index)}
           current={i === index}
           step={stepOf(states.get(item.id))}
           progress={playFraction(item, states)}
@@ -259,6 +265,7 @@ export function Collection({params}: {params: Params}) {
 /** A movie of the collection: its square art with the watch marks over it, its title and its line. */
 function MovieRow(p: {
   movie: Item;
+  preferred: boolean;
   current: boolean;
   step: WatchStep;
   progress?: number;
@@ -269,7 +276,7 @@ function MovieRow(p: {
   const title = p.movie.metadata?.title ?? p.movie.parsedTitle;
   return (
     <Focusable
-      preferred={p.current}
+      preferred={p.preferred}
       label={title}
       hint="Opens it"
       focusedStyle={L.episodeOn}
