@@ -269,6 +269,42 @@ test('a quality pick sends the network group with that rung’s cap, and a pause
   c.close();
 });
 
+test('a session started again in place asks for the picked rung’s cap again', async () => {
+  const {server, output, c} = setup({});
+  server.queue(
+    'POST /playback/sessions',
+    {status: 201, body: stream(201)},
+    {status: 201, body: stream(202, {positionMs: 20_000})},
+  );
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/network`, () => ({
+    body: {action: 'continue', stream: stream(201)},
+  }));
+  let gone = false;
+  server.on(`PUT /playback/sessions/${uid(201)}/position`, (_, b) =>
+    gone && !(b as {paused: boolean}).paused
+      ? {status: 404, body: {code: 'not_found', message: 'gone'}}
+      : {status: 204},
+  );
+  await c.open();
+  output.emit('playing');
+  await c.selectQuality(1);
+  output.position = 20_000;
+  c.togglePlay();
+  output.emit('paused');
+  await settle();
+  gone = true;
+  c.togglePlay();
+  output.emit('playing');
+  await settle();
+  expect(body(server, 'POST', '/playback/sessions')[1].snapshot.network).toMatchObject({
+    auto: false,
+    maxBitrate: 3_000_000,
+  });
+  expect(c.pick).toBe(1);
+  c.close();
+});
+
 test('reports throughput with the position every ten seconds', async () => {
   jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
   const {server, output, c} = setup({});

@@ -137,6 +137,8 @@ export class PlayerController {
   segment: Segment | undefined;
 
   private session: PlaybackSession | undefined;
+  /** What the session in play was asked with, or the pick since; a session started again in place asks it again. */
+  private quality: Quality = AUTO;
   private start: Start;
   private cues: Cue[] = [];
   private cueLoads = 0;
@@ -282,6 +284,7 @@ export class PlayerController {
     if (!s || pick === this.pick) return;
     this.pick = pick;
     const q: Quality = networkQuality(pick, s.stream.rungs);
+    this.quality = q;
     await this.update(() => s.network(network(this.o.env, q), this.o.output.positionMs()));
   }
 
@@ -349,9 +352,11 @@ export class PlayerController {
 
   // Playback ---------------------------------------------------------------
 
-  private snap = (q?: Quality) => snapshot(this.o.env, q ?? qualityOf(this.pick));
+  private snap = (q?: Quality) => snapshot(this.o.env, q ?? this.quality);
 
   private async begin(start: ItemStart) {
+    // A new title keeps Auto or Original, never the last one's rung cap.
+    this.quality = qualityOf(this.pick);
     this.holdWatch(start);
     const s = new PlaybackSession(this.o.api, start);
     this.session = s;
