@@ -7,7 +7,7 @@ import type {AppModel} from '../../../app/model';
 import {YouTubeModel, type Channel, type Video} from '../../../app/youtube';
 import {Focusable} from '../../focus';
 import {WatchDot} from '../library/Tile';
-import {useModel} from '../../model-context';
+import {useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -42,7 +42,7 @@ function Art(p: {
   style: object;
   children?: ReactNode;
 }) {
-  const source = useModel().image(p.uri);
+  const source = useStaticModel().image(p.uri);
   return (
     <View style={[styles.art, p.round && styles.round, p.style]}>
       {source ? (

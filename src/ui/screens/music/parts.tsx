@@ -6,7 +6,7 @@ import {Dimensions, Image, Text, View} from 'react-native';
 import type {Album, Artist, Song} from '../../../app/music';
 import {Button, Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
-import {useModel} from '../../model-context';
+import {useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useMusicPlayKey} from '../../play-key';
 import {colors, type, sheet} from '../../theme';
@@ -28,7 +28,7 @@ export function Art(p: {
   icon?: IconName;
   radius?: number;
 }) {
-  const source = useModel().image(p.path);
+  const source = useStaticModel().image(p.path);
   return (
     <View
       style={[

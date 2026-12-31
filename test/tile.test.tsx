@@ -1,4 +1,4 @@
-// A library tile reads the model once per draw and does not follow its notices.
+// Tiles and art read the model once per draw and do not follow its notices.
 import {act, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {AppModel} from '../src/app/model';
@@ -6,6 +6,11 @@ import {ModelContext} from '../src/ui/model-context';
 import {Icon} from '../src/ui/icon';
 import {colors} from '../src/ui/theme';
 import {Tile, WatchDot} from '../src/ui/screens/library/Tile';
+import {Art as DetailArt} from '../src/ui/screens/detail/parts';
+import {Art as MusicArt} from '../src/ui/screens/music/parts';
+import {VideoArt} from '../src/ui/screens/youtube/parts';
+import {useMusicPlayKey} from '../src/ui/play-key';
+import type {Video} from '../src/app/youtube';
 
 function fakeModel() {
   const listeners = new Set<() => void>();
@@ -22,14 +27,21 @@ function fakeModel() {
   return {model: model as unknown as AppModel, image, notify: () => listeners.forEach((l) => l())};
 }
 
-const tile = (model: AppModel, art: string) => (
-  <ModelContext.Provider value={model}>
-    <Tile title="Antenna" art={art} onPress={() => {}} />
-  </ModelContext.Provider>
-);
+const ARTS: [string, (art: string) => React.ReactElement][] = [
+  ['library tile', (art) => <Tile title="Antenna" art={art} onPress={() => {}} />],
+  [
+    'YouTube art',
+    (art) => <VideoArt video={{title: 'Antenna', posterUrl: art} as Video} style={{}} />,
+  ],
+  ['music art', (art) => <MusicArt path={art} size={100} />],
+  ['detail art', (art) => <DetailArt path={art} style={{}} />],
+];
 
-test('a notice does not redraw the tile, and a new path does', () => {
+test.each(ARTS)('a notice does not redraw the %s, and a new path does', (_, draw) => {
   const {model, image, notify} = fakeModel();
+  const tile = (m: AppModel, art: string) => (
+    <ModelContext.Provider value={m}>{draw(art)}</ModelContext.Provider>
+  );
   const view = render(tile(model, '/a.jpg'));
   expect(image).toHaveBeenCalledTimes(1);
 
@@ -38,6 +50,23 @@ test('a notice does not redraw the tile, and a new path does', () => {
 
   view.rerender(tile(model, '/b.jpg'));
   expect(image).toHaveBeenLastCalledWith('/b.jpg');
+});
+
+test('a notice does not redraw what holds the music Play key', () => {
+  const {model, notify} = fakeModel();
+  let draws = 0;
+  function Holder() {
+    useMusicPlayKey();
+    draws++;
+    return null;
+  }
+  render(
+    <ModelContext.Provider value={model}>
+      <Holder />
+    </ModelContext.Provider>,
+  );
+  act(() => notify());
+  expect(draws).toBe(1);
 });
 
 test('the watch mark draws its step in the accent, named by how much is watched, and none at 100', () => {

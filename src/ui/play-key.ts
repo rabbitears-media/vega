@@ -12,11 +12,11 @@ import {
 } from '../app/play-key';
 import {readPlayOrder, readPlaylist} from '../app/lists';
 import {playRoute, type PlayRequest} from '../app/watch';
+import {MusicCatalog} from '../app/music';
 import {YouTubeModel} from '../app/youtube';
-import {useModel, useStaticModel} from './model-context';
+import {useStaticModel} from './model-context';
 import {useNav} from './nav';
 import {useMusicPlayer} from './screens/music/context';
-import {useCatalog} from './screens/music/hooks';
 
 /**
  * Each returns an `onPlayKey` that plays the thing it names, once it knows what to play. `alone`,
@@ -59,12 +59,15 @@ export function usePlayKey(o: {alone?: boolean} = {}) {
  * artist's songs, a music playlist from its top. It plays on, with no Now playing pushed.
  */
 export function useMusicPlayKey() {
-  const model = useModel();
-  const catalog = useCatalog();
+  const model = useStaticModel();
   const player = useMusicPlayer();
-  const run = (play: (c: NonNullable<typeof catalog>) => Promise<unknown>) => () => {
-    if (!catalog || !player) return;
-    play(catalog).catch((e) => model.fail('play.key', e, 'Couldn’t play it.'));
+  const run = (play: (c: MusicCatalog) => Promise<unknown>) => () => {
+    const replica = model.session?.replica;
+    const profileId = model.profile?.id;
+    if (!replica || !profileId || !player) return;
+    play(new MusicCatalog({api: model.api, replica, profileId})).catch((e) =>
+      model.fail('play.key', e, 'Couldn’t play it.'),
+    );
   };
   return {
     /** A song alone, as Search plays it. */

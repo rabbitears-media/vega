@@ -10,13 +10,13 @@ import type {Item} from '../../../app/detail';
 import {Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
 import {Tile as LibraryTile} from '../library/Tile';
-import {useModel} from '../../model-context';
+import {useStaticModel} from '../../model-context';
 import {useBack, useStable} from '../account/parts';
 import {colors, gutter, type, sheet} from '../../theme';
 
 /** An image the server serves, drawn once it is named. */
 export function Art(p: {path?: string; label?: string; style: ViewStyle}) {
-  const source = useModel().image(p.path);
+  const source = useStaticModel().image(p.path);
   return (
     <View style={[styles.art, p.style]}>
       {source ? (
