@@ -52,6 +52,7 @@ export class W3cOutput implements Output {
   private player: any;
   private surface: string | undefined;
   private loads = 0;
+  private stalls = 0;
   private listeners = new Set<(e: OutputEvent) => void>();
 
   constructor(private kind: 'video' | 'audio') {}
@@ -101,6 +102,13 @@ export class W3cOutput implements Output {
       on('pause', 'paused');
       on('waiting', 'buffering');
       on('ended', 'ended');
+      let played = false;
+      el.addEventListener('playing', () => {
+        played = true;
+      });
+      el.addEventListener('waiting', () => {
+        if (mine() && played && !el.seeking) this.stalls++;
+      });
       el.addEventListener('error', () => {
         const e = el.error as {code?: number; message?: string} | null;
         fail(`Media error ${e?.code ?? '?'}: ${e?.message ?? ''}`);
@@ -193,6 +201,7 @@ export class W3cOutput implements Output {
       bufferMs,
       rungHeight: s?.height || undefined,
       rungBitrate: s?.streamBandwidth || undefined,
+      stallCount: this.stalls,
     };
   }
 

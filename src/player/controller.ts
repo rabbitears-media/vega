@@ -492,7 +492,6 @@ export class PlayerController {
         ...t,
         measuredBitrate: Math.round(t.measuredBitrate),
         bufferMs: Math.round(t.bufferMs),
-        stallCount: 0,
         positionMs: Math.round(out.positionMs()),
       });
       if (!this.stopped && u.action === 'restart') await this.load(u.stream, out.paused());

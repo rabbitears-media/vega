@@ -14,6 +14,7 @@ jest.mock('@amazon-devices/react-native-w3cmedia', () => {
     handlers: Handlers = {};
     error: {code: number} | null = null;
     paused = true;
+    seeking = false;
     currentTime = 0;
     autoplay = false;
     // What the platform does with a source: a file `bad` fails, any other loads.
@@ -122,4 +123,21 @@ test('a later load fails again, and an error once playing is reported', async ()
   expect(failures).toHaveLength(2);
   await output.load(file('bad.mkv'));
   expect(failures).toHaveLength(3);
+});
+
+test('a wait once the picture has played counts as a stall, across loads; a seek’s wait does not', async () => {
+  const {output} = setup();
+  await output.load(file('good.mkv'));
+  elements[0].fire('waiting');
+  expect(output.telemetry().stallCount).toBe(0);
+  elements[0].fire('playing');
+  elements[0].fire('waiting');
+  elements[0].seeking = true;
+  elements[0].fire('waiting');
+  expect(output.telemetry().stallCount).toBe(1);
+  await output.load(file('good.mkv'));
+  elements[1].fire('waiting');
+  elements[1].fire('playing');
+  elements[1].fire('waiting');
+  expect(output.telemetry().stallCount).toBe(2);
 });

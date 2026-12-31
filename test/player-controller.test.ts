@@ -287,7 +287,7 @@ test('reports throughput with the position every ten seconds', async () => {
       bufferMs: 12_001,
       rungHeight: 1080,
       rungBitrate: 8_000_000,
-      stallCount: 0,
+      stallCount: 2,
       positionMs: 12_345,
     },
   ]);

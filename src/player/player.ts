@@ -35,6 +35,8 @@ export interface Telemetry {
   /** The variant playing, when an HLS player knows it. */
   rungHeight?: number;
   rungBitrate?: number;
+  /** Waits for data once the picture played, a seek's not counted, since the output was made. */
+  stallCount: number;
 }
 
 export interface Output {

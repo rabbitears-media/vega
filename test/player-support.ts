@@ -43,6 +43,7 @@ export class FakeOutput implements Output {
       bufferMs: 12_000.6,
       rungHeight: 1080,
       rungBitrate: 8_000_000,
+      stallCount: 2,
     };
   }
   async stop() {
