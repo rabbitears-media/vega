@@ -172,3 +172,17 @@ test('a launch that remembers a PIN profile opens on its pad, and Back leaves it
   act(() => pressBack());
   expect(screen.getByText('Who’s watching?')).toBeTruthy();
 });
+
+test('a PIN answer that lands after Back is dropped, as Apple’s pad drops it', async () => {
+  let refuse!: () => void;
+  const choose = jest.fn(
+    () => new Promise<void>((_, reject) => (refuse = () => reject(new ApiError('No.', 403)))),
+  );
+  mount({choose});
+  fireEvent.press(screen.getByTestId('profile-Avery'));
+  typePin('1234');
+  act(() => pressBack());
+  await act(async () => refuse());
+  expect(screen.getByText('Who’s watching?')).toBeTruthy();
+  expect(screen.queryByText('That PIN isn’t right.')).toBeNull();
+});

@@ -1,6 +1,6 @@
 // Who's watching: the household's profiles, a PIN pad for one that has a PIN.
 import {ApiError, ok} from '@rabbit-ears/core';
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Text, View} from 'react-native';
 import type {Profile} from '../../app/model';
 import {Button, Focusable, FocusRow} from '../focus';
@@ -39,17 +39,22 @@ export function WhoScreen() {
     model.phase.kind === 'who' ? model.phase.pin : undefined,
   );
   const [error, setError] = useState<string>();
+  // Counts the pad's closings: a PIN answer that lands after one is dropped.
+  const closings = useRef(0);
   useReady(!pinFor && model.profiles.length > 0 && 'who');
   const closePad = useCallback(() => {
+    closings.current++;
     setPinFor(undefined);
     setError(undefined);
   }, []);
   useBack(pinFor ? closePad : undefined);
   const choose = async (profile: Profile, pin?: string) => {
+    const pad = closings.current;
     setError(undefined);
     try {
       await model.choose(profile, pin);
     } catch (e) {
+      if (closings.current !== pad) return;
       if (e instanceof ApiError && e.code === 'pin_required') return setPinFor(profile);
       setError(
         e instanceof ApiError && e.code === 'pin_locked'
