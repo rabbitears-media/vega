@@ -2,14 +2,14 @@
 // and the tiles and controls they draw.
 import {plural, videoSub} from '@rabbit-ears/core/format';
 import React, {useMemo, type ReactNode} from 'react';
-import {Image, Text, View} from 'react-native';
+import {Text, View, type ViewStyle} from 'react-native';
 import type {AppModel} from '../../../app/model';
 import {YouTubeModel, type Channel, type Video} from '../../../app/youtube';
 import {Focusable} from '../../focus';
 import {WatchDot} from '../library/Tile';
-import {useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
+import {Art, Bar} from '../detail/parts';
 import {colors, gutter, type, sheet} from '../../theme';
 
 export const COLUMNS = 4;
@@ -35,39 +35,14 @@ export function Message(p: {children: ReactNode}) {
   return <Text style={styles.message}>{p.children}</Text>;
 }
 
-function Art(p: {
-  uri?: string;
-  label: string;
-  round?: boolean;
-  style: object;
-  children?: ReactNode;
-}) {
-  const source = useStaticModel().image(p.uri);
+export function VideoArt(p: {video: Video; style: ViewStyle}) {
+  const {video} = p;
   return (
-    <View style={[styles.art, p.round && styles.round, p.style]}>
-      {source ? (
-        <Image source={source} style={styles.image} aria-label={p.label} resizeMode="cover" />
-      ) : null}
-      {p.children}
-    </View>
-  );
-}
-
-function Progress({video, style}: {video: Video; style?: object}) {
-  const done =
-    video.positionMs > 0 && video.durationMs ? Math.min(1, video.positionMs / video.durationMs) : 0;
-  return done ? (
-    <View style={styles.track}>
-      <View style={[styles.progress, style, {width: `${done * 100}%`}]} />
-    </View>
-  ) : null;
-}
-
-export function VideoArt(p: {video: Video; style: object}) {
-  return (
-    <Art uri={p.video.posterUrl} label={p.video.title} style={p.style}>
-      <WatchDot step={p.video.watchStep ?? 0} />
-      <Progress video={p.video} />
+    <Art path={video.posterUrl} label={video.title} style={p.style}>
+      <WatchDot step={video.watchStep ?? 0} />
+      <Bar
+        value={video.positionMs > 0 && video.durationMs ? video.positionMs / video.durationMs : 0}
+      />
     </Art>
   );
 }
@@ -114,7 +89,7 @@ export function ChannelTile(p: {channel: Channel}) {
       {() => (
         <>
           <View style={styles.avatar}>
-            <Art uri={channel.posterUrl} label={channel.title} round style={styles.avatarArt} />
+            <Art path={channel.posterUrl} label={channel.title} style={styles.avatarArt} />
             <WatchDot step={channel.watchStep ?? 0} />
           </View>
           <Text numberOfLines={1} style={[styles.title, styles.centered]}>
@@ -149,25 +124,13 @@ const GAP = 40;
 
 const styles = sheet({
   message: {color: colors.secondary, fontSize: type.heading, margin: gutter},
-  art: {backgroundColor: colors.raised, overflow: 'hidden', borderRadius: 16},
-  round: {borderRadius: 1000},
-  image: {width: '100%', height: '100%'},
-  track: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 8,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  progress: {height: 8, backgroundColor: colors.accent},
   tile: {width: TILE, marginRight: GAP, marginBottom: 40},
   channelTile: {alignItems: 'center'},
   // A lift with no fill, as on Android TV; the grid leaves room for it.
   lift: {transform: [{scale: 1.1}]},
-  thumb: {width: TILE, height: (TILE * 9) / 16},
+  thumb: {width: TILE, height: (TILE * 9) / 16, borderRadius: 16},
   avatar: {width: 240, height: 240},
-  avatarArt: {width: 240, height: 240},
+  avatarArt: {width: 240, height: 240, borderRadius: 1000},
   title: {color: colors.text, fontSize: 26, fontWeight: '500', lineHeight: 34, marginTop: 12},
   line: {color: colors.dim, fontSize: 24, lineHeight: 32},
   centered: {textAlign: 'center'},

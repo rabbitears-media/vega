@@ -15,13 +15,14 @@ import {useBack} from '../account/parts';
 import {colors, gutter, scale, type, sheet} from '../../theme';
 
 /** An image the server serves, drawn once it is named. */
-export function Art(p: {path?: string; label?: string; style: ViewStyle}) {
+export function Art(p: {path?: string; label?: string; style: ViewStyle; children?: ReactNode}) {
   const source = useStaticModel().image(p.path);
   return (
     <View style={[styles.art, p.style]}>
       {source ? (
         <Image source={source} style={styles.fill} aria-label={p.label} resizeMode="cover" />
       ) : null}
+      {p.children}
     </View>
   );
 }

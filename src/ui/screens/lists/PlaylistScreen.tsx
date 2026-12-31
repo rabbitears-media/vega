@@ -29,6 +29,7 @@ import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
 import {colors, gutter, scale, type, sheet} from '../../theme';
 import {useMarks} from '../detail/use-detail';
+import {Bar} from '../detail/parts';
 import {WatchDot} from '../library/Tile';
 import {useMusicPlayer} from '../music/context';
 import {useCatalog} from '../music/hooks';
@@ -300,11 +301,7 @@ function Row(p: {
           </View>
           <Art model={model} url={entry.posterUrl} style={[styles.thumb, size]}>
             <WatchDot step={entry.step} size={20} style={styles.mark} />
-            {entry.progress ? (
-              <View style={styles.bar}>
-                <View style={[styles.barFill, {width: `${entry.progress * 100}%`}]} />
-              </View>
-            ) : null}
+            <Bar value={entry.progress} />
           </Art>
           <View style={styles.text}>
             <Text numberOfLines={1} style={[styles.title, focused && styles.onLight]}>
@@ -356,13 +353,4 @@ const styles = sheet({
   onLight: {color: colors.ground},
   detailOnLight: {color: colors.onLight},
   mark: {top: 4, right: 4, width: 24, height: 24, borderRadius: 12},
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 8,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  barFill: {height: 8, backgroundColor: colors.accent},
 });
