@@ -14,7 +14,6 @@ import {
   avatarControls,
   groups,
   householdPage,
-  ProfileMemory,
   readProfile,
   savePreferences,
   trackLanguages,
@@ -116,7 +115,7 @@ export function Preferences() {
   const languages = useLanguages(model);
   const [error, setError] = useState<string>();
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const memory = useMemo(() => new ProfileMemory(model.storage), [model]);
+  const memory = useMemo(() => model.memory, [model]);
   const kid = (settings?.kind ?? profile?.kind) === 'kid';
   const household = householdPage(model.me, profile);
   const sections = groups(kid, !!household);

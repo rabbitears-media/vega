@@ -280,37 +280,66 @@ export function householdPage(
   };
 }
 
-/** This device's own settings, kept across launches. */
+interface Memory {
+  remember?: boolean;
+  skipPin?: boolean;
+  lastProfile?: string;
+}
+
+const MEMORIES = 'profile-memories';
+/** Where one memory for the whole device was kept, before each adult kept their own; read by nothing. */
+const DEVICE_WIDE = ['remember', 'skip-pin', 'last-profile'];
+
+/**
+ * The signed-in adult's own settings on this device, kept across launches
+ * and sign-outs, one memory per scope; without a scope, signed out, the
+ * defaults and nothing kept.
+ */
 export class ProfileMemory {
-  constructor(private storage: Storage) {}
+  /** scope: the server's origin and the signed-in account's id. */
+  constructor(private storage: Storage, private scope?: string) {}
 
   /** Opens as the last profile used, without Who's watching. */
   get remember(): boolean {
-    return this.storage.get('remember') === '1';
+    return !!this.memory.remember;
   }
   set remember(on: boolean) {
-    this.storage.set('remember', on ? '1' : undefined);
-    if (!on) this.skipPin = false;
+    this.keep(on ? {remember: true} : {remember: false, skipPin: false});
   }
 
   /** Does not ask that profile's PIN when the app opens. */
   get skipPin(): boolean {
-    return this.storage.get('skip-pin') === '1';
+    return !!this.memory.skipPin;
   }
   set skipPin(on: boolean) {
-    this.storage.set('skip-pin', on ? '1' : undefined);
+    this.keep({skipPin: on});
   }
 
   get lastProfile(): string | undefined {
-    return this.storage.get('last-profile');
+    return this.memory.lastProfile;
   }
   set lastProfile(profileId: string | undefined) {
-    this.storage.set('last-profile', profileId);
+    this.keep({lastProfile: profileId});
   }
 
-  /** Forgets everything this device holds. */
+  /** Forgets everything this device holds, for every adult. */
   forget() {
-    for (const key of ['remember', 'skip-pin', 'last-profile']) this.storage.set(key);
+    for (const key of [MEMORIES, ...DEVICE_WIDE]) this.storage.set(key);
+  }
+
+  private get all(): Record<string, Memory> {
+    return JSON.parse(this.storage.get(MEMORIES) ?? '{}');
+  }
+
+  private get memory(): Memory {
+    return (this.scope && this.all[this.scope]) || {};
+  }
+
+  private keep(change: Memory) {
+    if (!this.scope) return;
+    const all = this.all;
+    all[this.scope] = {...all[this.scope], ...change};
+    this.storage.set(MEMORIES, JSON.stringify(all));
   }
 
   /** The last profile used, when remembering and it is still in the household. */

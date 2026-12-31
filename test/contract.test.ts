@@ -273,9 +273,9 @@ describe.each(SETS)('the recorded answers of server %s', (set) => {
         '/api/v2/sync/changes?schema=1&afterVersion=42',
       ]),
     );
+    m.memory.remember = true;
     await m.session!.end(false);
 
-    storage.set('remember', '1');
     const next = make();
     await next.start();
     expect(next.phase).toEqual({kind: 'browsing'});

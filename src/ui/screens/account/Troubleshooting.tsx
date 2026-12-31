@@ -6,7 +6,6 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Platform, ScrollView, Text, View} from 'react-native';
 import {
   CLEARS,
-  ProfileMemory,
   clearBody,
   clearDetail,
   sendTroubleshooting,
@@ -47,7 +46,7 @@ export function Troubleshooting() {
     load().catch((e) => model.fail('troubleshooting', e));
   }, [load, model]);
 
-  const memory = useMemo(() => new ProfileMemory(model.storage), [model]);
+  const memory = useMemo(() => model.memory, [model]);
   const kid = model.profile?.kind === 'kid';
 
   if (!details)

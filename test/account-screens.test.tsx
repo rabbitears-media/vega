@@ -50,6 +50,11 @@ async function appModel(active: Profile = avery, extra: object = {}) {
     debounce: () => new Promise(() => {}),
   });
   const kept = new Map<string, string>();
+  const storage = {
+    get: (k: string) => kept.get(k),
+    set: (k: string, v?: string) => (v === undefined ? kept.delete(k) : kept.set(k, v)),
+  };
+  const memory = new accountApp.ProfileMemory(storage, `${BASE} ${uid(1)}`);
   const calls: string[] = [];
   const model = {
     api: server.api(),
@@ -74,10 +79,8 @@ async function appModel(active: Profile = avery, extra: object = {}) {
       throw e;
     },
     reporter: {recent: [], version: '0.51.0'},
-    storage: {
-      get: (k: string) => kept.get(k),
-      set: (k: string, v?: string) => (v === undefined ? kept.delete(k) : kept.set(k, v)),
-    },
+    storage,
+    memory,
     switchProfile: async () => {
       calls.push('switch');
     },
@@ -89,7 +92,7 @@ async function appModel(active: Profile = avery, extra: object = {}) {
     },
     ...extra,
   } as unknown as AppModel;
-  return {model, replica, calls, kept};
+  return {model, replica, calls, memory};
 }
 
 function Pushed() {
@@ -457,16 +460,16 @@ test('Home rows turn off and move, and Continue watching is not among them', asy
 });
 
 test('This TV remembers the profile and then offers to skip its PIN', async () => {
-  const {model, kept} = await appModel();
+  const {model, memory} = await appModel();
   mount(model, <account.Preferences />);
   fireEvent.press(await screen.findByTestId('section-device'));
   expect(screen.queryByTestId('skip-pin')).toBeNull();
   fireEvent.press(await screen.findByTestId('remember'));
-  expect(kept.get('remember')).toBe('1');
+  expect(memory.remember).toBe(true);
   fireEvent.press(await screen.findByTestId('skip-pin'));
-  expect(kept.get('skip-pin')).toBe('1');
+  expect(memory.skipPin).toBe(true);
   fireEvent.press(screen.getByTestId('remember'));
-  expect(kept.has('skip-pin')).toBe(false);
+  expect(memory.skipPin).toBe(false);
   expect(screen.queryByTestId('skip-pin')).toBeNull();
 });
 
@@ -601,8 +604,8 @@ test('What’s new shows the bundled changelog', () => {
 });
 
 test('Troubleshooting shows the details, sends them, and asks before it clears', async () => {
-  const {model, calls, kept} = await appModel();
-  kept.set('remember', '1');
+  const {model, calls, memory} = await appModel();
+  memory.remember = true;
   server.on('GET /health', () => ({
     body: {status: 'ok', version: '0.51.0', setupRequired: false, passwordReset: false},
   }));
@@ -623,7 +626,7 @@ test('Troubleshooting shows the details, sends them, and asks before it clears',
   fireEvent.press(screen.getByTestId('clear-reset'));
   fireEvent.press(await screen.findByText('Reset'));
   await waitFor(() => expect(calls).toEqual(['signOut']));
-  expect(kept.has('remember')).toBe(false);
+  expect(memory.remember).toBe(false);
 });
 
 test('Troubleshooting sets its destructive rows in red below a separator, with room for a row’s lift', async () => {

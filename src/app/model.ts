@@ -128,6 +128,12 @@ export class AppModel {
     return this.o.storage;
   }
 
+  /** The signed-in adult's Remember profile and Skip PIN here; account ids are per server. */
+  get memory(): ProfileMemory {
+    const account = this.me?.account?.id;
+    return new ProfileMemory(this.o.storage, account && `${this.base} ${account}`);
+  }
+
   /** The app's error reporter, whose recent errors Troubleshooting lists. */
   get reporter(): Reporter {
     return this.o.reporter;
@@ -238,7 +244,7 @@ export class AppModel {
    * launch asks for that PIN at once.
    */
   private async who(launch = false) {
-    const memory = new ProfileMemory(this.o.storage);
+    const memory = this.memory;
     const p = launch ? memory.resume(this.profiles) : undefined;
     const unlocked = !!p && this.me?.activeProfileId === p.id && !this.me?.locked;
     if (p && (!p.hasPin || unlocked)) {
@@ -267,7 +273,7 @@ export class AppModel {
       );
       if (this.me) this.keepMe({...this.me, activeProfileId: profile.id, locked: false});
     }
-    new ProfileMemory(this.o.storage).lastProfile = profile.id;
+    this.memory.lastProfile = profile.id;
     this.profile = profile;
     if (this.session) {
       this.session.replica.profile = profile.id;

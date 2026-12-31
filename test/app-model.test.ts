@@ -59,6 +59,8 @@ afterEach(async () => {
 });
 
 const unlocks = () => server.sent.filter((s) => s.path.endsWith('/unlock')).map((s) => s.path);
+/** What this device remembers for Avery, signed in at BASE. */
+const averys = () => new ProfileMemory(storage, `${BASE} ${uid(1)}`);
 
 test('an adult in several households picks this device’s before Who’s watching', async () => {
   const households = [
@@ -139,21 +141,33 @@ test('choosing a profile is remembered, and a launch that remembers continues as
   const m = model();
   await m.signedIn(found, {token: 't', me: me() as never});
   await m.choose(avery as never);
-  expect(new ProfileMemory(storage).lastProfile).toBe(uid(1));
+  expect(averys().lastProfile).toBe(uid(1));
 
   const forgetting = model();
   await forgetting.start();
   expect(forgetting.phase).toEqual({kind: 'who'});
 
-  new ProfileMemory(storage).remember = true;
+  averys().remember = true;
   const launch = model();
   await launch.start();
   expect(launch.phase).toEqual({kind: 'browsing'});
   expect(launch.profile?.id).toBe(uid(1));
+
+  // Another adult signed in here, or Avery on another server, has a memory of their own.
+  for (const [base, account] of [
+    [BASE, uid(5)],
+    ['https://other.test', uid(1)],
+  ]) {
+    storage.set('server', base);
+    storage.set('me', JSON.stringify(me({account: {id: account, name: 'Blake'}})));
+    const other = model();
+    await other.start();
+    expect(other.phase).toEqual({kind: 'who'});
+  }
 });
 
 test('a sign-in or a household picked shows Who’s watching, never the remembered profile', async () => {
-  const memory = new ProfileMemory(storage);
+  const memory = averys();
   memory.remember = true;
   memory.lastProfile = uid(1);
   const m = model();
@@ -183,7 +197,7 @@ test('a launch after Switch unlocks the remembered profile again, as the server 
     held = {...held, activeProfileId: uid(1), locked: false};
     return {status: 204};
   });
-  new ProfileMemory(storage).remember = true;
+  averys().remember = true;
   const m = model();
   await m.signedIn(found, {token: 't', me: me() as never});
   await m.choose(avery as never);
@@ -203,7 +217,7 @@ test('a launch after Switch unlocks the remembered profile again, as the server 
 });
 
 test('a launch the server answers as locked, or on another profile, goes back through Who’s watching', async () => {
-  const memory = new ProfileMemory(storage);
+  const memory = averys();
   storage.set('server', BASE);
   storage.set('token', 't');
   memory.remember = true;
@@ -287,7 +301,7 @@ test('refreshing the profile reads /me again and points the active profile at it
 });
 
 test('a PIN profile continues without its PIN only while skipped and the device stayed unlocked on it', async () => {
-  const memory = new ProfileMemory(storage);
+  const memory = averys();
   storage.set('server', BASE);
   storage.set('token', 't');
   memory.remember = true;
@@ -315,7 +329,7 @@ test('a PIN profile continues without its PIN only while skipped and the device 
 });
 
 test('only a launch opens on the remembered PIN profile’s pad, as Apple’s does', async () => {
-  const memory = new ProfileMemory(storage);
+  const memory = averys();
   memory.remember = true;
   memory.lastProfile = uid(2);
   const m = model();

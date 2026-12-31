@@ -318,10 +318,13 @@ test('a kid has no household page, and a Me with no household has none', () => {
 
 test('the device remembers a profile only while asked to, and a PIN only while its PIN is skipped', () => {
   const kept = new Map<string, string>();
-  const memory = new ProfileMemory({
-    get: (k) => kept.get(k),
-    set: (k, v) => (v === undefined ? kept.delete(k) : kept.set(k, v)),
-  });
+  const memory = new ProfileMemory(
+    {
+      get: (k) => kept.get(k),
+      set: (k, v) => (v === undefined ? kept.delete(k) : kept.set(k, v)),
+    },
+    'a 1',
+  );
   const plain = member(1, 'Avery');
   const pinned = member(2, 'Blake', {hasPin: true});
   memory.lastProfile = pinned.id;
@@ -339,4 +342,39 @@ test('the device remembers a profile only while asked to, and a PIN only while i
   memory.remember = true;
   memory.forget();
   expect([memory.remember, memory.skipPin, memory.lastProfile]).toEqual([false, false, undefined]);
+});
+
+test('each signed-in adult of each server keeps their own memory, and signed out none is kept', () => {
+  const kept = new Map<string, string>();
+  const storage = {
+    get: (k: string) => kept.get(k),
+    set: (k: string, v?: string) => (v === undefined ? kept.delete(k) : kept.set(k, v)),
+  };
+  const values = (m: ProfileMemory) => [m.remember, m.skipPin, m.lastProfile];
+  // What a device kept for itself alone is no adult's, and stays as it was.
+  kept.set('remember', '1');
+  kept.set('last-profile', uid(3));
+  const first = new ProfileMemory(storage, 'a 1');
+  expect(values(first)).toEqual([false, false, undefined]);
+  expect([kept.get('remember'), kept.get('last-profile')]).toEqual(['1', uid(3)]);
+  first.remember = true;
+  first.lastProfile = uid(3);
+
+  const second = new ProfileMemory(storage, 'a 2');
+  expect(values(second)).toEqual([false, false, undefined]);
+  second.remember = true;
+  second.skipPin = true;
+  second.lastProfile = uid(4);
+  expect(values(new ProfileMemory(storage, 'b 1'))).toEqual([false, false, undefined]);
+  expect(values(new ProfileMemory(storage, 'a 1'))).toEqual([true, false, uid(3)]);
+  expect(values(new ProfileMemory(storage, 'a 2'))).toEqual([true, true, uid(4)]);
+
+  const out = new ProfileMemory(storage);
+  out.remember = true;
+  out.lastProfile = uid(5);
+  expect(values(out)).toEqual([false, false, undefined]);
+
+  out.forget();
+  expect(values(new ProfileMemory(storage, 'a 2'))).toEqual([false, false, undefined]);
+  expect(kept.size).toBe(0);
 });

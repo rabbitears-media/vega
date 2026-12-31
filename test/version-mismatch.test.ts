@@ -52,7 +52,7 @@ async function launch() {
   storage.set('server', BASE);
   storage.set('token', 't');
   storage.set('me', JSON.stringify(me()));
-  const memory = new ProfileMemory(storage);
+  const memory = new ProfileMemory(storage, `${BASE} ${uid(1)}`);
   memory.remember = true;
   memory.lastProfile = uid(1);
   const m = model();
