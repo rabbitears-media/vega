@@ -949,7 +949,7 @@ export async function readOccasionTitles(
         r.kind === 'show'
           ? containerStep({total, watched: watchedEpisodes, started: started === 1})
           : titleStep(watched, position, r.duration_ms === null ? null : Number(r.duration_ms)),
-      ...(!watched && position && runtime && {progress: Math.min(1, position / runtime)}),
+      ...(position && runtime && {progress: Math.min(1, position / runtime)}),
     };
   });
 }

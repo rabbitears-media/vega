@@ -44,6 +44,14 @@ test('its titles list by title, a page at a time, with the profile’s marks', a
   ]);
 });
 
+test('a title watched before and partly watched again shows its progress, as other grids do', async () => {
+  await poke(replica, (db) =>
+    db.run(`UPDATE watch_state SET watched = 1 WHERE item_id = ${sqlId(21)}`),
+  );
+  const [antenna] = await readOccasionTitles(replica, uid(1), uid(81), 10, 0);
+  expect(antenna).toMatchObject({title: 'Antenna', progress: 0.5});
+});
+
 test('a kid’s occasion leaves out what they may not browse', async () => {
   replica.profile = uid(2);
   expect((await readOccasionTitles(replica, uid(2), uid(81), 10, 0)).map((t) => t.title)).toEqual([
