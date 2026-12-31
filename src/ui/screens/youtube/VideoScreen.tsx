@@ -86,7 +86,7 @@ export function VideoScreen({params}: {params: Params}) {
             <TogetherActions together={together}>
               <FocusRow style={h.actions}>
                 <Button
-                  title={video.positionMs > 0 && !video.watched ? 'Resume' : 'Play'}
+                  title={video.positionMs > 0 ? 'Resume' : 'Play'}
                   icon="play-filled"
                   primary
                   preferred

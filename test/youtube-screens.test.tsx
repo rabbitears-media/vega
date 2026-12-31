@@ -166,6 +166,16 @@ test('a video resumes where it stopped and links its channel', async () => {
   ]);
 }, 30000);
 
+test('a video watched and being watched again reads Resume, shows its progress and resumes', async () => {
+  // Dovetails (21), watched, at half of its 10 minutes.
+  await draw(<VideoScreen params={{id: uid(21)}} />, (db) =>
+    db.run(`UPDATE watch_state SET position_ms = 300000 WHERE item_id = ${sqlId(21)}`),
+  );
+  fireEvent.press(await screen.findByLabelText('Resume', {}, wait));
+  expect(pushed()).toEqual([{name: 'player', params: {id: uid(21)}}]);
+  expect(JSON.stringify(screen.toJSON())).toContain('"width":"50%"');
+}, 30000);
+
 test('Next and Previous open a neighbor in place of the video', async () => {
   const under = {name: 'channel', params: {id: uid(11)}} as const;
   function Opened() {

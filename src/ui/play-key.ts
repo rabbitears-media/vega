@@ -38,7 +38,7 @@ export function usePlayKey(o: {alone?: boolean} = {}) {
   };
   return {
     title: (id: string) => run(() => titlePlay(reach(), id)),
-    video: (v: {id: string; positionMs: number; watched: boolean}) => run(() => videoPlay(v)),
+    video: (v: {id: string; positionMs: number}) => run(() => videoPlay(v)),
     /** A video known only by whether it resumes, as a search hit. */
     resumable: (id: string, resumes: boolean) => run(() => resumeOrStart(id, resumes)),
     collection: (id: string) => run(() => collectionPlay(reach(), id)),

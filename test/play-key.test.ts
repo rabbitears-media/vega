@@ -9,7 +9,7 @@ import {
   videoPlay,
 } from '../src/app/play-key';
 import {FakeServer} from './support/fake-server';
-import {Fixture, sqlId, uid} from './support/fixture';
+import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
 import {build as youtube} from './support/youtube-fixture';
 
@@ -109,38 +109,42 @@ test('a collection’s movie plays the collection from it, resuming it where it 
   expect(await collectionRowPlay(r, uid(60), uid(999))).toBeUndefined();
 });
 
-test('a video resumes where it was left unfinished, else plays from the start', () => {
-  expect(videoPlay({id: uid(5), positionMs: 1000, watched: false})).toEqual({id: uid(5)});
-  expect(videoPlay({id: uid(5), positionMs: 1000, watched: true})).toEqual({
-    id: uid(5),
-    positionMs: 0,
-  });
-  expect(videoPlay({id: uid(5), positionMs: 0, watched: false})).toEqual({
-    id: uid(5),
-    positionMs: 0,
-  });
+test('a video resumes where it has a position, watched again or not, else plays from the start', () => {
+  const v = (positionMs: number, watched: boolean) => ({id: uid(5), positionMs, watched});
+  expect(videoPlay(v(1000, false))).toEqual({id: uid(5)});
+  expect(videoPlay(v(1000, true))).toEqual({id: uid(5)});
+  expect(videoPlay(v(0, true))).toEqual({id: uid(5), positionMs: 0});
+  expect(videoPlay(v(0, false))).toEqual({id: uid(5), positionMs: 0});
 });
 
-// A channel's videos come newest first: the newest in progress wins over the newest.
-test('a channel resumes its newest video in progress, else plays its newest', () => {
+// A channel's videos come newest first: the newest with a position, watched again or not, wins over the newest.
+test('a channel resumes its newest video with a position, else plays its newest', () => {
   const v = (id: string, positionMs: number, watched = false) => ({id, positionMs, watched});
   const newest = v('new', 0);
-  const done = v('done', 9000, true);
+  const seen = v('seen', 0, true);
+  const again = v('again', 9000, true);
   const later = v('mid', 9000);
-  const older = v('old', 5000);
-  expect(channelTarget([newest, done, later, older])).toEqual({video: later, resume: true});
-  expect(channelTarget([newest, done])).toEqual({video: newest, resume: false});
+  expect(channelTarget([newest, seen, again, later])).toEqual({video: again, resume: true});
+  expect(channelTarget([newest, seen])).toEqual({video: newest, resume: false});
   expect(channelTarget([])).toBeUndefined();
 });
 
 test('a channel plays its newest video in progress, resumed, else its newest, reading one video for each', async () => {
-  const {model} = await youtube(fixture);
+  const {model, replica} = await youtube(fixture);
   const videos = jest.spyOn(model, 'videos');
   // Workbench (11): Vises (23) newest, Chisels (22) in progress, Dovetails (21) watched.
   expect(await channelPlay(model, uid(11))).toEqual({id: uid(22)});
   // Quiet (12): Hush (24) alone, never played.
   expect(await channelPlay(model, uid(12))).toEqual({id: uid(24), positionMs: 0});
   expect(await channelPlay(model, uid(99))).toBeUndefined();
+  // Vises (23) watched, and being watched again.
+  await poke(replica, (db) =>
+    db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
+        `VALUES (${sqlId(1)}, ${sqlId(23)}, 30000, 1, 1, 6)`,
+    ),
+  );
+  expect(await channelPlay(model, uid(11))).toEqual({id: uid(23)});
   expect(videos.mock.calls.map(([q]) => q?.limit)).not.toContain(undefined);
   expect(Math.max(...videos.mock.calls.map(([q]) => q!.limit!))).toBe(1);
 });

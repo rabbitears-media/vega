@@ -41,9 +41,9 @@ export async function titlePlay(r: Reach, id: string): Promise<PlayRequest | und
 export const resumeOrStart = (id: string, resumes: boolean): PlayRequest =>
   resumes ? {id} : {id, positionMs: 0};
 
-/** A YouTube video, which resumes where it was left unfinished. */
-export const videoPlay = (v: {id: string; positionMs: number; watched: boolean}) =>
-  resumeOrStart(v.id, v.positionMs > 0 && !v.watched);
+/** A YouTube video, which resumes where it has a position, though watched before. */
+export const videoPlay = (v: {id: string; positionMs: number}) =>
+  resumeOrStart(v.id, v.positionMs > 0);
 
 /** Where a collection's Play starts: its place while one continues, else its first movie. */
 export function collectionStart(place: Parameters<typeof continues>[0], count: number) {
@@ -81,16 +81,16 @@ export async function collectionRowPlay(
   return {id: movieId, collectionId, index, positionMs: resuming ? undefined : 0};
 }
 
-type ChannelVideo = {id: string; positionMs: number; watched: boolean};
+type ChannelVideo = {id: string; positionMs: number};
 
 /**
  * What a channel's Play plays from its videos, newest first, its sequence: the newest video in
- * progress, resumed; else the newest, from the start.
+ * progress, watched before or not, resumed; else the newest, from the start.
  */
 export function channelTarget<V extends ChannelVideo>(
   videos: V[],
 ): {video: V; resume: boolean} | undefined {
-  const resuming = videos.find((v) => v.positionMs > 0 && !v.watched);
+  const resuming = videos.find((v) => v.positionMs > 0);
   if (resuming) return {video: resuming, resume: true};
   return videos[0] && {video: videos[0], resume: false};
 }

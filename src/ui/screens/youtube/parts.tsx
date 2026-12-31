@@ -55,9 +55,7 @@ function Art(p: {
 
 function Progress({video, style}: {video: Video; style?: object}) {
   const done =
-    video.positionMs > 0 && video.durationMs && !video.watched
-      ? Math.min(1, video.positionMs / video.durationMs)
-      : 0;
+    video.positionMs > 0 && video.durationMs ? Math.min(1, video.positionMs / video.durationMs) : 0;
   return done ? (
     <View style={styles.track}>
       <View style={[styles.progress, style, {width: `${done * 100}%`}]} />
