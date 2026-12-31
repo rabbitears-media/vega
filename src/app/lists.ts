@@ -500,8 +500,8 @@ export async function playlistPlace(
   playlistId: string,
   items: string[],
 ): Promise<Place | undefined> {
-  const stored = () => readPlace(replica, profileId, playlistId, items);
-  if (Number((await replica.read((db) => db.all(CHANGES_QUEUED)))[0].n) > 0) return stored();
+  const anchored = () => readPlace(replica, profileId, playlistId, items);
+  if (Number((await replica.read((db) => db.all(CHANGES_QUEUED)))[0].n) > 0) return anchored();
   let answer: Schemas['PlaylistProgress'] | undefined;
   try {
     answer = (await getProgress(
@@ -509,11 +509,11 @@ export async function playlistPlace(
       {kind: 'playlist', id: playlistId},
     )) as Schemas['PlaylistProgress'] | undefined;
   } catch {
-    return stored();
+    return anchored();
   }
   if (!answer) return undefined;
   const status = known(CONTAINER_STATUSES, answer.status);
-  if (!status) return stored();
+  if (!status) return anchored();
   const {index} = answer;
   return {
     status,
