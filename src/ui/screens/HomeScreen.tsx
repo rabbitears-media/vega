@@ -31,7 +31,7 @@ import type {AppModel} from '../../app/model';
 import {playRoute} from '../../app/watch';
 import {gated, onWatch} from '../../app/watch-changes';
 import {Button, FocusRow, Shown} from '../focus';
-import {useModel} from '../model-context';
+import {useSessionModel, useStaticModel} from '../model-context';
 import {useNav} from '../nav';
 import {usePlayKey} from '../play-key';
 import {useReady} from '../ready';
@@ -121,7 +121,7 @@ function useOnNowClock(home: HomeModel | undefined, model: AppModel) {
 }
 
 export function HomeScreen() {
-  const model = useModel();
+  const model = useSessionModel();
   const home = useHome(model);
   useReady(home?.loaded && 'home');
   if (!home?.loaded) return <Text style={styles.empty}>Loading…</Text>;
@@ -191,7 +191,7 @@ function Progress({row, first}: {row: HomeRow; first: boolean}) {
 }
 
 function Hero({card, preferred}: {card: Progressing; preferred: boolean}) {
-  const model = useModel();
+  const model = useStaticModel();
   const nav = useNav();
   const source = model.image(card.art);
   // Vega's SVG mis-sizes percentages, so the scrim is drawn to the hero's measured size.

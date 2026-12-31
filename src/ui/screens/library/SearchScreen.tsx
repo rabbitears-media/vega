@@ -6,7 +6,7 @@ import type {AppModel} from '../../../app/model';
 import {SECTIONS, SearchModel, type Hit, type Section} from '../../../app/search';
 import {Field, Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
-import {useModel, useStaticModel} from '../../model-context';
+import {useSessionModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useMusicPlayKey, usePlayKey} from '../../play-key';
 import {colors, gutter, sheet} from '../../theme';
@@ -46,7 +46,7 @@ function useSearch(model: AppModel): {search?: SearchModel; focus?: string} {
 }
 
 export function SearchScreen() {
-  const model = useModel();
+  const model = useSessionModel();
   const nav = useNav();
   const {search, focus} = useSearch(model);
   const q = search?.query.trim() ?? '';

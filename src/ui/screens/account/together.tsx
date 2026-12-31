@@ -24,7 +24,7 @@ import {
 import {playRoute} from '../../../app/watch';
 import {Button, FocusRow, Shown} from '../../focus';
 import {Icon} from '../../icon';
-import {useModel} from '../../model-context';
+import {useModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Choice, DialogCard, Face} from './parts';
@@ -71,7 +71,7 @@ export function useTogetherDetails(itemId: string): TogetherModel | undefined {
 
 /** A member's picture where the server names one, else the profile's initial on its color. */
 function MemberFace({member, size}: {member: Member; size: number}) {
-  const source = useModel().image(member.avatarUrl);
+  const source = useStaticModel().image(member.avatarUrl);
   return source ? (
     <Image
       source={source}

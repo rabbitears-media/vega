@@ -23,7 +23,7 @@ import {
 import {readStations} from '../../../app/lists-stations';
 import {Focusable} from '../../focus';
 import {Icon, type IconName} from '../../icon';
-import {useModel} from '../../model-context';
+import {useSessionModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useMusicPlayKey, usePlayKey} from '../../play-key';
 import {colors, gutter, type, sheet} from '../../theme';
@@ -57,7 +57,7 @@ function Badges(p: {shared?: boolean; smart?: boolean; overBar?: boolean}) {
 }
 
 function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
-  const model = useModel();
+  const model = useStaticModel();
   const nav = useNav();
   const plays = usePlayKey();
   const music = useMusicPlayKey();
@@ -94,7 +94,7 @@ function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
 
 /** The profile's playlists of one kind, as a wrapping grid for a tab's scroller. */
 export function PlaylistTiles(p: {kind: PlaylistKind}) {
-  const model = useModel();
+  const model = useSessionModel();
   const {value} = useLive(
     model,
     (replica, profileId) => readPlaylists(replica, profileId, p.kind),
@@ -115,7 +115,7 @@ export function PlaylistTiles(p: {kind: PlaylistKind}) {
 
 /** The movie collections the profile may see, each a poster with its watch dot that opens it. */
 export function CollectionTiles() {
-  const model = useModel();
+  const model = useSessionModel();
   const nav = useNav();
   const plays = usePlayKey();
   const {value} = useLive(model, listCollections, ['library'], 'collections', {
@@ -156,7 +156,7 @@ function stationArt(station: Station): string | undefined {
  * is named with its kind and shows how far the program on is.
  */
 export function StationTile(p: {station: Station; onNow?: boolean; preferred?: boolean}) {
-  const model = useModel();
+  const model = useStaticModel();
   const nav = useNav();
   const {station, onNow} = p;
   const width = px(onNow ? ON_NOW : TILE);
@@ -211,7 +211,7 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
 
 /** The stations of one kind, read again each minute while shown so what is on stays true. */
 export function StationTiles(p: {kind: PlaylistKind}) {
-  const model = useModel();
+  const model = useSessionModel();
   const {value, reload} = useLive(
     model,
     (replica, profileId) =>
@@ -296,7 +296,7 @@ export const LIST_VIEW_TITLE: Record<ListView, string> = {
  * Playlists to an adult or a kid once one is shared with them, then Stations.
  */
 export function useListViews(kind: PlaylistKind): ListView[] {
-  const model = useModel();
+  const model = useSessionModel();
   const adult = model.profile?.kind === 'adult';
   const {value} = useLive(
     model,

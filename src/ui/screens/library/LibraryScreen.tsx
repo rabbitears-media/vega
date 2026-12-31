@@ -12,7 +12,7 @@ import {
   type Title,
 } from '../../../app/library';
 import type {AppModel} from '../../../app/model';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import {useTabView} from '../../tab-view';
@@ -131,7 +131,7 @@ function picksOf(library: LibraryModel): Pick[] {
 }
 
 export function LibraryScreen({params}: {params: {kind?: string}}) {
-  const model = useModel();
+  const model = useSessionModel();
   const kind: ItemKind = params.kind === 'tv' ? 'show' : 'movie';
   const library = useLibrary(model, kind);
   const nav = useNav();

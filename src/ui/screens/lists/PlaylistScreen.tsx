@@ -21,7 +21,7 @@ import {playRoute, toggled} from '../../../app/watch';
 import {Button, Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
 import {StarButton, WatchedButton} from '../../controls';
-import {useModel} from '../../model-context';
+import {useModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
@@ -255,7 +255,7 @@ function Row(p: {
   onPlayKey: () => void;
   onPress: () => void;
 }) {
-  const model = useModel();
+  const model = useStaticModel();
   const {entry} = p;
   const wide = entry.kind === 'video' || entry.kind === 'channel';
   const square = entry.kind === 'song' || entry.kind === 'album' || entry.kind === 'artist';

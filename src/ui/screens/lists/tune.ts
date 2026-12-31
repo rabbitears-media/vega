@@ -4,13 +4,13 @@ import type {Station} from '@rabbit-ears/core/stations';
 import {useState} from 'react';
 import {StationTuner, handOff} from '../../../app/lists-stations';
 import {playRoute} from '../../../app/watch';
-import {useModel} from '../../model-context';
+import {useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useMusicPlayer} from '../music/context';
 
 /** `tune` tunes in at the station; `offAir` runs when the server finds it off the air. */
 export function useTune(station: Station | undefined, offAir?: () => void) {
-  const model = useModel();
+  const model = useStaticModel();
   const nav = useNav();
   const player = useMusicPlayer();
   const [tuning, setTuning] = useState(false);
