@@ -1,5 +1,6 @@
 // The lists screens over Avery's household: the weekend playlist (31), the
 // stations Movie night (51) and Weeknights (52), and Halloween (81).
+import type {Station as StationRow} from '@rabbit-ears/core/stations';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import React from 'react';
 import {Text} from 'react-native';
@@ -322,7 +323,7 @@ test('station tiles list the kind’s stations with what is on; Select tunes in'
 test('a second press on a station tile before the tune answers does nothing', async () => {
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
-  const begin = jest.fn(async (_api: unknown, station: {onAir: never}) => {
+  const begin = jest.fn(async (_api: unknown, station: StationRow) => {
     await gate;
     return {stream: {} as never, onAir: station.onAir};
   });
