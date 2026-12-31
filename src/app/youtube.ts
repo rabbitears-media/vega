@@ -93,9 +93,11 @@ const NEWEST: Term[] = [
   ['v.id', true],
 ];
 const OLDEST: Term[] = [['m.published_at IS NULL'], ['m.published_at'], ['v.added_at'], ['v.id']];
-const DURATION =
+/** A video's duration: its first file's. */
+export const videoDuration = (video: string) =>
   `(SELECT f.duration_ms FROM ${ITEM_FILE} x JOIN media_file f ON f.id = x.media_file_id ` +
-  'WHERE x.item_id = v.id ORDER BY f.id LIMIT 1)';
+  `WHERE x.item_id = ${video} ORDER BY f.id LIMIT 1)`;
+const DURATION = videoDuration('v.id');
 const SORTS: Record<VideoSort, Term[]> = {
   newest: NEWEST,
   oldest: OLDEST,

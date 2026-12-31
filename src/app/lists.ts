@@ -9,12 +9,13 @@ import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watche
 import {ID, uuid, type Db} from '../sync/db';
 import type {ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
-import {COLLECTION_ORDER} from './detail';
+import {COLLECTION_ORDER, readEditions} from './detail';
 import {inView} from './in-view';
 import {titleLine, yearOf} from './library';
 import {ENTRY_KINDS, PLAYLIST_KINDS, known} from './known';
 import {playOrder} from './play-order';
 import {stepRuntime} from './watch';
+import {videoDuration} from './youtube';
 
 export type PlaylistKind = Schemas['PlaylistKind'];
 export type EntryKind = Schemas['PlaylistEntryKind'];
@@ -193,9 +194,13 @@ function detailOf(kind: EntryKind, r: Record<string, unknown>, n: number, ms: nu
     case 'movie':
       return join(runtimeOf(ms, r.runtime_minutes), year);
     case 'show':
-      return join(runtimeOf(undefined, r.runtime_minutes), year);
+      return join(runtimeOf(undefined, r.runtime_minutes), plural(Number(r.seasons), 'season'));
     case 'season':
-      return join(plural(n, 'episode'), year);
+      return join(
+        runtimeOf(undefined, r.runtime_minutes ?? r.show_minutes),
+        plural(n, 'episode'),
+        year,
+      );
     case 'episode':
       return join(runtimeOf(ms, r.runtime_minutes), r.show_title as string);
     case 'artist':
@@ -298,7 +303,13 @@ export async function readEntries(
          (SELECT c.poster_url FROM profile_collection_art c
             WHERE c.account_id = ${ME} AND c.collection_id = e.collection_id) AS collection_poster,
          (SELECT c.name FROM collection c WHERE c.id = e.collection_id) AS collection_name,
-         (SELECT w.position_ms FROM watch_state w WHERE w.account_id = ${ME} AND w.item_id = e.item_id) AS position_ms
+         (SELECT COUNT(*) FROM item s WHERE i.kind = 'show' AND s.parent_id = i.id AND s.kind = 'season'
+            AND s.season_number IS NOT 0 AND ${seen('s.id')}) AS seasons,
+         (SELECT sm.runtime_minutes FROM shown_metadata sm WHERE i.kind = 'season' AND sm.item_id = i.parent_id)
+           AS show_minutes,
+         CASE WHEN i.kind = 'video' THEN ${videoDuration('e.item_id')} END AS video_ms,
+         (SELECT w.position_ms FROM watch_state w WHERE w.account_id = ${ME} AND w.item_id = e.item_id
+            AND (e.edition_id IS NULL OR w.edition_id = e.edition_id)) AS position_ms
        FROM playlist_entry e
        LEFT JOIN item i ON i.id = e.item_id
        LEFT JOIN shown_metadata m ON m.item_id = i.id
@@ -306,6 +317,14 @@ export async function readEntries(
        ORDER BY e.rank, e.id`,
       [profileId, playlistId],
     );
+    const editionNames = new Map<string, string>();
+    for (const r of rows)
+      if (r.edition_id !== null && r.item_id !== null) {
+        // As the server's editionName: none while the title has fewer than two editions with files.
+        const editions = await readEditions(db, String(r.item_id));
+        const name = editions.length > 1 && editions.find((e) => e.id === r.edition_id)?.name;
+        if (name) editionNames.set(String(r.id), name);
+      }
     return rows.flatMap((r): EntryRow[] => {
       const total = totals.get(String(r.id));
       if (narrowed && !total) return [];
@@ -317,6 +336,7 @@ export async function readEntries(
       const kind = collection ? 'collection' : known(ENTRY_KINDS, r.kind);
       if (!kind) return [];
       const runtime = Number(r.runtime_minutes ?? 0) * 60000;
+      // None where the entry names an edition the place is not in: its play starts that edition at the top.
       const position = Number(r.position_ms ?? 0);
       // As the server's entryStep: a title's own, a container's over its rows, 100 for no row.
       const watched = Number(total?.watched ?? 0);
@@ -329,10 +349,14 @@ export async function readEntries(
             total!.runtime === null ? null : Number(total!.runtime),
           )
         : containerStep({total: n, watched, started: Number(total?.started ?? 0) === 1});
+      const videoMs = Number(r.video_ms ?? 0);
       const progress =
         (kind === 'movie' || kind === 'episode') && step !== 100 && position && runtime
           ? Math.min(1, position / runtime)
+          : kind === 'video' && position > 0 && videoMs > 0
+          ? Math.min(1, position / videoMs)
           : undefined;
+      const edition = editionNames.get(String(r.id));
       return [
         {
           id: String(r.id),
@@ -341,7 +365,9 @@ export async function readEntries(
           ...(r.item_id !== null && {itemId: String(r.item_id)}),
           ...(collection && {collectionId: String(r.collection_id)}),
           ...(r.edition_id !== null && {editionId: String(r.edition_id)}),
-          title: collection ? String(r.collection_name ?? '') : rowTitle(r),
+          title: collection
+            ? String(r.collection_name ?? '')
+            : join(String(r.title ?? ''), edition),
           detail: detailOf(kind, r, n, ms),
           itemCount: n,
           durationMs: ms,

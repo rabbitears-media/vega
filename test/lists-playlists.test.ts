@@ -125,13 +125,82 @@ test('entries read in rank order with their titles, sublines and marks', async (
   expect(entries.map((e) => [e.position, e.kind, e.title, e.detail])).toEqual([
     [0, 'movie', 'Antenna', '1h 30m · 2020'],
     [1, 'movie', 'Bunny', '2h · 2021'],
-    [2, 'show', 'Saga', '40m'],
+    [2, 'show', 'Saga', '40m · 1 season'],
   ]);
   // Antenna is half watched, Bunny untouched, Saga one episode of two watched.
   expect(entries.map((e) => e.step)).toEqual([50, 0, 50]);
   expect(entries[0].progress).toBe(0.5);
   expect(entries[1].progress).toBeUndefined();
   expect(entries[2]).toMatchObject({itemCount: 2});
+});
+
+test('entry rows read as tvOS draws them: own titles, edition names, sublines and bars', async () => {
+  const MIN = 60000;
+  await poke(replica, async (db) => {
+    // Comet (23) gains an Extended cut (700), Avery's place in it 65 of its 100 minutes.
+    await db.run(
+      `INSERT INTO edition(id, item_id, tag, runtime_ms) VALUES (${sqlId(700)}, ${sqlId(23)}, ` +
+        `'Extended', ?)`,
+      [130 * MIN],
+    );
+    await db.run(
+      `INSERT INTO media_file(id, size_bytes, duration_ms) VALUES (${sqlId(701)}, 1, 1)`,
+    );
+    await db.run(`INSERT INTO edition_file VALUES (${sqlId(700)}, ${sqlId(701)})`);
+    await db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at, ' +
+        `edition_id) VALUES (${sqlId(1)}, ${sqlId(23)}, ?, 0, 0, 0, ${sqlId(700)})`,
+      [65 * MIN],
+    );
+    // Workbench (61), a channel, and its video Dovetails (62), 10 minutes, a quarter watched.
+    await db.run(`INSERT INTO library VALUES (${sqlId(101)}, 'Tube', 'youtube')`);
+    for (const [n, parent, kind, name] of [
+      [61, null, 'channel', 'Workbench'],
+      [62, 61, 'video', 'Dovetails'],
+    ] as const)
+      await db.run(
+        'INSERT INTO item(id, library_id, parent_id, kind, parsed_title, added_at, shown_audience) ' +
+          `VALUES (${sqlId(n)}, ${sqlId(101)}, ${
+            parent ? sqlId(parent) : 'NULL'
+          }, ?, ?, 0, 'everyone')`,
+        [kind, name],
+      );
+    await db.run(`INSERT INTO edition(id, item_id) VALUES (${sqlId(562)}, ${sqlId(62)})`);
+    await db.run(
+      `INSERT INTO media_file(id, size_bytes, duration_ms) VALUES (${sqlId(662)}, 1, ?)`,
+      [10 * MIN],
+    );
+    await db.run(`INSERT INTO edition_file VALUES (${sqlId(562)}, ${sqlId(662)})`);
+    await db.run(
+      'INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) ' +
+        `VALUES (${sqlId(1)}, ${sqlId(62)}, ?, 0, 0, 0)`,
+      [2.5 * MIN],
+    );
+    const entry = (n: number, item: number, rank: string, edition?: number) =>
+      db.run(
+        'INSERT INTO playlist_entry(id, playlist_id, item_id, edition_id, rank, added_at, ' +
+          `created_at, modified_at) VALUES (${sqlId(n)}, ${sqlId(32)}, ${sqlId(item)}, ${
+            edition ? sqlId(edition) : 'NULL'
+          }, ?, 0, 0, 0)`,
+        [rank],
+      );
+    await entry(51, 27, 'a0');
+    await entry(52, 26, 'a1');
+    await entry(53, 25, 'a2');
+    await entry(54, 23, 'a3', 700);
+    // Antenna's only edition (521), which Avery's place, in no edition, is not in.
+    await entry(55, 21, 'a4', 521);
+    await entry(56, 62, 'a5');
+  });
+  const entries = await readEntries(replica, uid(1), uid(32));
+  expect(entries.map((e) => [e.kind, e.title, e.detail, e.progress])).toEqual([
+    ['episode', 'Pilot', '40m · Saga', undefined],
+    ['season', 'Season 1', '40m · 2 episodes', undefined],
+    ['show', 'Saga', '40m · 1 season', undefined],
+    ['movie', 'Comet · Extended', '2h 10m · 2019', 0.65],
+    ['movie', 'Antenna', '1h 30m · 2020', undefined],
+    ['video', 'Dovetails', '10m · Workbench', 0.25],
+  ]);
 });
 
 test('the play order expands containers into the rows Play plays', async () => {
