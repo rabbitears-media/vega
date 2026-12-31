@@ -10,12 +10,13 @@ import {RemoteKeys} from '../src/ui/focus';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav} from '../src/ui/nav';
 import {Album, Artist, Music, NowPlaying} from '../src/ui/screens/music';
-import {PlaylistTiles} from '../src/ui/screens/lists';
+import {Playlist, PlaylistTiles} from '../src/ui/screens/lists';
 import {Search} from '../src/ui/screens/library';
 // @ts-expect-error The mock's own helper, absent from the platform's types.
 // eslint-disable-next-line @amazon-devices/kepler/sdl-package-version-check-imports
 import {remote} from '@amazon-devices/react-native-kepler';
 import {MusicPlayerContext} from '../src/ui/screens/music/context';
+import {NowPlayingChip} from '../src/ui/screens/music/parts';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import type {Db} from '../src/sync/db';
@@ -81,11 +82,15 @@ const SCREENS: Record<string, React.ComponentType<{params: Record<string, string
   album: Album,
   artist: Artist,
   'now-playing': NowPlaying,
+  playlist: Playlist,
   playlists: () => <PlaylistTiles kind="music" />,
   search: Search,
 };
 
-/** The top pushed screen over Music, as the shell shows them. */
+/**
+ * The top pushed screen over Music, as the shell shows them, with the shell's Now playing chip:
+ * the Bar's over a tab, the mini player's above a pushed screen but Now playing.
+ */
 function Stack({open}: {open?: {name: string; params?: Record<string, string>}}) {
   const nav = useNav();
   const opened = React.useRef(false);
@@ -97,7 +102,12 @@ function Stack({open}: {open?: {name: string; params?: Record<string, string>}})
   });
   const top = nav.stack[nav.stack.length - 1];
   const Screen = top && SCREENS[top.name];
-  return Screen ? <Screen params={top.params ?? {}} /> : <Music />;
+  return (
+    <>
+      {top?.name === 'now-playing' ? null : <NowPlayingChip />}
+      {Screen ? <Screen params={top.params ?? {}} /> : <Music />}
+    </>
+  );
 }
 
 async function show(
@@ -277,6 +287,51 @@ test('an artist shows Popular and its albums newest first and plays every song',
   ]);
 });
 
+/** Avery's music playlist Mix: Two (41), then Solo (43). */
+const mix = async (db: Db) => {
+  await db.run(
+    'INSERT INTO playlist(id, account_id, owner_id, name, kind, station_owned, created_at, modified_at) ' +
+      `VALUES (${sqlId(50)}, ${sqlId(1)}, ${sqlId(1)}, 'Mix', 'music', 0, 0, 0)`,
+  );
+  for (const [n, song, rank] of [
+    [60, 41, 'a'],
+    [61, 43, 'b'],
+  ] as const)
+    await db.run(
+      'INSERT INTO playlist_entry(id, playlist_id, item_id, rank, added_at, created_at, modified_at) ' +
+        `VALUES (${sqlId(n)}, ${sqlId(50)}, ${sqlId(song)}, ?, 0, 0, 0)`,
+      [rank],
+    );
+};
+
+const chipOnce = async (song: string) =>
+  expect(await screen.findAllByLabelText(`Now playing: ${song}, Beta Band`)).toHaveLength(1);
+
+// As on Apple TV, only the shell draws the chip; the screens under it draw none of their own.
+test('the Now playing chip shows once on Music and on a music playlist', async () => {
+  await show(undefined, mix);
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Songs');
+  fireEvent.press(await screen.findByLabelText('Two, Beta Band'));
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  await chipOnce('Two');
+  press('Playlists');
+  fireEvent.press(await screen.findByLabelText('Mix', {}, {timeout: 10000}));
+  await screen.findByLabelText('Shuffle');
+  await chipOnce('Two');
+});
+
+test('the Now playing chip shows once on an album and an artist', async () => {
+  await show({name: 'album', params: {id: ids.zed}});
+  await screen.findByText('Disc 1');
+  press('Play');
+  await waitFor(() => expect(audio.loaded).toHaveLength(1));
+  await chipOnce('One');
+  press('Beta Band');
+  await screen.findByText('Popular');
+  await chipOnce('One');
+});
+
 test('a page for something not heard says so', async () => {
   await show({name: 'album', params: {id: ids.beta}});
   expect(await screen.findByText('Not available')).toBeTruthy();
@@ -441,22 +496,7 @@ test('Play/Pause on a song row plays on through its album from it, as Select doe
 });
 
 test('Play/Pause on a music playlist tile plays the playlist from its top', async () => {
-  await show({name: 'playlists'}, async (db) => {
-    await db.run(
-      'INSERT INTO playlist(id, account_id, owner_id, name, kind, station_owned, created_at, modified_at) ' +
-        `VALUES (${sqlId(50)}, ${sqlId(1)}, ${sqlId(1)}, 'Mix', 'music', 0, 0, 0)`,
-    );
-    // Two (41), then Solo (43).
-    for (const [n, song, rank] of [
-      [60, 41, 'a'],
-      [61, 43, 'b'],
-    ] as const)
-      await db.run(
-        'INSERT INTO playlist_entry(id, playlist_id, item_id, rank, added_at, created_at, modified_at) ' +
-          `VALUES (${sqlId(n)}, ${sqlId(50)}, ${sqlId(song)}, ?, 0, 0, 0)`,
-        [rank],
-      );
-  });
+  await show({name: 'playlists'}, mix);
   await screen.findByLabelText('Mix', {}, {timeout: 10000});
   await playKey('Mix');
   await waitFor(() => expect(audio.loaded).toHaveLength(1));

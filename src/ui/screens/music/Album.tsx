@@ -10,7 +10,7 @@ import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
 import {useMusicPlayer} from './context';
 import {useCatalog, useDetail, useFavorites} from './hooks';
-import {Art, NowPlayingChip, TrackRow} from './parts';
+import {Art, TrackRow} from './parts';
 import {useReady} from '../../ready';
 
 export function Album({params}: {params: Params}) {
@@ -31,9 +31,6 @@ export function Album({params}: {params: Params}) {
   const starred = favorites.has(album.id);
   return (
     <View style={styles.page}>
-      <View style={styles.chip}>
-        <NowPlayingChip />
-      </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <Art path={album.posterUrl} size={272} radius={24} label={album.title} />
@@ -112,7 +109,6 @@ export function Album({params}: {params: Params}) {
 
 const styles = sheet({
   page: {flex: 1, backgroundColor: colors.ground},
-  chip: {position: 'absolute', top: 40, right: gutter, zIndex: 1},
   empty: {color: colors.secondary, fontSize: type.heading, marginTop: 120, textAlign: 'center'},
   content: {paddingHorizontal: gutter, paddingTop: 88, paddingBottom: 80},
   header: {flexDirection: 'row', alignItems: 'center'},

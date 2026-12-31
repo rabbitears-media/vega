@@ -13,7 +13,7 @@ import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../li
 import {useWatchChanges} from '../lists/use-live';
 import {useMusicPlayer} from './context';
 import {useCatalog, useFavorites, useReload} from './hooks';
-import {AlbumTile, ArtistTile, NowPlayingChip, TrackRow} from './parts';
+import {AlbumTile, ArtistTile, TrackRow} from './parts';
 
 type Tab = 'albums' | 'artists' | 'songs';
 const TABS: {key: Tab; title: string; noun: string}[] = [
@@ -137,18 +137,15 @@ export function Music() {
 
   return (
     <View style={styles.page}>
-      <FocusRow style={styles.header}>
-        <Tabs
-          style={styles.tabs}
-          options={[
-            ...TABS.map((t) => ({key: t.key as Tab | ListView, title: t.title})),
-            ...lists.map((v) => ({key: v as Tab | ListView, title: LIST_VIEW_TITLE[v]})),
-          ]}
-          selected={listView ?? tab}
-          onSelect={pick}
-        />
-        <NowPlayingChip />
-      </FocusRow>
+      <Tabs
+        style={styles.tabs}
+        options={[
+          ...TABS.map((t) => ({key: t.key as Tab | ListView, title: t.title})),
+          ...lists.map((v) => ({key: v as Tab | ListView, title: LIST_VIEW_TITLE[v]})),
+        ]}
+        selected={listView ?? tab}
+        onSelect={pick}
+      />
       {listView ? (
         <ScrollView>
           <ListViewTiles view={listView} kind="music" />
@@ -253,12 +250,6 @@ export function Music() {
 const styles = sheet({
   page: {flex: 1},
   tabs: {paddingHorizontal: gutter, paddingTop: 24},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: gutter,
-  },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',

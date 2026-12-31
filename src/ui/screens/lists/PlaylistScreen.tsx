@@ -32,7 +32,6 @@ import {useMarks} from '../detail/use-detail';
 import {WatchDot} from '../library/Tile';
 import {useMusicPlayer} from '../music/context';
 import {useCatalog} from '../music/hooks';
-import {NowPlayingChip} from '../music/parts';
 import {Art, px} from './art';
 import {useLive} from './use-live';
 
@@ -234,11 +233,6 @@ export function PlaylistScreen({params}: {params: Params}) {
   );
   return (
     <View style={styles.page}>
-      {music ? (
-        <View style={styles.chip}>
-          <NowPlayingChip />
-        </View>
-      ) : null}
       <FlatList
         data={entries}
         keyExtractor={(e) => e.id}
@@ -327,7 +321,6 @@ function Row(p: {
 }
 
 const styles = sheet({
-  chip: {position: 'absolute', top: 40, right: gutter},
   page: {flex: 1, backgroundColor: colors.ground},
   content: {paddingTop: 80, paddingHorizontal: gutter, paddingBottom: 80},
   empty: {color: colors.secondary, fontSize: type.heading, margin: gutter},
