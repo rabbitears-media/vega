@@ -217,9 +217,9 @@ export class MusicCatalog {
     return this.read(async (db, me) =>
       (
         await db.all(
-          `SELECT DISTINCT ${uuid('g.id')} AS id, g.name, g.tmdb_id FROM genre g ` +
-            'JOIN shown_genre ig ON ig.genre_id = g.id JOIN item i ON i.id = ig.item_id ' +
-            "JOIN library l ON l.id = i.library_id WHERE l.kind = 'music' AND " +
+          `SELECT DISTINCT ${uuid('g.id')} AS id, g.name, g.tmdb_id FROM library l ` +
+            'CROSS JOIN item i ON i.library_id = l.id CROSS JOIN shown_genre ig ON ig.item_id = i.id ' +
+            "JOIN genre g ON g.id = ig.genre_id WHERE l.kind = 'music' AND " +
             `${inView('profile_item', ID, 'i.id')} ORDER BY g.name`,
           [me],
         )

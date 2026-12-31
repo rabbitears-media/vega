@@ -176,3 +176,9 @@ test('a title page and a person’s titles seek them by id or credit, not among 
     [],
   );
 });
+
+test('Music’s genres are read from the music libraries’ titles, not every title’s genres', async () => {
+  const replica = await adopted();
+  await new MusicCatalog({api: new FakeServer().api(), replica, profileId: ADA}).genres();
+  expect(steps((s) => /^SCAN (ig|i)\b/.test(s))).toEqual([]);
+});
