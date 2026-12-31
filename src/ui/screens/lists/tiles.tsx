@@ -114,7 +114,7 @@ export function PlaylistTiles(p: {kind: PlaylistKind}) {
 }
 
 /** The movie collections the profile may see, each a poster with its watch dot that opens it. */
-export function CollectionTiles() {
+function CollectionTiles() {
   const model = useSessionModel();
   const nav = useNav();
   const plays = usePlayKey();
@@ -145,11 +145,6 @@ export function CollectionTiles() {
   );
 }
 
-/** What a tile of the station shows: its own image, else what is on, else its name. */
-function stationArt(station: Station): string | undefined {
-  return station.imageUrl ?? stationKey(station);
-}
-
 /**
  * A station's tile, which has no page: Select and Play/Pause tune in while it is on the air, and
  * Select off the air opens its tuning screen, which says when it is back. On Home's On now row it
@@ -162,7 +157,7 @@ export function StationTile(p: {station: Station; onNow?: boolean; preferred?: b
   const width = px(onNow ? ON_NOW : TILE);
   const height = station.kind === 'music' ? width : (width * 9) / 16;
   const fraction = onNow ? onNowFraction(station.onAir) : undefined;
-  const url = stationArt(station);
+  const url = stationKey(station);
   const name = onNow ? onNowName(station) : station.name;
   const lines = caption(station);
   const {tune} = useTune(station);

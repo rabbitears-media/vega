@@ -55,7 +55,7 @@ export function StationScreen({params}: {params: Params}) {
   const live = station.onAir.status === 'on_air';
   const program = station.onAir.now;
   const fraction = progress(program, now);
-  const art = station.imageUrl ?? stationKey(station);
+  const art = stationKey(station);
   const lines = caption(station, now);
   return (
     <View style={styles.page}>

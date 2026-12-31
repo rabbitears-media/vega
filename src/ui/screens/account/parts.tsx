@@ -34,15 +34,14 @@ export function Separator(p: {testID?: string}) {
 }
 
 /**
- * A row the remote opens or flips: its name, with what it is set to (`summary`)
- * under it and the current choice (`value`) after it. `on` draws a switch;
- * `selected` a check; `more` a chevron, after a disc of `swatch`. An `inert` row
- * is drawn the same but takes no focus, as in a panel that only previews.
+ * A row the remote opens or flips: its name, with the current choice (`value`)
+ * after it. `on` draws a switch; `selected` a check; `more` a chevron, after a
+ * disc of `swatch`. An `inert` row is drawn the same but takes no focus, as in a
+ * panel that only previews.
  */
 export function Row(p: {
   title: string;
   value?: string;
-  summary?: string;
   /** What the row is for, under it. */
   detail?: string;
   /** Beneath the detail, as a warning. */
@@ -66,7 +65,7 @@ export function Row(p: {
   onBlur?: () => void;
 }) {
   const state = p.on === undefined ? p.value : p.on ? 'On' : 'Off';
-  const label = [p.title, p.summary, state].filter(Boolean).join(', ');
+  const label = [p.title, state].filter(Boolean).join(', ');
   const body = (lit: boolean) => (
     <>
       {p.leading}
@@ -80,9 +79,6 @@ export function Row(p: {
           ]}>
           {p.title}
         </Text>
-        {p.summary ? (
-          <Text style={[styles.rowDetail, {color: detailColor(lit)}]}>{p.summary}</Text>
-        ) : null}
         {p.detail ? (
           <Text style={[styles.rowDetail, {color: detailColor(lit)}]}>{p.detail}</Text>
         ) : null}
@@ -102,7 +98,7 @@ export function Row(p: {
     </>
   );
   return (
-    <View style={styles.rowBox}>
+    <View>
       {p.inert ? (
         <View testID={p.testID} style={styles.row}>
           {body(false)}
@@ -191,7 +187,7 @@ function Switch(p: {on: boolean; lit: boolean}) {
  */
 export function Block(p: {children: (lit: boolean) => ReactNode; testID?: string}) {
   return (
-    <View style={styles.rowBox}>
+    <View>
       <Focusable
         testID={p.testID}
         style={styles.block}
@@ -298,7 +294,7 @@ export function Choice(p: {
   );
 }
 
-export const styles = sheet({
+const styles = sheet({
   heading: {
     color: colors.accent,
     fontSize: type.body,
@@ -307,7 +303,6 @@ export const styles = sheet({
     marginBottom: 12,
     marginLeft: 28,
   },
-  rowBox: {},
   row: {
     flexDirection: 'row',
     alignItems: 'center',
