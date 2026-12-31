@@ -9,6 +9,7 @@ import type {ActionQueue} from '../sync/queue';
 import {inView} from './in-view';
 import {ITEM_FILE} from './item-file';
 import {AUDIENCES, known} from './known';
+import {reversed as reverseOrder} from './music';
 import {readWatchStates, setAudience, setFavorite, setWatched} from './watch';
 
 export type Video = Schemas['YouTubeVideo'];
@@ -107,8 +108,10 @@ const SORTS: Record<VideoSort, Term[]> = {
   played: [['w.last_played_at IS NULL'], ['w.last_played_at', true], ['v.id']],
 };
 
-const order = (terms: Term[], reversed = false) =>
-  terms.map(([sql, desc]) => `${sql} ${!desc === reversed ? 'DESC' : 'ASC'}`).join(', ');
+const order = (terms: Term[], backwards = false) => {
+  const by = terms.map(([sql, desc]) => (desc ? `${sql} DESC` : sql)).join(', ');
+  return backwards ? reverseOrder(by) : by;
+};
 
 const day = (ms: unknown) => new Date(Number(ms)).toISOString().slice(0, 10);
 const instant = (ms: unknown) => new Date(Number(ms)).toISOString();

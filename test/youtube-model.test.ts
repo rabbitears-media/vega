@@ -83,6 +83,21 @@ test('videos sort by title, length and oldest, reversed, and keep the unwatched'
   expect(await all({channelId: uid(11)})).toEqual(['Vises', 'Chisels', 'Dovetails']);
 });
 
+test('reversed, videos lacking a date, length or last play stay last, as tvOS keeps them', async () => {
+  const {model, replica} = await build();
+  // Vises (23) loses its date; Dovetails (21) was played before Chisels (22); none of the rest was.
+  await poke(replica, async (db) => {
+    await db.run(`UPDATE item_metadata SET published_at = NULL WHERE item_id = ${sqlId(23)}`);
+    await db.run(`UPDATE watch_state SET last_played_at = 1 WHERE item_id = ${sqlId(21)}`);
+    await db.run(`UPDATE watch_state SET last_played_at = 2 WHERE item_id = ${sqlId(22)}`);
+  });
+  const all = async (q: Parameters<typeof model.videos>[0]) =>
+    titles((await model.videos({limit: 50, reversed: true, ...q})).items);
+  expect(await all({sort: 'newest'})).toEqual(['Dovetails', 'Chisels', 'Hush', 'Secret', 'Vises']);
+  expect(await all({sort: 'length'})).toEqual(['Vises', 'Dovetails', 'Chisels', 'Secret', 'Hush']);
+  expect(await all({sort: 'played'})).toEqual(['Dovetails', 'Chisels', 'Secret', 'Hush', 'Vises']);
+});
+
 test('channels list those with videos, by title or latest video, with counts', async () => {
   const {model} = await build();
   const byTitle = await model.channels();
