@@ -144,6 +144,7 @@ async function show(
       </MusicPlayerContext.Provider>
     </ModelContext.Provider>,
   );
+  return replica;
 }
 
 const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
@@ -273,6 +274,42 @@ test('Genre and Starred narrow the list and say how many of the whole', async ()
   press('Genre: Rock');
   press('All');
   expect(await screen.findByText('Nothing matches.')).toBeTruthy();
+});
+
+// The genres are read again as the library changes; the one picked stays picked by its id.
+test('Genre lists a genre the library gains, keeps its pick and drops one it loses', async () => {
+  const replica = await show();
+  await screen.findByLabelText('Abe, Beta Band');
+  press('Genre: All');
+  expect(await screen.findByText('1 of 3 albums')).toBeTruthy();
+  // Ambient, which sorts before Rock, and Rock too, on Abe, as the server syncs them.
+  await poke(
+    replica,
+    async (db) => {
+      await db.run(`INSERT INTO genre VALUES (${sqlId(61)}, 'Ambient', NULL)`);
+      for (const t of ['item_genre', 'shown_genre'])
+        await db.run(
+          `INSERT INTO ${t}(item_id, genre_id) VALUES (${sqlId(31)}, ${sqlId(61)}), ` +
+            `(${sqlId(31)}, ${sqlId(60)})`,
+        );
+    },
+    ['genre', uid(61)],
+  );
+  expect(await screen.findByText('2 of 3 albums')).toBeTruthy();
+  press('Genre: Rock');
+  press('Genre: All');
+  expect(await screen.findByLabelText('Genre: Ambient')).toBeTruthy();
+  expect(await screen.findByText('1 of 3 albums')).toBeTruthy();
+  await poke(
+    replica,
+    async (db) => {
+      for (const t of ['item_genre', 'shown_genre'])
+        await db.run(`DELETE FROM ${t} WHERE genre_id = ${sqlId(61)}`);
+    },
+    ['genre', uid(61)],
+  );
+  expect(await screen.findByLabelText('Genre: All')).toBeTruthy();
+  expect(await screen.findByText('3 albums')).toBeTruthy();
 });
 
 test('Artists list each with its albums, and Songs play from the one pressed', async () => {

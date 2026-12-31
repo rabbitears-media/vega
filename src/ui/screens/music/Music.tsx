@@ -1,7 +1,7 @@
 // Music: Albums, Artists and Songs, each with the sort, genre and stars the
 // profile narrows it by, read from the replica and kept current as it changes.
 import {plural} from '@rabbit-ears/core/format';
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import {Pager, type Album, type Artist, type Genre, type Page, type Song} from '../../../app/music';
 import {Tabs} from '../../controls';
@@ -62,7 +62,7 @@ export function Music() {
     songs: false,
   });
   const [genres, setGenres] = useState<Genre[]>([]);
-  const [genreAt, setGenreAt] = useState(-1);
+  const [genreId, setGenreId] = useState<string>();
   const [starred, setStarred] = useState(false);
   const [list, setList] = useState<{tab?: Tab; items: Row[]; total: number; of?: number}>({
     items: [],
@@ -72,14 +72,24 @@ export function Music() {
 
   const sort = SORTS[tab][sortAt[tab]];
   const backwards = backwardsOn[tab];
-  const genre = genres[genreAt];
+  const genre = genres.find((g) => g.id === genreId);
   const filtered = !!genre || starred;
   // A new list starts at the top, not where the last one was scrolled.
   const listKey = `${tab}:${sort?.key}:${backwards}:${genre?.id}:${starred}`;
 
+  const readGenres = useCallback(
+    () =>
+      catalog?.genres().then((read) => {
+        setGenres(read);
+        // A pick the library no longer carries goes back to All.
+        setGenreId((id) => (read.some((g) => g.id === id) ? id : undefined));
+      }) ?? Promise.resolve(),
+    [catalog],
+  );
   useEffect(() => {
-    catalog?.genres().then(setGenres, (e) => model.fail('music.genres', e));
-  }, [catalog, model]);
+    readGenres().catch((e) => model.fail('music.genres', e));
+  }, [readGenres, model]);
+  useReload(readGenres, ['library']);
 
   const show = (p: Pager<Row>, of?: number) => setList({tab, items: p.items, total: p.total, of});
 
@@ -166,7 +176,9 @@ export function Music() {
                 round
                 title={`Genre: ${genre?.name ?? 'All'}`}
                 hint="Changes the genre"
-                onPress={() => setGenreAt(genreAt + 1 >= genres.length ? -1 : genreAt + 1)}
+                onPress={() =>
+                  setGenreId(genres[genres.findIndex((g) => g.id === genreId) + 1]?.id)
+                }
               />
             ) : null}
             <Button
