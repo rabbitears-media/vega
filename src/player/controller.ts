@@ -221,6 +221,7 @@ export class PlayerController {
       if ('stationId' in this.start) return await this.tune();
       if (this.o.params.together) await this.join(this.o.params.together);
       else if (this.o.params.startMs === undefined && !(await this.handOff(this.start))) return;
+      if (this.stopped) return;
       this.offLive = followLive(this.o.api, {onEvents: (es) => this.heardLive(es)});
       await Promise.all([this.name(this.start.itemId), this.begin(this.start)]);
       this.bg(this.findNext());
@@ -288,6 +289,7 @@ export class PlayerController {
   async playNext(start = this.upNext?.start ?? this.next) {
     if (!start) return;
     await this.endSession();
+    if (this.stopped) return;
     this.start = start;
     this.upNext = undefined;
     this.next = undefined;

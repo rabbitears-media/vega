@@ -929,6 +929,69 @@ test('the details’ Watch Together keeps the player in step: its end closes it 
   expect(listeners.size).toBe(0);
 });
 
+/** A hold that records the ids it keeps until released. */
+function holds() {
+  const held: string[] = [];
+  const hold = (id: string) => {
+    held.push(id);
+    return () => {
+      held.splice(held.indexOf(id), 1);
+    };
+  };
+  return {held, hold};
+}
+
+test('closed while it reads the Watch Together it joins, the player starts and holds nothing', async () => {
+  const {held, hold} = holds();
+  const {server, c} = setup({together: uid(90)}, {}, {hold});
+  let answer!: () => void;
+  server.on(
+    `GET /watch-together/${uid(90)}`,
+    () => new Promise((r) => (answer = () => r({body: together()}))),
+  );
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  const opened = c.open();
+  await settle();
+  await c.close();
+  answer();
+  await opened;
+  await settle();
+  expect(held).toEqual([]);
+  expect(server.paths('GET')).not.toContain('/events');
+  expect(server.paths('POST')).toEqual([]);
+});
+
+test('closed while Next ends the session before it, the player starts nothing more', async () => {
+  const {held, hold} = holds();
+  const {server, c} = setup({}, {}, {hold});
+  server.queue(
+    'POST /playback/sessions',
+    {status: 201, body: stream(201)},
+    {status: 201, body: stream(202)},
+  );
+  server.on('DELETE /playback/sessions/' + uid(202), () => ({status: 204}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'movie', title: 'Movie 12'},
+  }));
+  let ended!: () => void;
+  server.on(
+    'DELETE /playback/sessions/' + uid(201),
+    () => new Promise((r) => (ended = () => r({status: 204}))),
+  );
+  await c.open();
+  await settle();
+  expect(c.next?.itemId).toBe(uid(12));
+  const next = c.playNext();
+  await settle();
+  await c.close();
+  ended();
+  await next;
+  await settle();
+  expect(c.phase).toBe('closed');
+  expect(held).toEqual([]);
+  expect(server.paths('POST')).toEqual(['/playback/sessions']);
+});
+
 // Handoff -----------------------------------------------------------------
 
 const there = {
