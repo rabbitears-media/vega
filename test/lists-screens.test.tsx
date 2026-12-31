@@ -166,6 +166,20 @@ test('a playlist plays from the server’s place, which is past a row finished s
   ]);
 }, 60000);
 
+test('a playlist draws from the replica’s place while the server’s is still unanswered', async () => {
+  await poke(replica, (db) =>
+    db.run(
+      `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(
+        21,
+      )}, 0, 1, 1)`,
+    ),
+  );
+  server.on(`GET /profiles/${uid(1)}/playlists/${uid(31)}/progress`, () => new Promise(() => {}));
+  show(<Playlist params={{id: uid(31)}} />);
+  expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
+  expect(screen.getByLabelText('Resume')).toBeTruthy();
+}, 60000);
+
 // Antenna is 45 minutes in, Bunny unwatched, and Saga (entry 43) has Pilot watched and Second not.
 test('Play/Pause on a video playlist row plays the playlist from it, resuming its title in progress', async () => {
   show(<Playlist params={{id: uid(31)}} />);

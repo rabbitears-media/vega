@@ -3,7 +3,7 @@
 // profile's place in it and marks the row that place is on; a show or album
 // is one row, played through the server's play order.
 import {permute} from '@rabbit-ears/core/shuffle';
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {
   PlaylistWrites,
@@ -12,9 +12,11 @@ import {
   playlistPlace,
   readEntries,
   readFavorite,
+  readPlace,
   readPlayOrder,
   readPlaylist,
   summary,
+  type Place,
   type EntryRow,
 } from '../../../app/lists';
 import {playRoute, toggled} from '../../../app/watch';
@@ -53,8 +55,7 @@ export function PlaylistScreen({params}: {params: Params}) {
       const place =
         playlist.kind === 'music'
           ? undefined
-          : await playlistPlace(
-              model.api,
+          : await readPlace(
               replica,
               profileId,
               id,
@@ -75,9 +76,23 @@ export function PlaylistScreen({params}: {params: Params}) {
       },
     },
   );
+  // The server's place, drawn over the replica's once it answers; the last answer stands meanwhile.
+  const [served, setServed] = useState<{place: Place | undefined}>();
+  useEffect(() => {
+    if (!value || value.playlist.kind === 'music') return;
+    let live = true;
+    const ids = value.order.map((r) => r.itemId);
+    playlistPlace(model.api, model.session!.replica, model.profile!.id, id, ids)
+      .then((place) => live && setServed({place}))
+      .catch((e) => model.fail('lists.place', e));
+    return () => {
+      live = false;
+    };
+  }, [value, model, id]);
   if (value === undefined) return <Text style={styles.empty}>Loading…</Text>;
   if (value === null) return <Text style={styles.empty}>This playlist isn’t available.</Text>;
-  const {playlist, entries, order, place} = value;
+  const {playlist, entries, order} = value;
+  const place = served ? served.place : value.place;
   const music = playlist.kind === 'music';
   const profileId = model.profile!.id;
   const writes = new PlaylistWrites(model.session!.queue, model.session!.replica, profileId);
