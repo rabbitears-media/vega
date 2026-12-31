@@ -351,7 +351,7 @@ export async function readEntries(
         : containerStep({total: n, watched, started: Number(total?.started ?? 0) === 1});
       const videoMs = Number(r.video_ms ?? 0);
       const progress =
-        (kind === 'movie' || kind === 'episode') && step !== 100 && position && runtime
+        (kind === 'movie' || kind === 'episode') && position && runtime
           ? Math.min(1, position / runtime)
           : kind === 'video' && position > 0 && videoMs > 0
           ? Math.min(1, position / videoMs)

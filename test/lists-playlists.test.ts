@@ -134,6 +134,14 @@ test('entries read in rank order with their titles, sublines and marks', async (
   expect(entries[2]).toMatchObject({itemCount: 2});
 });
 
+test('a rewatched entry draws its bar from the place it is at, as tvOS does', async () => {
+  await poke(replica, (db) =>
+    db.run(`UPDATE watch_state SET watched = 1 WHERE item_id = ${sqlId(21)}`),
+  );
+  const [antenna] = await readEntries(replica, uid(1), uid(31));
+  expect([antenna.step, antenna.progress]).toEqual([100, 0.5]);
+});
+
 test('entry rows read as tvOS draws them: own titles, edition names, sublines and bars', async () => {
   const MIN = 60000;
   await poke(replica, async (db) => {
