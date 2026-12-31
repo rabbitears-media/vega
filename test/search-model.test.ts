@@ -2,6 +2,7 @@
 // replica is the server's seeded fixture: movies 1-9, shows Tots (10) and Teen
 // (14), and Tots' episodes (12, 13). The server may name what the replica
 // lacks (200).
+import {API_BASE, createApi} from '@rabbit-ears/core';
 import {SearchModel, type Hit} from '../src/app/search';
 import type {Db} from '../src/sync/db';
 import {FakeServer, BASE} from './support/fake-server';
@@ -241,6 +242,72 @@ test('an answer that comes after a newer question is dropped', async () => {
   release();
   await first;
   expect(titles(s.hits.movies)).toEqual(['new']);
+});
+
+test('an answer that lands while newer text waits out the pause is dropped unread', async () => {
+  let release: () => void = () => {};
+  const slow = new Promise<void>((r) => (release = r));
+  server.on('GET /search', async (url) => {
+    const q = url.searchParams.get('q')!;
+    if (q === 'old') await slow;
+    return {body: {...EMPTY, movies: [item(q === 'old' ? 3 : 2, 'movie', q)]}};
+  });
+  const replica = seeded();
+  const s = await model({delay: 30}, replica);
+  const first = s.type('old');
+  await new Promise((r) => setTimeout(r, 80));
+  const second = s.type('new');
+  const reads = jest.spyOn(await replica, 'read');
+  const keeps = jest.spyOn(await replica, 'keep');
+  release();
+  await first;
+  expect(reads).not.toHaveBeenCalled();
+  expect(keeps).not.toHaveBeenCalled();
+  expect(s.answered).toBe(false);
+  await second;
+  expect(titles(s.hits.movies)).toEqual(['new']);
+});
+
+test('typing aborts the request in flight', async () => {
+  let release: () => void = () => {};
+  const slow = new Promise<void>((r) => (release = r));
+  server.on('GET /search', async (url) => {
+    if (url.searchParams.get('q') === 'old') await slow;
+    return {body: EMPTY};
+  });
+  const signals: AbortSignal[] = [];
+  const api = createApi({
+    baseUrl: BASE + API_BASE,
+    fetch: (req) => {
+      signals.push(req.signal);
+      return server.fetch(req);
+    },
+  });
+  const s = new SearchModel({api, replica: await seeded(), base: BASE, profileId: ADA, delay: 30});
+  const first = s.type('old');
+  await new Promise((r) => setTimeout(r, 80));
+  expect(signals.map((x) => x.aborted)).toEqual([false]);
+  const second = s.type('new');
+  expect(signals[0].aborted).toBe(true);
+  release();
+  await first;
+  await second;
+  expect(signals.map((x) => x.aborted)).toEqual([true, false]);
+});
+
+test('typing tells its listeners nothing until the answer or a blank clears', async () => {
+  server.queue('GET /search', {body: EMPTY});
+  const s = await model({delay: 30});
+  const heard = jest.fn();
+  s.subscribe(heard);
+  s.type('a');
+  s.type('ab');
+  expect(heard).not.toHaveBeenCalled();
+  await s.type('abc');
+  const answered = heard.mock.calls.length;
+  expect(answered).toBeGreaterThan(0);
+  await s.type('  ');
+  expect(heard.mock.calls.length).toBe(answered + 1);
 });
 
 test('the last answer is kept for the profile and comes back with the screen', async () => {

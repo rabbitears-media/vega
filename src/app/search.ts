@@ -84,6 +84,7 @@ export class SearchModel {
   error: string | undefined;
   private runs = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private request: AbortController | undefined;
   private release: (() => void) | undefined;
   private listeners = new Set<() => void>();
 
@@ -107,16 +108,15 @@ export class SearchModel {
   type(text: string): Promise<void> {
     this.query = text;
     this.cancel();
+    this.runs++;
     const q = text.trim().slice(0, QUERY_MAX);
     if (!q) {
-      this.runs++;
       this.show(undefined, new Map());
       this.error = undefined;
       this.searching = false;
       this.changed();
       return Promise.resolve();
     }
-    this.changed();
     return new Promise((resolve) => {
       this.release = resolve;
       this.timer = setTimeout(() => {
@@ -165,6 +165,7 @@ export class SearchModel {
     clearTimeout(this.timer);
     this.release?.();
     this.release = undefined;
+    this.request?.abort();
   }
 
   private async run(q: string) {
@@ -172,9 +173,12 @@ export class SearchModel {
     this.searching = true;
     this.error = undefined;
     this.changed();
+    const request = (this.request = new AbortController());
     let found: Result;
     try {
-      found = await ok(this.o.api.GET('/search', {params: {query: {q, limit: LIMIT}}}));
+      found = await ok(
+        this.o.api.GET('/search', {params: {query: {q, limit: LIMIT}}, signal: request.signal}),
+      );
     } catch {
       if (mine !== this.runs) return;
       const kept = await this.kept();
@@ -186,6 +190,7 @@ export class SearchModel {
       this.changed();
       return;
     }
+    if (mine !== this.runs) return;
     const {result, marks} = await this.local(found);
     if (mine !== this.runs) return;
     this.show(result, marks);
