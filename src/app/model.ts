@@ -44,7 +44,8 @@ export type Phase =
   | {kind: 'sign-in'; found: Found}
   /** A password sign-in of an adult in several households: which one this device is in. */
   | {kind: 'household'; households: Schemas['HouseholdChoice'][]}
-  | {kind: 'who'}
+  /** pin: at launch, the remembered PIN profile, whose PIN pad opens first. */
+  | {kind: 'who'; pin?: Profile}
   | {kind: 'browsing'}
   /** The server answered the launch with what this build can't use; the sign-in is kept. */
   | {kind: 'mismatched'; mismatch: Mismatch};
@@ -154,7 +155,7 @@ export class AppModel {
     this.connect(base, token);
     if (me) this.me = JSON.parse(me);
     await this.openSession();
-    await this.who();
+    await this.who(true);
     await this.refreshMe();
   }
 
@@ -202,7 +203,7 @@ export class AppModel {
   async retry() {
     this.go({kind: 'starting'});
     await this.refreshMe();
-    if (this.phase.kind === 'starting') await this.who();
+    if (this.phase.kind === 'starting') await this.who(true);
   }
 
   /** Keeps the device's token and household, and opens Who's watching. */
@@ -232,10 +233,11 @@ export class AppModel {
   /**
    * Continues as the remembered profile, else Who's watching. A PIN profile
    * continues only while the device stayed unlocked on it, since the server
-   * unlocks one only with its PIN.
+   * unlocks one only with its PIN; a launch asks for that PIN at once.
    */
-  private async who() {
-    const p = new ProfileMemory(this.o.storage).resume(this.profiles);
+  private async who(launch = false) {
+    const memory = new ProfileMemory(this.o.storage);
+    const p = memory.resume(this.profiles);
     const unlocked = !!p && this.me?.activeProfileId === p.id && !this.me?.locked;
     if (p && (!p.hasPin || unlocked)) {
       try {
@@ -244,7 +246,8 @@ export class AppModel {
         this.o.reporter.report('launch.resume', e);
       }
     }
-    this.go({kind: 'who'});
+    const remembered = launch ? memory.remembered(this.profiles) : undefined;
+    this.go({kind: 'who', pin: remembered?.hasPin ? remembered : undefined});
   }
 
   /**

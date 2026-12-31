@@ -35,7 +35,9 @@ const LOCKED = 'Too many tries. Try again in 15 minutes.';
 export function WhoScreen() {
   const model = useModel();
   const serverName = useServerName();
-  const [pinFor, setPinFor] = useState<Profile>();
+  const [pinFor, setPinFor] = useState(() =>
+    model.phase.kind === 'who' ? model.phase.pin : undefined,
+  );
   const [error, setError] = useState<string>();
   useReady(!pinFor && model.profiles.length > 0 && 'who');
   const closePad = useCallback(() => {

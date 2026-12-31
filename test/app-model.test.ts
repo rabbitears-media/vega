@@ -224,7 +224,7 @@ test('a PIN profile continues without its PIN only while skipped and the device 
   storage.set('me', JSON.stringify(mine));
   const asking = model();
   await asking.start();
-  expect(asking.phase).toEqual({kind: 'who'});
+  expect(asking.phase).toEqual({kind: 'who', pin: kit});
 
   memory.skipPin = true;
   const skipping = model();
@@ -237,7 +237,33 @@ test('a PIN profile continues without its PIN only while skipped and the device 
   storage.set('me', JSON.stringify(mine));
   const locked = model();
   await locked.start();
-  expect(locked.phase).toEqual({kind: 'who'});
+  expect(locked.phase).toEqual({kind: 'who', pin: kit});
+});
+
+test('only a launch opens on the remembered PIN profile’s pad, as Apple’s does', async () => {
+  const memory = new ProfileMemory(storage);
+  memory.remember = true;
+  memory.lastProfile = uid(2);
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  expect(m.phase).toEqual({kind: 'who'});
+  expect(m.phase).not.toHaveProperty('pin', kit);
+  server.on('POST /me/lock', () => ({status: 204}));
+  await m.choose(kit as never, '1234');
+  await m.switchProfile();
+  expect(m.phase).not.toHaveProperty('pin', kit);
+
+  memory.lastProfile = uid(1);
+  storage.set('me', JSON.stringify(me({locked: true})));
+  const plain = model();
+  await plain.start();
+  expect(plain.phase).toEqual({kind: 'browsing'});
+
+  memory.remember = false;
+  memory.lastProfile = uid(2);
+  const forgetting = model();
+  await forgetting.start();
+  expect(forgetting.phase).not.toHaveProperty('pin', kit);
 });
 
 /**

@@ -70,7 +70,12 @@ test('the server, unencrypted and who’s watching screens mark themselves', () 
   );
   expect(takeMarkers()).toEqual(['unencrypted']);
   const profiles = [{id: uid(1), name: 'Avery'}];
-  render(withModel({profiles, me: undefined} as unknown as Partial<AppModel>, <WhoScreen />));
+  render(
+    withModel(
+      {phase: {kind: 'who'}, profiles, me: undefined} as unknown as Partial<AppModel>,
+      <WhoScreen />,
+    ),
+  );
   expect(takeMarkers()).toEqual(['who']);
 });
 

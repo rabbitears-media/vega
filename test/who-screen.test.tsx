@@ -22,6 +22,7 @@ function mount(
 ) {
   const model = {
     subscribe: () => () => {},
+    phase: {kind: 'who'},
     profiles: [avery, sam],
     me: me ?? undefined,
     choose: jest.fn(async () => {}),
@@ -163,4 +164,11 @@ test('once the server locks the PIN, the keys send nothing more', async () => {
   await screen.findByText('Too many tries. Try again in 15 minutes.');
   typePin('5678');
   expect(choose).toHaveBeenCalledTimes(1);
+});
+
+test('a launch that remembers a PIN profile opens on its pad, and Back leaves it for the faces', () => {
+  mount({phase: {kind: 'who', pin: avery}});
+  expect(screen.getByText('Enter Avery’s PIN')).toBeTruthy();
+  act(() => pressBack());
+  expect(screen.getByText('Who’s watching?')).toBeTruthy();
 });

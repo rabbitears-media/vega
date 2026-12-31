@@ -313,14 +313,17 @@ export class ProfileMemory {
     for (const key of ['remember', 'skip-pin', 'last-profile']) this.storage.set(key);
   }
 
+  /** The last profile used, when remembering and it is still in the household. */
+  remembered(profiles: Profile[]): Profile | undefined {
+    return this.remember ? profiles.find((x) => x.id === this.lastProfile) : undefined;
+  }
+
   /**
-   * The profile a launch continues as, when remembering and it is still in
-   * the household; one with a PIN only when its PIN is skipped. Else Who's
-   * watching shows.
+   * The profile a launch continues as: the remembered one, with a PIN only
+   * when its PIN is skipped. Else Who's watching shows.
    */
   resume(profiles: Profile[]): Profile | undefined {
-    if (!this.remember) return undefined;
-    const p = profiles.find((x) => x.id === this.lastProfile);
+    const p = this.remembered(profiles);
     return p && (!p.hasPin || this.skipPin) ? p : undefined;
   }
 }
