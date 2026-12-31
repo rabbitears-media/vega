@@ -583,6 +583,18 @@ test('the banner asks on following, then only on a Watch Together event or a res
   expect([lists().length, polls()]).toEqual([3, stopped]);
 });
 
+test('the banner follows only Watch Together events on a server that lists events-exact-kinds', async () => {
+  server.on('GET /watch-together', () => ({body: {items: []}}));
+  server.on('GET /health', () => ({body: {status: 'ok', features: ['events-exact-kinds']}}));
+  eventStream();
+  const stop = banner().follow();
+  await jest.advanceTimersByTimeAsync(0);
+  const ask = server.sent.find((s) => s.path === '/events');
+  expect(ask?.query.getAll('kinds')).toEqual(['watch_together']);
+  expect(ask?.query.get('exact')).toBe('true');
+  stop();
+});
+
 test('dismissing a banner moves to the next, and none left hides it', async () => {
   server.on('GET /watch-together', () => ({
     body: {

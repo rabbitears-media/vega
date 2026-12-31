@@ -4,7 +4,7 @@
 // model keeps the lobby: who is here, joining and leaving, and the start.
 import {WATCH_TOGETHER} from '@rabbit-ears/core/copy';
 import {ApiError, ok, type Api} from '@rabbit-ears/core';
-import {follow as followLive, type LiveEvent} from '@rabbit-ears/core/live';
+import type {LiveEvent} from '@rabbit-ears/core/live';
 import {
   join,
   listed,
@@ -18,6 +18,7 @@ import {
   type Port,
   type Together,
 } from '@rabbit-ears/core/together';
+import {followKinds} from './features';
 import {WATCH_TOGETHER_KINDS, WATCH_TOGETHER_STATUSES, known} from './known';
 
 export type {Member, Port, Together};
@@ -431,7 +432,7 @@ function listen(api: Api, listener: (events: LiveEvent[]) => void): () => void {
   const shared = follows.get(api) ?? {listeners: new Set()};
   follows.set(api, shared);
   shared.listeners.add(listener);
-  shared.stop ??= followLive(api, {
+  shared.stop ??= followKinds(api, ['watch_together'], {
     onEvents: (events) => shared.listeners.forEach((l) => l(events)),
   });
   return () => {
