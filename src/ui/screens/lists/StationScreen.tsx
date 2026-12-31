@@ -16,7 +16,7 @@ import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import {readStations} from '../../../app/lists-stations';
 import {Button, FocusRow} from '../../focus';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import type {Params} from '../../routes';
 import {colors, gutter, type, sheet} from '../../theme';
 import {Art, StationIdentity} from './art';
@@ -26,7 +26,7 @@ import {useLive} from './use-live';
 const TICK_MS = 5000;
 
 export function StationScreen({params}: {params: Params}) {
-  const model = useModel();
+  const model = useSessionModel();
   const id = params.id;
   const {value, reload} = useLive(
     model,

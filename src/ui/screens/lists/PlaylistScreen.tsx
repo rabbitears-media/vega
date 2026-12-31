@@ -21,7 +21,7 @@ import {playRoute, toggled} from '../../../app/watch';
 import {Button, Focusable, FocusRow} from '../../focus';
 import {Icon} from '../../icon';
 import {StarButton, WatchedButton} from '../../controls';
-import {useModel, useStaticModel} from '../../model-context';
+import {useSessionModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
@@ -35,7 +35,7 @@ import {Art, px} from './art';
 import {useLive} from './use-live';
 
 export function PlaylistScreen({params}: {params: Params}) {
-  const model = useModel();
+  const model = useSessionModel();
   const nav = useNav();
   const id = params.id;
   const marks = useMarks();

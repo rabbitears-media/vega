@@ -12,7 +12,7 @@ import {Collection, Detail, Person} from '../src/ui/screens/detail';
 import {Album, Artist, Music} from '../src/ui/screens/music';
 import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {Library, Search} from '../src/ui/screens/library';
-import {PlaylistTiles, StationTiles} from '../src/ui/screens/lists';
+import {Occasion, Playlist, PlaylistTiles, Station, StationTiles} from '../src/ui/screens/lists';
 import {household} from './lists-support';
 import {world} from './detail-world';
 import {musicReplica} from './music-support';
@@ -167,6 +167,47 @@ test('a notice or a replaced profile object draws no tab screen or list tile aga
     await screen.findByLabelText('Search', {}, wait);
     await screen.findByText('weekend', {}, wait);
   });
+  expect(drawn).toEqual({});
+});
+
+test('a notice draws no pushed list screen again', async () => {
+  const replica = await fixture.v1(async (db) => {
+    await household(db);
+    await db.run(
+      'INSERT INTO station(id, account_id, playlist_id, name, shuffled, visibility, timing, owner_id, ' +
+        `created_at, modified_at) VALUES (${sqlId(51)}, ${sqlId(1)}, ${sqlId(31)}, ` +
+        "'Movie night', 0, 'private', 'hour', " +
+        `${sqlId(1)}, 0, 0)`,
+    );
+    await db.run(
+      'INSERT INTO station_program(id, station_id, item_id, edition_id, entry_id, loop, position, ' +
+        `starts_at, ends_at) VALUES (${sqlId(71)}, ${sqlId(51)}, ${sqlId(21)}, ${sqlId(521)}, ` +
+        `${sqlId(41)}, 0, 0, ?, ?)`,
+      [Date.now() - 600000, Date.now() + 3600000],
+    );
+    await db.run(
+      `INSERT INTO occasion(id, name, color1, color2, color3, days_before, days_after) VALUES (${sqlId(
+        81,
+      )}, 'Halloween', '#FF7518', '#2B1B3D', '#000000', 7, 1)`,
+    );
+    await db.run(`INSERT INTO occasion_item VALUES (${sqlId(81)}, ${sqlId(21)})`);
+  });
+  replica.profile = uid(1);
+  const {model, changed} = over(replica, new FakeServer());
+  const drawn = await noticed(
+    model,
+    changed,
+    {
+      playlist: <Playlist params={{id: uid(31)}} />,
+      occasion: <Occasion params={{id: uid(81)}} />,
+      station: <Station params={{id: uid(51)}} />,
+    },
+    async () => {
+      await screen.findAllByText('weekend', {}, wait);
+      await screen.findByText('Halloween', {}, wait);
+      await screen.findByText('Watch now', {}, wait);
+    },
+  );
   expect(drawn).toEqual({});
 });
 

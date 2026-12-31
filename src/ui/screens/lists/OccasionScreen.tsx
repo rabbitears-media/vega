@@ -3,7 +3,7 @@
 import React, {useState} from 'react';
 import {FlatList, Text, View} from 'react-native';
 import {readOccasion, readOccasionTitles} from '../../../app/lists';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {usePlayKey} from '../../play-key';
 import type {Params} from '../../routes';
@@ -16,7 +16,7 @@ const PAGE = 200;
 const COLUMNS = 6;
 
 export function OccasionScreen({params}: {params: Params}) {
-  const model = useModel();
+  const model = useSessionModel();
   const nav = useNav();
   const plays = usePlayKey();
   const id = params.id;
