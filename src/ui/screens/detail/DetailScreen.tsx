@@ -344,7 +344,7 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   const sections = moreMenu({
     subject: item.kind as Subject,
     adult,
-    inProgress: inProgress(state),
+    inProgress: inProgress(state) && !synced,
     audience: holder?.audience,
     watchTogether: together?.canOpen,
   });

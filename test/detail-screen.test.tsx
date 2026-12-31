@@ -263,6 +263,43 @@ test('while in a started Watch Together, Play plays together and the Edition and
   });
 }, 30000);
 
+test('More offers Start over on a title in progress', async () => {
+  await open(23);
+  fireEvent.press(await screen.findByLabelText('More', {}, {timeout: 10000}));
+  await screen.findByLabelText('Start over');
+}, 30000);
+
+// Start over plays alone, which leaves the session the others are in.
+test('while in a started Watch Together, More does not offer Start over', async () => {
+  const server = new FakeServer();
+  const at = '2026-12-14T10:00:00Z';
+  const wt = {
+    id: uid(90),
+    itemId: uid(23),
+    kind: 'episode',
+    title: 'Burn',
+    status: 'open',
+    started: true,
+    members: [
+      {accountId: uid(1), name: 'Avery', thisDevice: true, joinedAt: at},
+      {accountId: uid(2), name: 'Helga', joinedAt: at},
+    ],
+    playing: false,
+    positionMs: 0,
+    effectivePositionMs: 0,
+    version: 2,
+    serverTimeMs: Date.now(),
+    effectiveAtMs: Date.now(),
+  };
+  server.on('GET /watch-together', () => ({body: {items: [wt]}}));
+  server.on(`GET /watch-together/${uid(90)}`, () => new Promise(() => {}));
+  await open(23, server);
+  await screen.findByLabelText('Play together', {}, {timeout: 10000});
+  fireEvent.press(screen.getByLabelText('More'));
+  await screen.findByLabelText('Add to playlist');
+  expect(screen.queryByLabelText('Start over')).toBeNull();
+}, 30000);
+
 test('a title the replica lacks says Not available, not Loading', async () => {
   await open(999);
   await until(() => screen.getByText('Not available'));
