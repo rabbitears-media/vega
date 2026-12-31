@@ -1,6 +1,11 @@
 // Avery (1) opens Watch Together on a title (20); Helga (2) and Jason (3) are
 // other profiles the server lets Avery see, and it names no one else.
-import {TogetherBannerModel, TogetherModel, type Together} from '../src/app/together';
+import {
+  TogetherBannerModel,
+  TogetherModel,
+  stillWatching,
+  type Together,
+} from '../src/app/together';
 import {PLATFORM} from '../src/app/link';
 import {FakeServer, quietEvents} from './support/fake-server';
 import {uid} from './support/fixture';
@@ -140,7 +145,7 @@ test('opening one makes a lobby of one, which is Watch Together alone', async ()
   await t.open();
   expect(server.sent[0].body).toEqual({itemId: uid(20)});
   expect(t.syncLabel).toBe('Watch Together');
-  expect(t.stillWatching).toBeUndefined();
+  expect(stillWatching(t.current!, uid(1))).toBeUndefined();
 });
 
 test('a refused action shows the server’s words and changes nothing', async () => {
@@ -262,7 +267,7 @@ test('what the player says while others watch', async () => {
   }));
   const t = model();
   await t.open();
-  expect(t.stillWatching).toBe('Helga and Jason are still watching Dune.');
+  expect(stillWatching(t.current!, uid(1))).toBe('Helga and Jason are still watching Dune.');
   expect(t.pausedNotice).toBe('Helga paused');
 });
 

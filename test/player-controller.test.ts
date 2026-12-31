@@ -665,6 +665,35 @@ test('Back in a Watch Together stops the player before leaving it', async () => 
   await closed;
 });
 
+test('Back in a Watch Together names every other member in it, present or not, as Apple TV does', async () => {
+  const wt = together({
+    playing: false,
+    title: 'Dune',
+    members: [
+      {accountId: uid(1), name: 'Avery', thisDevice: true, present: true},
+      {accountId: uid(2), name: 'Helga', present: false},
+      {accountId: uid(3), name: 'Jason', present: true},
+    ],
+  });
+  const shared = {
+    current: wt as never,
+    ending: undefined,
+    attach: () => ({local() {}, ready() {}, stop() {}} as never),
+    detach() {},
+    leave: async () => {},
+    endForAll: async () => {},
+    subscribe: () => () => {},
+  };
+  const {server, c} = setup({together: uid(90)}, {}, {shared});
+  server.on(`GET /watch-together/${uid(90)}`, () => ({body: wt}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  await c.open();
+  await settle();
+  expect(c.stillWatching).toBe('Helga and Jason are still watching Dune.');
+  await c.close();
+  expect(c.stillWatching).toBeUndefined();
+});
+
 test('closed while the stream loads, a Watch Together starts no report, clock or sync', async () => {
   jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']});
   const ports: unknown[] = [];

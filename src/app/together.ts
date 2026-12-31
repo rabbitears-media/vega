@@ -25,6 +25,14 @@ export type {Member, Port, Together};
 const isOpen = (wt: Together) => wt.status !== 'ended';
 const inIt = (wt: Together, me: string) => wt.members.some((m) => mine(m, me));
 
+/** What closing the player says while others watch on; nothing alone, which closes without asking. */
+export function stillWatching(wt: Together, me: string): string | undefined {
+  const names = others(wt, me);
+  return names.length
+    ? `${listed(names)} ${names.length === 1 ? 'is' : 'are'} still watching ${wt.title}.`
+    : undefined;
+}
+
 /** The wait before a list that failed is asked again. */
 const POLL_MS = 5000;
 /** A viewer that closes and comes back within this keeps its place, as a player rebuilt in place does. */
@@ -119,16 +127,6 @@ export class TogetherModel {
   /** What a screen draws of the invite, by value. */
   private get offer(): string {
     return `${this.canOpen} ${this.joinLabel}`;
-  }
-
-  /** What closing the player says while others watch on; nothing alone, which closes without asking. */
-  get stillWatching(): string | undefined {
-    const names = this.others;
-    return this.current && names.length
-      ? `${listed(names)} ${names.length === 1 ? 'is' : 'are'} still watching ${
-          this.current.title
-        }.`
-      : undefined;
   }
 
   /** "Helga paused", while another member's pause holds. */

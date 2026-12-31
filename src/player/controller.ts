@@ -32,6 +32,7 @@ import {
   type Port,
   type Together,
 } from '@rabbit-ears/core/together';
+import {stillWatching} from '../app/together';
 import {network, snapshot, type Env} from './capabilities';
 import {cueAt, parseCues, type Cue} from './cues';
 import type {Output, OutputState} from './player';
@@ -317,9 +318,7 @@ export class PlayerController {
   /** What closing says while others watch together; undefined closes at once. */
   get stillWatching(): string | undefined {
     const wt = this.together;
-    if (!wt || this.stopped) return undefined;
-    const others = wt.members.filter((m) => m.present && !m.thisDevice);
-    return others.length ? `${others.map((m) => m.name).join(', ')} still watching` : undefined;
+    return wt && !this.stopped ? stillWatching(wt, this.o.profile.id) : undefined;
   }
 
   /** Back out: ends the session at its position and releases the player. */
