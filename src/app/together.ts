@@ -34,6 +34,12 @@ export function stillWatching(wt: Together, me: string): string | undefined {
     : undefined;
 }
 
+/** "In sync with Helga and Jason", or "Watch Together" alone in it. */
+export function syncLabelFor(wt: Together, me: string): string {
+  const names = others(wt, me);
+  return names.length ? `In sync with ${listed(names)}` : WATCH_TOGETHER;
+}
+
 /** The wait before a list that failed is asked again. */
 const POLL_MS = 5000;
 /** A viewer that closes and comes back within this keeps its place, as a player rebuilt in place does. */
@@ -97,8 +103,7 @@ export class TogetherModel {
 
   /** "In sync with Helga and Jason", or "Watch Together" alone in it. */
   get syncLabel(): string | undefined {
-    if (!this.current) return undefined;
-    return this.others.length ? `In sync with ${listed(this.others)}` : WATCH_TOGETHER;
+    return this.current && syncLabelFor(this.current, this.o.profileId);
   }
 
   /** "Watch Together · 3 here", over the lobby. */

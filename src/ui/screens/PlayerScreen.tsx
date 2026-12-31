@@ -18,13 +18,14 @@ import React, {
 import {Text, View} from 'react-native';
 import {savePreferences} from '../../app/account';
 import {takeHandoff} from '../../app/lists-stations';
+import {syncLabelFor} from '../../app/together';
 import {PlayerController, type Params} from '../../player/controller';
 import {HOLD_MS, SCAN_MS, chapterAt, chapterLine, previewFrame, scanStep} from '../../player/scrub';
 import {W3cOutput, vegaEnv} from '../../player/w3c';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
 import {useBack} from './account/parts';
-import {LeaveDialog, MemberNotice, WaitingCard, useTogether} from './account/together';
+import {LeaveDialog, MemberNotice, SyncChip, WaitingCard, useTogether} from './account/together';
 import {UpNextCard} from './detail/UpNextCard';
 import {useMusicPlayer} from './music/context';
 import {
@@ -307,6 +308,7 @@ export function PlayerScreen({params}: {params: Params}) {
                     <Text style={styles.title} numberOfLines={1}>
                       {c.title}
                     </Text>
+                    {c.together ? <SyncChip text={syncLabelFor(c.together, profile!.id)} /> : null}
                     {output.paused() ? <Tag text="Paused" /> : null}
                   </View>
                   {c.line && !strip ? (

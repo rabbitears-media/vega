@@ -144,7 +144,7 @@ function Lobby({together: t}: {together: TogetherModel}) {
   );
 }
 
-function SyncChip({text}: {text: string}) {
+export function SyncChip({text}: {text: string}) {
   return (
     <View style={styles.chip} aria-label={text}>
       <Icon name="users" size={36} color={colors.ok} />

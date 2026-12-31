@@ -392,6 +392,63 @@ test('a title playing on another device asks first, and Move here plays it here 
   ).toMatchObject({positionMs: 2_472_000});
 });
 
+test('in a Watch Together the title row says whom the player is in sync with', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  const member = (n: number, name: string, thisDevice: boolean) => ({
+    accountId: uid(n),
+    name,
+    thisDevice,
+    present: true,
+    joinedAt: '2026-12-14T10:00:00Z',
+  });
+  const wt = {
+    id: uid(90),
+    itemId: uid(11),
+    status: 'started',
+    started: true,
+    members: [member(1, 'Avery', true), member(2, 'Helga', false)],
+    playing: false,
+    positionMs: 0,
+    effectivePositionMs: 0,
+    version: 3,
+    serverTimeMs: Date.now(),
+    effectiveAtMs: Date.now(),
+  };
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  server.on('GET /playback/sessions', () => ({
+    body: {items: [{id: uid(301), deviceName: 'Living Room', thisDevice: false, positionMs: 0}]},
+  }));
+  server.on('POST /watch-together', () => ({status: 201, body: wt}));
+  server.on(`GET /watch-together/${uid(90)}`, () => ({body: wt}));
+  server.on(`PUT /watch-together/${uid(90)}/readiness`, () => ({status: 204}));
+  server.on(`DELETE /watch-together/${uid(90)}`, () => ({status: 204}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: []}}));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  const view = render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Push params={{id: uid(11)}} />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  fireEvent.press(await screen.findByRole('button', {name: 'Watch Together'}, {timeout: 10000}));
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  expect(screen.getByLabelText('In sync with Helga')).toBeTruthy();
+  view.unmount();
+  await act(settle);
+}, 30000);
+
 test('in a segment Skip Intro or Skip Credits shows over the bar’s end, takes focus over hidden controls, and skips', async () => {
   outputs.length = 0;
   const server = new FakeServer();
