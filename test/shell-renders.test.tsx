@@ -9,7 +9,7 @@ import type {AppModel} from '../src/app/model';
 import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav, useStack, type Route} from '../src/ui/nav';
 import {Shell, Stack, useLibraryKinds} from '../src/ui/Shell';
-import {BASE, FakeServer} from './support/fake-server';
+import {BASE, FakeServer, quietEvents} from './support/fake-server';
 import {PLATFORM} from '../src/app/link';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {Visibility, shown} from './support/shown';
@@ -423,4 +423,24 @@ test('the shown page of a title also kept under it still hears its Watch Togethe
     }),
   );
   expect(await screen.findByLabelText('Join Helga', {}, wait)).toBeTruthy();
+});
+
+test('after Back, a start heard opens the player from the page it uncovers', async () => {
+  const server = new FakeServer().on('GET /events', quietEvents);
+  await draw(server);
+  const me = {...watching().members[0], accountId: uid(0x65), name: 'Ada', thisDevice: true};
+  const lobby = watching({members: [...watching().members, me]});
+  server.on('GET /watch-together', () => ({body: {items: [lobby]}}));
+  const reads: ((a: {body: unknown}) => void)[] = [];
+  server.on(`GET /watch-together/${uid(50)}`, () => new Promise((r) => reads.push(r)));
+  act(() => nav.push({name: 'detail', params: {id: uid(20)}}));
+  await waitFor(() => expect(reads.length).toBeGreaterThan(0), wait);
+  act(() => nav.push({name: 'detail', params: {id: uid(20)}}));
+  await screen.findByText('Watch Together · 2 here', {}, wait);
+  act(() => nav.pop());
+  expect(names()).toEqual(['detail']);
+  await act(async () =>
+    reads.forEach((r) => r({body: {...lobby, started: true, playing: true, version: 2}})),
+  );
+  await waitFor(() => expect(names()).toEqual(['detail', 'player']), wait);
 });

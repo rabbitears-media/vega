@@ -53,19 +53,23 @@ export function useTogether(itemId: string | undefined): TogetherModel | undefin
   return together;
 }
 
-/** The title's Watch Together on its details: a start heard while no player shows opens one at the shared place. */
+/**
+ * The title's Watch Together on its details: a start heard while no player shows opens one at the
+ * shared place, from the details shown, as another page of the title may be kept under them.
+ */
 export function useTogetherDetails(itemId: string): TogetherModel | undefined {
   const nav = useNav();
   const together = useTogether(itemId);
+  const shown = useContext(Shown);
   useEffect(() => {
-    if (!together) return;
+    if (!together || !shown) return;
     together.onStart = (positionMs) =>
       together.current &&
       nav.push(playRoute({id: itemId, positionMs, together: together.current.id}));
     return () => {
       together.onStart = undefined;
     };
-  }, [together, nav, itemId]);
+  }, [together, nav, itemId, shown]);
   return together;
 }
 
