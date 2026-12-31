@@ -358,8 +358,8 @@ export class PlayerController {
   private snap = (q?: Quality) => snapshot(this.o.env, q ?? this.quality);
 
   private async begin(start: ItemStart) {
-    // A new title keeps Auto or Original, never the last one's rung cap.
-    this.quality = qualityOf(this.pick);
+    // A new title starts on Auto, whatever was picked for the last one.
+    this.quality = AUTO;
     this.holdWatch(start);
     const s = new PlaybackSession(this.o.api, start);
     this.session = s;
@@ -965,8 +965,6 @@ export class PlayerController {
     this.listeners.forEach((l) => l());
   }
 }
-
-const qualityOf = (pick: Pick): Quality => (pick === 'auto' ? AUTO : {auto: false});
 
 const num = (s?: string) => (s === undefined || s === '' ? undefined : Number(s));
 

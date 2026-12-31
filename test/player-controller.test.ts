@@ -451,6 +451,34 @@ test('at the end Up next offers what the server named, and Play now plays it fro
   c.close();
 });
 
+test('the title Next plays after a quality pick is asked for Auto, as on Apple TV', async () => {
+  const {server, c} = setup({});
+  server.queue(
+    'POST /playback/sessions',
+    {status: 201, body: stream(201)},
+    {status: 201, body: stream(202)},
+  );
+  server.on(`GET /items/${uid(12)}`, () => ({body: item(12)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'movie', title: 'Movie 12'},
+  }));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(12)}`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/position`, () => ({status: 204}));
+  server.on(`PUT /playback/sessions/${uid(201)}/network`, () => ({
+    body: {action: 'continue', stream: stream(201)},
+  }));
+  await c.open();
+  await settle();
+  await c.selectQuality(1);
+  await c.playNext();
+  await settle();
+  const network = body(server, 'POST', '/playback/sessions')[1].snapshot.network;
+  expect(network.auto).toBe(true);
+  expect(network.maxBitrate).toBeUndefined();
+  expect(c.pick).toBe(0);
+  c.close();
+});
+
 test.each([
   [
     'a playlist',
