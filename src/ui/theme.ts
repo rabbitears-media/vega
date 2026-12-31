@@ -14,6 +14,8 @@ export const colors = {
   focus: '#f2f2f7',
   text: '#f2f2f7',
   secondary: '#c7c7cc',
+  /** Secondary text on a focused light fill. */
+  onLight: 'rgba(28,28,30,0.7)',
   dim: '#98989d',
   /** Goldenrod: the primary action, progress, and what costs the server work. */
   accent: '#f2b33d',

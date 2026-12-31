@@ -354,7 +354,7 @@ const styles = sheet({
   title: {color: colors.text, fontSize: 30, fontWeight: '500'},
   detail: {color: colors.dim, fontSize: 24, marginTop: 2},
   onLight: {color: colors.ground},
-  detailOnLight: {color: 'rgba(28,28,30,0.7)'},
+  detailOnLight: {color: colors.onLight},
   mark: {top: 4, right: 4, width: 24, height: 24, borderRadius: 12},
   bar: {
     position: 'absolute',

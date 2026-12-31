@@ -220,5 +220,5 @@ const styles = sheet({
   songTitle: {color: colors.text, fontSize: 30, fontWeight: '500'},
   songLine: {color: colors.dim, fontSize: 24},
   songLit: {color: colors.ground},
-  songLitLine: {color: 'rgba(28,28,30,0.7)'},
+  songLitLine: {color: colors.onLight},
 });

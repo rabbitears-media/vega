@@ -17,9 +17,6 @@ import {useReady} from '../../ready';
 /** A size given at 1920×1080, for a style written inline. */
 const px = (n: number) => (n * Dimensions.get('window').width) / 1920;
 
-/** Dark content's secondary text on a row's light focused fill. */
-export const LIT_DETAIL = 'rgba(28,28,30,0.7)';
-
 export function Art(p: {
   path?: string;
   size: number;
@@ -333,7 +330,7 @@ const styles = sheet({
   songTitle: {color: colors.text, fontSize: 30, fontWeight: '500'},
   playing: {color: colors.accent},
   rowFocusedText: {color: colors.ground},
-  litDetail: {color: LIT_DETAIL},
+  litDetail: {color: colors.onLight},
   time: {color: colors.dim, fontSize: 26, marginLeft: 32},
   chipBox: {alignItems: 'flex-end'},
   chip: {

@@ -7,14 +7,12 @@ import {Icon} from '../../icon';
 import {colors, type, sheet} from '../../theme';
 import {useBack} from '../account/parts';
 
-const LIT_DIM = 'rgba(28,28,30,0.7)';
-
 /** Content color: dark on a focused light fill, else [rest]. */
 export const ink = (focused: boolean, rest: string = colors.text) =>
   focused ? colors.ground : rest;
 
 /** Secondary content color, readable on the light fill too. */
-export const faint = (focused: boolean) => (focused ? LIT_DIM : colors.dim);
+export const faint = (focused: boolean) => (focused ? colors.onLight : colors.dim);
 
 export function Box({on}: {on: boolean}) {
   return (

@@ -296,7 +296,7 @@ export const layout = sheet({
   episodeText: {flex: 1, marginLeft: 24, justifyContent: 'center'},
   episodeTitle: {color: colors.text, fontSize: 34, fontWeight: '500'},
   episodeLine: {color: colors.dim, fontSize: 24},
-  episodeLineOn: {color: 'rgba(28,28,30,0.7)'},
+  episodeLineOn: {color: colors.onLight},
   episodeTextOn: {color: colors.ground},
 });
 

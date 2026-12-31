@@ -22,7 +22,7 @@ export function useBack(back: (() => void) | undefined) {
 
 /** The color of a row's secondary text: its rest color, or a tint of the dark content on a lit row. */
 export const detailColor = (lit: boolean, rest: string = colors.secondary) =>
-  lit ? 'rgba(28,28,30,0.7)' : rest;
+  lit ? colors.onLight : rest;
 
 /** A group's heading within a page. */
 export function Heading(p: {text: string}) {

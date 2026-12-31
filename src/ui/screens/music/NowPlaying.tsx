@@ -11,7 +11,7 @@ import {useNav} from '../../nav';
 import {colors, type, sheet} from '../../theme';
 import {useMusicPlayer, useMusicSelect} from './context';
 import {useCatalog, useFavorites} from './hooks';
-import {Art, BareButton, LIT_DETAIL} from './parts';
+import {Art, BareButton} from './parts';
 import {useReady} from '../../ready';
 import type {Song} from '../../../app/music';
 
@@ -363,5 +363,5 @@ const styles = sheet({
   length: {color: colors.secondary, fontSize: 30, marginLeft: 24},
   entryTitle: {flex: 1, color: colors.text, fontSize: 32, fontWeight: '600'},
   onFocus: {color: colors.ground},
-  litDetail: {color: LIT_DETAIL},
+  litDetail: {color: colors.onLight},
 });
