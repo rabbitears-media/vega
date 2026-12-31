@@ -238,10 +238,10 @@ export class AppModel {
   }
 
   /**
-   * A launch continues as the remembered profile, else Who's watching; a
-   * sign-in always shows it. A PIN profile continues only while the device
-   * stayed unlocked on it, since the server unlocks one only with its PIN; a
-   * launch asks for that PIN at once.
+   * A launch continues as the remembered profile, else Who's watching, which
+   * locks the device; a sign-in always shows it. A PIN profile continues only
+   * while the device stayed unlocked on it, since the server unlocks one only
+   * with its PIN; a launch asks for that PIN at once.
    */
   private async who(launch = false) {
     const memory = this.memory;
@@ -256,6 +256,7 @@ export class AppModel {
     }
     const remembered = launch ? memory.remembered(this.profiles) : undefined;
     this.go({kind: 'who', pin: remembered?.hasPin ? remembered : undefined});
+    if (!this.me?.locked) await this.lock();
   }
 
   /**
@@ -285,21 +286,30 @@ export class AppModel {
     this.go({kind: 'browsing'});
   }
 
-  /**
-   * Back to Who's watching, the device locked there. The queue goes first: a
-   * locked device's PIN profile changes are refused.
-   */
+  /** Back to Who's watching, the device locked there; it shows once the queue has gone. */
   async switchProfile() {
+    const locked = this.lock();
     await this.session?.lastFlush();
     this.profile = undefined;
     if (this.session) this.session.replica.profile = undefined;
     this.go({kind: 'who'});
-    await ok(this.api.POST('/me/lock'))
-      .then(() => {
-        // A profile picked meanwhile has kept its own unlock.
-        if (this.me && !this.profile) this.keepMe({...this.me, locked: true});
-      })
-      .catch(() => {});
+    await locked;
+  }
+
+  /**
+   * Holds the device at Who's watching; a server that does not answer leaves
+   * it as it was. The queue goes first: a locked device's PIN profile changes
+   * are refused.
+   */
+  private async lock() {
+    try {
+      await this.session?.lastFlush();
+      await ok(this.api.POST('/me/lock'));
+      // A profile picked meanwhile has kept its own unlock.
+      if (this.me && !this.profile) this.keepMe({...this.me, locked: true});
+    } catch {
+      // Unlocked as it was.
+    }
   }
 
   /** Signs out here and on the server, dropping the replica and what it has not sent. */

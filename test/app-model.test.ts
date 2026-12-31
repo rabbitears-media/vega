@@ -239,6 +239,33 @@ test('a launch the server answers as locked, or on another profile, goes back th
   expect(pinned.profile).toBeUndefined();
 });
 
+test('Who’s watching locks the device as it shows, unless the kept Me says it is, as Apple’s does', async () => {
+  let locked = false;
+  server.on('POST /me/lock', () => {
+    locked = true;
+    return {status: 204};
+  });
+  server.on('GET /me', () => ({body: me({locked})}));
+  const locks = () => server.paths('POST').filter((p) => p === '/me/lock').length;
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  expect(m.phase).toEqual({kind: 'who'});
+  expect(locks()).toBe(1);
+  expect(m.me?.locked).toBe(true);
+
+  const relaunch = model();
+  await relaunch.start();
+  expect(relaunch.phase).toEqual({kind: 'who'});
+  expect(locks()).toBe(1);
+
+  locked = false;
+  storage.set('me', JSON.stringify(me()));
+  const unlocked = model();
+  await unlocked.start();
+  expect(unlocked.phase).toEqual({kind: 'who'});
+  expect(locks()).toBe(2);
+});
+
 test('picking a profile after Switch ends a failed pass’s wait for the doorbell at once', async () => {
   server.on('POST /me/lock', () => ({status: 204}));
   const m = model();
@@ -356,8 +383,8 @@ test('only a launch opens on the remembered PIN profile’s pad, as Apple’s do
 
 /**
  * m browsing as Kit, a PIN profile, on a replica with one of Kit's changes
- * queued. Timers are fake from here, so the queue's own flush, a second
- * later, does not outlive the test.
+ * queued, the requests that got it there forgotten. Timers are fake from
+ * here, so the queue's own flush, a second later, does not outlive the test.
  */
 async function queuedAsKit(m: AppModel) {
   jest.useFakeTimers({doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']});
@@ -375,6 +402,7 @@ async function queuedAsKit(m: AppModel) {
       }),
     async () => {},
   );
+  server.sent.splice(0);
 }
 
 const queueAndLock = () =>

@@ -110,6 +110,7 @@ beforeEach(() => {
   proxy = undefined;
   asked = [];
   server.on('GET /me', () => ({body: me()}));
+  server.on('POST /me/lock', () => ({status: 204}));
   server.on('GET /health', () => ({body: {version: '0.59.0', serverId: SERVER_ID}}));
   server.on('GET /sync/changes', () => ({
     body: {mode: 'diff', ranges: RANGES, version: 1, tables: [], tombstones: []},
