@@ -73,12 +73,11 @@ export function BareButton(p: {
   );
 }
 
-export function AlbumTile(p: {album: Album; caption?: string; preferred?: boolean}) {
+export function AlbumTile(p: {album: Album; caption?: string}) {
   const nav = useNav();
   const plays = useMusicPlayKey();
   return (
     <Focusable
-      preferred={p.preferred}
       label={`${p.album.title}, ${p.album.artistName}`}
       hint="Opens the album"
       focusedStyle={styles.tileFocused}
@@ -100,13 +99,12 @@ export function AlbumTile(p: {album: Album; caption?: string; preferred?: boolea
   );
 }
 
-export function ArtistTile(p: {artist: Artist; preferred?: boolean}) {
+export function ArtistTile(p: {artist: Artist}) {
   const nav = useNav();
   const plays = useMusicPlayKey();
   const {artist} = p;
   return (
     <Focusable
-      preferred={p.preferred}
       label={artist.name}
       hint="Opens the artist"
       focusedStyle={styles.tileFocused}
@@ -153,7 +151,6 @@ export function TrackRow(p: {
   detail?: string;
   art?: boolean;
   here?: ('artist' | 'album')[];
-  preferred?: boolean;
   onPlay: () => void;
 }) {
   const nav = useNav();
@@ -166,7 +163,6 @@ export function TrackRow(p: {
   return (
     <View style={styles.row}>
       <Focusable
-        preferred={p.preferred}
         label={`${song.title}, ${song.artistName}`}
         hint="Plays it"
         style={styles.line}
