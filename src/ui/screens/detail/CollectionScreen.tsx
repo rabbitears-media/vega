@@ -100,7 +100,10 @@ export function Collection({params}: {params: Params}) {
   );
 
   if (page === undefined) return <Message text="Loading…" />;
-  if (page === null) return <Message text="Not available" />;
+  if (page === null) {
+    focusAt.current = undefined;
+    return <Message text="Not available" />;
+  }
   const {collection, movies} = page;
   const ctx = {api: model.api, profile: {id: profileId!}};
   const container = {kind: 'collection' as const, id};
@@ -140,12 +143,14 @@ export function Collection({params}: {params: Params}) {
           skip: true,
         });
       else if (e.kind === 'clearProgress') await clearProgress(ctx, container);
+      // A place moved here takes focus with it.
+      if (e.kind === 'skipToNext' || e.kind === 'clearProgress') focusAt.current = undefined;
       await readPlace();
     } catch (err) {
       model.fail('collection.progress', err, 'Couldn’t reach your server.');
     }
   };
-  // An overlay covers the rows; drawn again as it closes, they take the place then.
+  // An overlay, or Not available, covers the rows; drawn again, they take the place then.
   if (overlay) focusAt.current = undefined;
   if (overlay === 'more')
     return (

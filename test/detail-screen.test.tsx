@@ -625,11 +625,18 @@ test('a season’s play target that moves after its first draw takes no focus', 
 }, 30000);
 
 test('a collection’s place that moves after its first read takes no focus', async () => {
-  const server = new FakeServer().queue(
-    `GET /profiles/${uid(1)}/collections/${uid(60)}/progress`,
-    {body: {status: 'resuming', index: 1, count: 3, itemId: uid(12)}},
-    {body: {status: 'resuming', index: 2, count: 3, itemId: uid(13)}},
-  );
+  const server = new FakeServer()
+    .queue(
+      `GET /profiles/${uid(1)}/collections/${uid(60)}/progress`,
+      {body: {status: 'resuming', index: 1, count: 3, itemId: uid(12)}},
+      {body: {status: 'resuming', index: 2, count: 3, itemId: uid(13)}},
+      {body: {status: 'resuming', index: 0, count: 3, itemId: uid(11)}},
+    )
+    // Answered after the rows are drawn again, as a server is.
+    .on(
+      `PUT /profiles/${uid(1)}/collections/${uid(60)}/progress`,
+      () => new Promise((r) => setTimeout(() => r({status: 204}), 300)),
+    );
   await open(60, server, true, Collection);
   await until(() => expect(current('Bunny')).toBe(true));
   expect(screen.getByLabelText('Bunny').props.hasTVPreferredFocus).toBe(true);
@@ -645,6 +652,16 @@ test('a collection’s place that moves after its first read takes no focus', as
   await until(() => screen.getByLabelText('Comet'));
   expect(screen.getByLabelText('Comet').props.hasTVPreferredFocus).toBe(true);
   expect(screen.getByLabelText('Bunny').props.hasTVPreferredFocus).toBe(false);
+  // A place moved from More takes focus with it.
+  fireEvent.press(screen.getByLabelText('More'));
+  const skip = await screen.findByText('Skip to next');
+  // Not waiting on the press, so the rows are drawn again before the server answers.
+  await act(async () => {
+    fireEvent.press(skip);
+  });
+  await until(() => expect(current('Antenna')).toBe(true));
+  expect(screen.getByLabelText('Antenna').props.hasTVPreferredFocus).toBe(true);
+  expect(screen.getByLabelText('Comet').props.hasTVPreferredFocus).toBe(false);
 }, 30000);
 
 test('a person’s tiles carry the grid line, a show’s with its season count', async () => {
