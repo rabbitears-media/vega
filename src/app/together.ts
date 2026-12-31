@@ -71,7 +71,7 @@ export class TogetherModel {
   private left = new Set<string>();
   private listeners = new Set<() => void>();
   private viewers = 0;
-  /** Screens that show it while hidden; while there is one, nothing is asked. */
+  /** Screens that show it while hidden; while every viewer is, nothing is asked. */
   private hidden = 0;
   private running = false;
   /** Bumped to stop the poll: only the loop started with the latest value goes on. */
@@ -207,7 +207,10 @@ export class TogetherModel {
     return () => {
       if (released) return;
       released = true;
-      if (--this.viewers > 0) return;
+      if (--this.viewers > 0) {
+        if (this.hidden >= this.viewers) this.halt();
+        return;
+      }
       setTimeout(() => {
         if (this.viewers > 0) return;
         this.halt();
@@ -216,15 +219,15 @@ export class TogetherModel {
     };
   }
 
-  /** Asks nothing while a screen that shows it is hidden; the function returned resumes, asking at once. */
+  /** Asks nothing while every screen that shows it is hidden; the function returned resumes, asking at once. */
   pause(): () => void {
-    this.hidden++;
-    this.halt();
+    if (++this.hidden >= this.viewers) this.halt();
     let resumed = false;
     return () => {
       if (resumed) return;
       resumed = true;
-      if (--this.hidden === 0) this.run();
+      this.hidden--;
+      this.run();
     };
   }
 
@@ -247,9 +250,9 @@ export class TogetherModel {
     this.run();
   }
 
-  /** Starts the poll for those who show it, unless one runs, they are hidden or a player's sync reads it. */
+  /** Starts the poll for those who show it, unless one runs, all are hidden or a player's sync reads it. */
   private run() {
-    if (this.running || !this.viewers || this.hidden || (this.sync && !this.sync.stopped)) return;
+    if (this.running || this.hidden >= this.viewers || (this.sync && !this.sync.stopped)) return;
     this.running = true;
     this.poll(++this.generation).catch(() => {});
   }

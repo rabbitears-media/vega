@@ -10,6 +10,7 @@ import {ModelContext} from '../src/ui/model-context';
 import {NavProvider, useNav, useStack, type Route} from '../src/ui/nav';
 import {Shell, Stack, useLibraryKinds} from '../src/ui/Shell';
 import {BASE, FakeServer} from './support/fake-server';
+import {PLATFORM} from '../src/app/link';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {Visibility, shown} from './support/shown';
 import {pressBack, trapBack} from './support/back';
@@ -105,6 +106,23 @@ function mockMountsOf(name: string) {
   };
 }
 jest.mock('../src/ui/screens/player', () => ({Player: mockMountsOf('player')}));
+// A title's details as Watch Together draws them, and no more.
+jest.mock('../src/ui/screens/detail', () => {
+  const {createElement} = jest.requireActual('react');
+  const {Text} = jest.requireActual('react-native');
+  const {TogetherActions, useTogetherDetails} = jest.requireActual(
+    '../src/ui/screens/account/together',
+  );
+  return {
+    ...jest.requireActual('../src/ui/screens/detail'),
+    Detail: ({params}: {params: {id: string}}) =>
+      createElement(
+        TogetherActions,
+        {together: useTogetherDetails(params.id)},
+        createElement(Text, null, `detail ${params.id}`),
+      ),
+  };
+});
 jest.mock('../src/ui/screens/music', () => ({
   ...jest.requireActual('../src/ui/screens/music'),
   NowPlaying: mockMountsOf('now-playing'),
@@ -138,8 +156,7 @@ afterEach(() => fixture.remove());
 
 const wait = {timeout: 20000};
 
-function modelOf(replica: unknown) {
-  const server = new FakeServer();
+function modelOf(replica: unknown, server = new FakeServer()) {
   server.on('GET /watch-together', () => ({body: {items: []}}));
   return {
     api: server.api(),
@@ -157,8 +174,8 @@ function modelOf(replica: unknown) {
   } as unknown as AppModel;
 }
 
-async function draw() {
-  const model = modelOf(await fixture.v1(undefined, true));
+async function draw(server?: FakeServer) {
+  const model = modelOf(await fixture.v1(undefined, true), server);
   render(
     <ModelContext.Provider value={model}>
       <Visibility>
@@ -341,4 +358,69 @@ test('the player and Now playing are never kept under another screen', async () 
     'now-playing on',
     'now-playing off',
   ]);
+});
+
+// Ada's (0x65) Watch Together with Helga (2) on one title (20).
+const watching = (extra: Record<string, unknown> = {}) => ({
+  id: uid(50),
+  itemId: uid(20),
+  kind: 'movie',
+  title: 'Dune',
+  status: 'waiting',
+  started: false,
+  members: [
+    {
+      accountId: uid(2),
+      name: 'Helga',
+      role: 'guest',
+      platform: PLATFORM,
+      present: true,
+      joinedAt: '2026-12-14T10:02:00Z',
+    },
+  ],
+  joinBy: '2026-12-14T11:00:00Z',
+  joinMsLeft: 1000,
+  playing: false,
+  positionMs: 0,
+  version: 1,
+  serverTime: '2026-12-14T10:00:00Z',
+  openedAt: '2026-12-14T10:00:00Z',
+  serverTimeMs: 1000,
+  effectiveAtMs: 0,
+  effectivePositionMs: 0,
+  ...extra,
+});
+
+/** The title's details pushed twice, the first kept under the second. */
+async function titleTwice() {
+  act(() => nav.push({name: 'detail', params: {id: uid(20)}}));
+  act(() => nav.push({name: 'detail', params: {id: uid(20)}}));
+  expect(names()).toEqual(['detail', 'detail']);
+  await screen.findByText(`detail ${uid(20)}`, {}, wait);
+}
+
+test('the shown page of a title also kept under it still hears its Watch Together', async () => {
+  const server = new FakeServer();
+  let tell: (a: {body: unknown}) => void = () => {};
+  server.on('GET /events', (url) =>
+    url.searchParams.has('after')
+      ? new Promise((r) => (tell = r))
+      : {body: {cursor: '0', resync: false, events: []}},
+  );
+  await draw(server);
+  let items: unknown[] = [];
+  server.on('GET /watch-together', () => ({body: {items}}));
+  await titleTwice();
+  await waitFor(() => expect(server.sent.some((s) => s.query.has('after'))).toBe(true), wait);
+  items = [watching()];
+  await act(async () =>
+    tell({
+      body: {
+        cursor: '1',
+        resync: false,
+        events: [{kind: 'watch_together', change: 'opened', itemId: uid(20)}],
+      },
+    }),
+  );
+  expect(await screen.findByLabelText('Join Helga', {}, wait)).toBeTruthy();
 });
