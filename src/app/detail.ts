@@ -82,6 +82,12 @@ export const COLLECTION_ORDER = `${RELEASED} IS NULL, ${RELEASED}, ${SORT_TITLE(
   'item',
 )} COLLATE NOCASE, item.id`;
 
+/** COLLECTION_ORDER over `md`, `shown_metadata` left-joined on item.id: one view read, not three subqueries. */
+export const COLLECTION_ORDER_JOINED = `COALESCE(md.release_date, CAST(item.parsed_year AS TEXT)) IS NULL,
+  COALESCE(md.release_date, CAST(item.parsed_year AS TEXT)),
+  CASE WHEN item.kind IN ('movie', 'show') THEN COALESCE(item.sort_title, md.title, item.parsed_title)
+    ELSE item.parsed_title END COLLATE NOCASE, item.id`;
+
 const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 const num = (v: unknown) => (v === null || v === undefined ? undefined : Number(v));
 const iso = (ms: unknown) => new Date(Number(ms)).toISOString();
