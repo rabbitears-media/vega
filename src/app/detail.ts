@@ -77,7 +77,7 @@ const SORT_TITLE = (alias: string) => `CASE WHEN ${alias}.kind IN ('movie', 'sho
 /** collection.Order: by release date, a bare year before full dates of that year, undated last, then sort title. */
 const RELEASED = `COALESCE((SELECT md.release_date FROM shown_metadata md WHERE md.item_id = item.id),
   CAST(item.parsed_year AS TEXT))`;
-const COLLECTION_ORDER = `${RELEASED} IS NULL, ${RELEASED}, ${SORT_TITLE(
+export const COLLECTION_ORDER = `${RELEASED} IS NULL, ${RELEASED}, ${SORT_TITLE(
   'item',
 )} COLLATE NOCASE, item.id`;
 

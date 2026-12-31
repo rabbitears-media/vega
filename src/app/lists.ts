@@ -9,6 +9,7 @@ import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watche
 import {ID, uuid, type Db} from '../sync/db';
 import type {ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
+import {COLLECTION_ORDER} from './detail';
 import {inView} from './in-view';
 import {titleLine, yearOf} from './library';
 import {ENTRY_KINDS, PLAYLIST_KINDS, known} from './known';
@@ -80,8 +81,9 @@ export async function readPlaylists(
          (SELECT a.poster_url FROM profile_art a WHERE a.account_id = ${ME} AND a.item_id =
            (SELECT t FROM (SELECT f.rank, f.id,
               COALESCE(CASE WHEN ${seen('f.item_id')} THEN f.item_id END,
-                (SELECT cm.item_id FROM collection_movie cm WHERE cm.collection_id = f.collection_id
-                  AND ${seen('cm.item_id')} LIMIT 1)) AS t
+                (SELECT item.id FROM collection_movie cm JOIN item ON item.id = cm.item_id
+                  WHERE cm.collection_id = f.collection_id AND ${seen('item.id')}
+                  ORDER BY ${COLLECTION_ORDER} LIMIT 1)) AS t
             FROM playlist_entry f WHERE f.playlist_id = p.id) WHERE t IS NOT NULL ORDER BY rank, id LIMIT 1)
          ) AS poster_url,
          (SELECT ${uuid('c.id')} FROM cover c WHERE c.playlist_id = p.id AND (c.item_id IS NULL

@@ -43,6 +43,27 @@ test('playlists list by name with what the profile may play counted', async () =
   expect(await readPlaylist(replica, uid(1), uid(99))).toBeUndefined();
 });
 
+test('a collection entry’s poster is its first movie the profile may see in collection order', async () => {
+  // Trilogy (60) holds Antenna (2020), Bunny (2021) and Comet (2019), its first.
+  await poke(replica, async (db) => {
+    await db.run(`INSERT INTO collection(id, name) VALUES (${sqlId(60)}, 'Trilogy')`);
+    for (const n of [21, 22, 23])
+      await db.run(`INSERT INTO collection_movie VALUES (${sqlId(60)}, ${sqlId(n)})`);
+    await db.run(
+      'INSERT INTO playlist_entry(id, playlist_id, collection_id, rank, added_at, created_at, ' +
+        `modified_at) VALUES (${sqlId(44)}, ${sqlId(32)}, ${sqlId(60)}, 'a0', 0, 0, 0)`,
+    );
+  });
+  const posters = await replica.read((db) =>
+    db.all(
+      `SELECT poster_url FROM profile_art WHERE account_id = ${sqlId(1)} AND item_id = ${sqlId(
+        23,
+      )}`,
+    ),
+  );
+  expect((await readPlaylist(replica, uid(1), uid(32)))?.posterUrl).toBe(posters[0].poster_url);
+});
+
 test('a profile has playlists of a kind when it owns one or one is shared with it', async () => {
   expect(await hasPlaylists(replica, uid(1), 'movies')).toBe(true);
   expect(await hasPlaylists(replica, uid(1), 'tv')).toBe(false);
