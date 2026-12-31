@@ -10,12 +10,16 @@ import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {Collection, Detail, Person} from '../src/ui/screens/detail';
 import {Album, Artist, Music} from '../src/ui/screens/music';
+import {ChannelScreen} from '../src/ui/screens/youtube/ChannelScreen';
+import {VideoScreen} from '../src/ui/screens/youtube/VideoScreen';
+import {YouTubeScreen} from '../src/ui/screens/youtube/YouTubeScreen';
 import {HomeScreen} from '../src/ui/screens/HomeScreen';
 import {Library, Search} from '../src/ui/screens/library';
 import {Occasion, Playlist, PlaylistTiles, Station, StationTiles} from '../src/ui/screens/lists';
 import {household} from './lists-support';
 import {world} from './detail-world';
 import {musicReplica} from './music-support';
+import {build} from './support/youtube-fixture';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, sqlId, uid} from './support/fixture';
 
@@ -231,6 +235,27 @@ test('a notice draws no pushed detail, collection or person screen again', async
       await screen.findByText('Round and round.', {}, wait);
       await screen.findAllByText('Trilogy', {}, wait);
       await screen.findAllByText('Pat Actor', {}, wait);
+    },
+  );
+  expect(drawn).toEqual({});
+});
+
+test('a notice draws no YouTube tab, channel or video screen again', async () => {
+  const {replica} = await build(fixture);
+  replica.profile = uid(1);
+  const {model, changed} = over(replica, new FakeServer());
+  const drawn = await noticed(
+    model,
+    changed,
+    {
+      tab: <YouTubeScreen />,
+      channel: <ChannelScreen params={{id: uid(11)}} />,
+      video: <VideoScreen params={{id: uid(21)}} />,
+    },
+    async () => {
+      await screen.findAllByLabelText('Hush', {}, wait);
+      await screen.findAllByText('Workbench', {}, wait);
+      await screen.findAllByText('Dovetails', {}, wait);
     },
   );
   expect(drawn).toEqual({});

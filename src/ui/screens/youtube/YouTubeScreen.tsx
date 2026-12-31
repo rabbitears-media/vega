@@ -10,7 +10,7 @@ import {
 } from '../../../app/youtube';
 import {Tabs} from '../../controls';
 import {Button, FocusRow} from '../../focus';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useTabView} from '../../tab-view';
 import {gutter, sheet} from '../../theme';
 import {LIST_VIEW_TITLE, ListViewTiles, useListViews, type ListView} from '../lists/tiles';
@@ -30,7 +30,7 @@ const CHANNEL_SORTS: {sort: ChannelSort; title: string}[] = [
 ];
 
 export function YouTubeScreen() {
-  const app = useModel();
+  const app = useSessionModel();
   const youtube = useYouTube(app);
   const [view, setView] = useTabView<'videos' | 'channels'>('view', 'videos');
   const [listView, setListView] = useTabView<ListView | undefined>('list', undefined);

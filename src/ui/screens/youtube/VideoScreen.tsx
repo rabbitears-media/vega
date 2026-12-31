@@ -4,7 +4,7 @@ import {videoSub} from '@rabbit-ears/core/format';
 import React, {useMemo} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
 import {Button, Focusable, FocusRow, HeaderFocus, useHeaderScroll} from '../../focus';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {sheet} from '../../theme';
@@ -14,7 +14,7 @@ import {TogetherActions, useTogetherDetails} from '../account/together';
 import {headerStyles as h, Message, useYouTube, VideoArt, VideoTile} from './parts';
 
 export function VideoScreen({params}: {params: Params}) {
-  const app = useModel();
+  const app = useSessionModel();
   const nav = useNav();
   const youtube = useYouTube(app);
   const together = useTogetherDetails(params.id);

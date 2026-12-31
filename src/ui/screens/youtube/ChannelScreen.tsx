@@ -7,7 +7,7 @@ import {channelTarget, resumeOrStart} from '../../../app/play-key';
 import {playRoute} from '../../../app/watch';
 import type {Audience} from '../../../app/youtube';
 import {Button, FocusRow} from '../../focus';
-import {useModel} from '../../model-context';
+import {useSessionModel} from '../../model-context';
 import {useNav} from '../../nav';
 import type {Params} from '../../routes';
 import {colors, sheet} from '../../theme';
@@ -23,7 +23,7 @@ const AUDIENCE_NAME: Record<Audience, string> = {
 };
 
 export function ChannelScreen({params}: {params: Params}) {
-  const app = useModel();
+  const app = useSessionModel();
   const nav = useNav();
   const youtube = useYouTube(app);
   const {value: data, loaded} = useLive(
