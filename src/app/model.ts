@@ -293,6 +293,7 @@ export class AppModel {
   /** Back to Who's watching, the device locked there; it shows once the queue has gone. */
   async switchProfile() {
     const locked = this.lock();
+    // Joins the lock's own flush, so a server that does not answer is waited on once.
     await this.session?.lastFlush();
     this.profile = undefined;
     if (this.session) this.session.replica.profile = undefined;
