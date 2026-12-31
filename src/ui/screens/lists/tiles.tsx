@@ -56,7 +56,7 @@ function Badges(p: {shared?: boolean; smart?: boolean; overBar?: boolean}) {
   );
 }
 
-function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
+function PlaylistTile(p: {playlist: PlaylistSummary}) {
   const model = useStaticModel();
   const nav = useNav();
   const plays = usePlayKey();
@@ -64,7 +64,6 @@ function PlaylistTile(p: {playlist: PlaylistSummary; preferred?: boolean}) {
   const {playlist} = p;
   return (
     <Focusable
-      preferred={p.preferred}
       label={playlist.name}
       hint="Opens the playlist"
       onPlayKey={(playlist.kind === 'music' ? music : plays).playlist(playlist.id)}

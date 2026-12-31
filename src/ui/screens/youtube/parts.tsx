@@ -72,13 +72,12 @@ export function VideoArt(p: {video: Video; style: object}) {
   );
 }
 
-export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: boolean}) {
+export function VideoTile(p: {video: Video; showsChannel?: boolean}) {
   const nav = useNav();
   const plays = usePlayKey();
   const {video} = p;
   return (
     <Focusable
-      preferred={p.preferred}
       label={video.title}
       hint="Opens the video"
       onPlayKey={plays.video(video)}
@@ -100,13 +99,12 @@ export function VideoTile(p: {video: Video; showsChannel?: boolean; preferred?: 
   );
 }
 
-export function ChannelTile(p: {channel: Channel; preferred?: boolean}) {
+export function ChannelTile(p: {channel: Channel}) {
   const nav = useNav();
   const plays = usePlayKey();
   const {channel} = p;
   return (
     <Focusable
-      preferred={p.preferred}
       label={channel.title}
       hint="Opens the channel"
       onPlayKey={plays.channel(channel.id)}
