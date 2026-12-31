@@ -16,6 +16,7 @@ import {BASE, FakeServer} from './support/fake-server';
 import {uid} from './support/fixture';
 import {FakeOutput, item, settle, stream} from './player-support';
 import {takeMarkers} from './support/ready';
+import {pressBack, trapBack} from './support/back';
 
 const remote: {send?: (e: {eventType: string; eventKeyAction?: number}) => void} = {};
 const outputs: FakeOutput[] = [];
@@ -74,6 +75,8 @@ function Push({params = {id: uid(11), startMs: '0'}}: {params?: Record<string, s
   const top = nav.stack[nav.stack.length - 1];
   return top ? <PlayerScreen params={params} /> : null;
 }
+
+trapBack();
 
 /** A press and its release, as the remote sends them. */
 const send = (eventType: string) =>
@@ -147,6 +150,48 @@ test('plays, skips back by the profile’s amount to a pending position, and pla
   await act(settle);
   expect(out.stopped).toBe(true);
   expect(server.sent.find((x) => x.method === 'DELETE')?.query.get('positionMs')).toBe('40000');
+}, 30000);
+
+test('Back reaches the player first after the shell draws again', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({status: 204}));
+  server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: []}}));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1)},
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  const root = jest.fn(() => true);
+  // Shell passes a new onRootBack each time it draws.
+  const tree = () => (
+    <ModelContext.Provider value={model}>
+      <NavProvider onRootBack={() => root()}>
+        <Push />
+        <Stack />
+      </NavProvider>
+    </ModelContext.Provider>
+  );
+  const view = render(tree());
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  await act(settle);
+  outputs[0].position = 100_000;
+  send('left');
+  expect(screen.getByTestId('scrub-preview')).toBeTruthy();
+  view.rerender(tree());
+  act(() => pressBack());
+  expect(screen.queryByTestId('scrub-preview')).toBeNull();
+  expect(screen.getByTestId('stack').props.children).toBe('player');
+  expect(root).not.toHaveBeenCalled();
+  view.unmount();
+  await act(settle);
 }, 30000);
 
 test('a title that ends shows Up next; its Autoplay switch is saved for the profile and starts the countdown', async () => {

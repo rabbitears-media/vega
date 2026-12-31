@@ -1,6 +1,7 @@
 // Screens pushed over the shell, as a detail over Home; Back pops the top one.
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {BackHandler} from 'react-native';
+import {useStable} from './focus';
 
 interface Route {
   name: string;
@@ -22,17 +23,18 @@ export function NavProvider(p: {children: React.ReactNode; onRootBack?: () => bo
   const [stack, setStack] = useState<Route[]>([]);
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
-  const {onRootBack} = p;
+  const back = useStable(() => {
+    if (stack.length) {
+      pop();
+      return true;
+    }
+    return p.onRootBack?.() ?? false;
+  });
+  // Added once, so every listener a screen or menu adds later hears Back first.
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length) {
-        pop();
-        return true;
-      }
-      return onRootBack?.() ?? false;
-    });
+    const sub = BackHandler.addEventListener('hardwareBackPress', back);
     return () => sub.remove();
-  }, [stack, pop, onRootBack]);
+  }, [back]);
   const nav = useMemo(() => ({stack, push, pop}), [stack, push, pop]);
   return <NavContext.Provider value={nav}>{p.children}</NavContext.Provider>;
 }

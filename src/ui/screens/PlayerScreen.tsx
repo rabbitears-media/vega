@@ -15,7 +15,7 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import {BackHandler, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
 import {savePreferences} from '../../app/account';
 import {takeHandoff} from '../../app/lists-stations';
 import {PlayerController, type Params} from '../../player/controller';
@@ -23,6 +23,7 @@ import {HOLD_MS, SCAN_MS, chapterAt, chapterLine, previewFrame, scanStep} from '
 import {W3cOutput, vegaEnv} from '../../player/w3c';
 import {useModel} from '../model-context';
 import {useNav} from '../nav';
+import {useBack} from './account/parts';
 import {LeaveDialog, MemberNotice, WaitingCard, useTogether} from './account/together';
 import {UpNextCard} from './detail/UpNextCard';
 import {useMusicPlayer} from './music/context';
@@ -45,7 +46,7 @@ import {
   subtitleRows,
 } from './player/parts';
 import {VideoSurface} from './player/surface';
-import {FocusRow, Shown, useRemote} from '../focus';
+import {FocusRow, Shown, useRemote, useStable} from '../focus';
 import {useReady} from '../ready';
 
 /** Controls fade this long after the last press while playing. */
@@ -198,22 +199,8 @@ export function PlayerScreen({params}: {params: Params}) {
       c.togglePlay();
     } else if (c.stillWatching) setLeaving(c.stillWatching);
     else close();
-    return true;
   };
-  const backRef = useRef(back);
-  backRef.current = back;
-
-  // Registered after the navigator's own, so Back reaches the player first.
-  useEffect(() => {
-    let sub: {remove(): void} | undefined;
-    const t = setTimeout(() => {
-      sub = BackHandler.addEventListener('hardwareBackPress', () => backRef.current());
-    });
-    return () => {
-      clearTimeout(t);
-      sub?.remove();
-    };
-  }, []);
+  useBack(useStable(back));
 
   const profile = model.profile;
   const controls = shown || popup || strip || target !== undefined || output.paused();
