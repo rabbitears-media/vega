@@ -51,7 +51,7 @@ function LinkView({found, password}: {found: Found; password: () => void}) {
   const code = state.kind === 'waiting' ? codeParts(state.link.code) : undefined;
   return (
     <View style={styles.page}>
-      <Brand name={found.health.serverName} />
+      <Brand name={found.health.serverName} plain={!found.encrypted} />
       <View style={styles.columns}>
         <View style={styles.steps}>
           <Text style={styles.title}>Link this Fire TV</Text>
@@ -136,7 +136,7 @@ function PasswordView({found, back}: {found: Found; back: () => void}) {
     }
   };
   return (
-    <Page title={`Sign in to ${name}`} name={name} error={error}>
+    <Page title={`Sign in to ${name}`} name={name} plain={!found.encrypted} error={error}>
       <View style={styles.server}>
         <Text style={styles.serverLabel}>Server</Text>
         <Text style={styles.serverValue}>{found.base.replace(/^https?:\/\//, '')}</Text>

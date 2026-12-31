@@ -50,3 +50,17 @@ test('a server that refuses this build says the app needs an update', () => {
     ),
   ).toBeTruthy();
 });
+
+test('a plain-http server is marked not encrypted', () => {
+  const model = {
+    subscribe: () => () => {},
+    plain: true,
+    phase: {kind: 'mismatched', mismatch: {kind: 'client-behind', host: 'media.example.com'}},
+  } as unknown as AppModel;
+  render(
+    <ModelContext.Provider value={model}>
+      <MismatchScreen />
+    </ModelContext.Provider>,
+  );
+  expect(screen.getByText('Not encrypted')).toBeTruthy();
+});

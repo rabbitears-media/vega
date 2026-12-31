@@ -69,3 +69,15 @@ test('the remote’s Back on the unencrypted warning goes back to the server', (
   act(() => pressBack());
   expect(model.signOut).toHaveBeenCalled();
 });
+
+test('the link and password pages of a plain-http server say it is not encrypted, as Apple’s do', () => {
+  mount(<SignInScreen found={{...found, encrypted: false}} />);
+  expect(screen.getByText('Not encrypted')).toBeTruthy();
+  fireEvent.press(screen.getByText('Sign in with a password instead'));
+  expect(screen.getByText('Not encrypted')).toBeTruthy();
+  screen.unmount();
+  mount(<SignInScreen found={{...found, encrypted: true}} />);
+  expect(screen.queryByText('Not encrypted')).toBeNull();
+  fireEvent.press(screen.getByText('Sign in with a password instead'));
+  expect(screen.queryByText('Not encrypted')).toBeNull();
+});

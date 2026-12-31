@@ -104,6 +104,11 @@ export class AppModel {
     return this.client;
   }
 
+  /** The server answers only plain http. */
+  get plain(): boolean {
+    return !!this.base?.startsWith('http:');
+  }
+
   /** The household's profiles Who's watching offers. */
   get profiles(): Profile[] {
     return (this.me?.profiles ?? []).filter((p) => !p.pending && !p.revokedAt);

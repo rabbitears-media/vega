@@ -162,6 +162,19 @@ test('picking a profile after Switch ends a failed pass’s wait for the doorbel
   expect(wake).toHaveBeenCalled();
 });
 
+test('the server is plain while its kept origin is http', async () => {
+  const m = model();
+  expect(m.plain).toBe(false);
+  await m.signedIn(found, {token: 't', me: me() as never});
+  expect(m.plain).toBe(BASE.startsWith('http:'));
+  const secure = model();
+  await secure.signedIn({...(found as object), base: 'https://server.test'} as never, {
+    token: 't',
+    me: me() as never,
+  });
+  expect(secure.plain).toBe(false);
+});
+
 test('in the background no session waits on the doorbell, one opened there included', async () => {
   const suspend = jest.spyOn(SyncEngine.prototype, 'suspend');
   const resume = jest.spyOn(SyncEngine.prototype, 'resume');

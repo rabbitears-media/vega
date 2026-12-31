@@ -80,7 +80,7 @@ export function MismatchScreen() {
   useReady(phase.kind === 'mismatched' && 'mismatched');
   if (phase.kind !== 'mismatched') return null;
   return (
-    <Page title={mismatchTitle(phase.mismatch)} large>
+    <Page title={mismatchTitle(phase.mismatch)} plain={model.plain} large>
       <Text style={pageStyles.body}>{mismatchDetail(phase.mismatch)}</Text>
       <FocusRow style={pageStyles.row}>
         <Button title="Try again" preferred onPress={() => model.retry()} />

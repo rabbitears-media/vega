@@ -119,3 +119,11 @@ test('a locked profile says so, as the other clients do', async () => {
   for (const k of ['1', '2', '3', '4']) fireEvent.press(screen.getByLabelText(k));
   expect(await screen.findByText('Too many tries. Try again in 15 minutes.')).toBeTruthy();
 });
+
+test('a plain-http server is marked not encrypted, as Apple marks it', () => {
+  mount({plain: true});
+  expect(screen.getByText('Not encrypted')).toBeTruthy();
+  screen.unmount();
+  mount({plain: false});
+  expect(screen.queryByText('Not encrypted')).toBeNull();
+});

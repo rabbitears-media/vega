@@ -74,7 +74,7 @@ export function WhoScreen() {
   return (
     <View style={styles.page}>
       <View style={styles.brand}>
-        <Brand name={serverName} />
+        <Brand name={serverName} plain={model.plain} />
       </View>
       <View style={styles.center}>
         <Text style={styles.title}>Who’s watching?</Text>
