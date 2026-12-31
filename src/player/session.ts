@@ -24,7 +24,7 @@ export interface ItemStart extends Common {
   collectionId?: string;
 }
 /** Tunes in: the server picks the program and the live position. */
-export interface StationStart extends Common {
+interface StationStart extends Common {
   stationId: string;
 }
 export type Start = ItemStart | StationStart;

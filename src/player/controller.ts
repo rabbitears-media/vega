@@ -83,8 +83,6 @@ interface ControllerOptions {
   params: Params;
   fetchText?: (url: ServerUrl) => Promise<string>;
   report?: (context: string, e: unknown) => void;
-  /** What this device is called in copy. */
-  device?: string;
   /** A station the tune screen already tuned in to: its session plays first, unstarted again. */
   tuned?: Tuned<Schemas['StationPlayback'] | undefined>;
   /** The title's Watch together, which keeps the player in step once attached. */
@@ -178,7 +176,6 @@ export class PlayerController {
 
   constructor(private o: ControllerOptions) {
     this.start = startOf(o.params, o.profile.id, this.snap);
-    if (o.params.subtitle) this.subtitle = o.params.subtitle;
     this.fetchText = o.fetchText ?? ((url) => fetch(url).then((r) => r.text()));
     this.off = o.output.subscribe((e) => this.heard(e.state, e.reason, e.stall));
   }
@@ -627,7 +624,7 @@ export class PlayerController {
     this.phase = 'failed';
     this.error =
       e instanceof ApiError && e.status === 409
-        ? `This title can’t play on this ${this.o.device ?? 'Fire TV'}.`
+        ? 'This title can’t play on this Fire TV.'
         : e instanceof Error
         ? e.message
         : String(e);
