@@ -142,6 +142,14 @@ test('a rewatched entry draws its bar from the place it is at, as tvOS does', as
   expect([antenna.step, antenna.progress]).toEqual([100, 0.5]);
 });
 
+test('an entry’s year is its parsed year before its release date’s, as tvOS does', async () => {
+  await poke(replica, (db) =>
+    db.run(`UPDATE shown_metadata SET release_date = '2022-03-04' WHERE item_id = ${sqlId(22)}`),
+  );
+  const entries = await readEntries(replica, uid(1), uid(31));
+  expect(entries[1].detail).toBe('2h · 2021');
+});
+
 test('entry rows read as tvOS draws them: own titles, edition names, sublines and bars', async () => {
   const MIN = 60000;
   await poke(replica, async (db) => {

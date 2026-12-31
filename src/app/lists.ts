@@ -189,7 +189,7 @@ const runtimeOf = (ms: number | null | undefined, min: unknown) =>
 
 /** An entry's subline: what it stands for, by kind. */
 function detailOf(kind: EntryKind, r: Record<string, unknown>, n: number, ms: number): string {
-  const year = (r.released || r.year) as string | number | null;
+  const year = yearOf(r.year, r.released);
   switch (kind) {
     case 'movie':
       return join(runtimeOf(ms, r.runtime_minutes), year);
