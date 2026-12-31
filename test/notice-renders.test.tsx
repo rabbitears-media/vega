@@ -74,7 +74,7 @@ function over(replica: Replica, server: FakeServer) {
 /** The draws each screen of ui makes while a notice is shown and cleared and /me is read again, once `ready` says they have drawn. */
 async function noticed(
   model: ReturnType<typeof over>['model'],
-  changed: () => Promise<void>,
+  changed: () => unknown,
   ui: Record<string, React.ReactElement>,
   ready: () => Promise<unknown>,
 ) {
