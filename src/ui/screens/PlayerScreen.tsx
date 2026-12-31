@@ -412,6 +412,7 @@ export function PlayerScreen({params}: {params: Params}) {
         <View style={styles.corner} pointerEvents="box-none">
           <UpNextCard
             title={c.upNext.title}
+            line={c.upNext.line}
             autoplay={autoplay}
             onAutoplay={(on) => {
               setAutoplay(on);

@@ -451,6 +451,59 @@ test('at the end Up next offers what the server named, and Play now plays it fro
   c.close();
 });
 
+test.each([
+  [
+    'a playlist',
+    {playlist: uid(70), index: '3'},
+    {index: 4},
+    {[`GET /profiles/${uid(1)}/playlists/${uid(70)}`]: {name: 'MCU Chronological', itemCount: 27}},
+    '5 of 27 in MCU Chronological',
+  ],
+  [
+    'a collection',
+    {collection: uid(80)},
+    {collectionId: uid(80)},
+    {
+      [`GET /collections/${uid(80)}`]: {name: 'Alien Collection'},
+      [`GET /collections/${uid(80)}/movies`]: {items: [item(11), item(12), item(13)]},
+    },
+    '2 of 3 in Alien Collection',
+  ],
+])(
+  'Up next in %s says the next title’s place in it',
+  async (_, params, next, answers: Record<string, object>, line) => {
+    const {server, output, c} = setup(params);
+    server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+    server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+      body: {itemId: uid(12), kind: 'movie', title: 'Movie 12', ...next},
+    }));
+    for (const [route, answer] of Object.entries(answers)) server.on(route, () => ({body: answer}));
+    await c.open();
+    await settle();
+    output.emit('ended');
+    await settle();
+    expect(c.upNext).toMatchObject({title: 'Movie 12', line});
+    c.close();
+  },
+);
+
+test('Up next outside a playlist or collection names only the title', async () => {
+  const {server, output, c} = setup({});
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'movie', title: 'Movie 12'},
+  }));
+  await c.open();
+  await settle();
+  output.emit('ended');
+  await settle();
+  expect(c.upNext?.line).toBeUndefined();
+  expect(
+    server.paths('GET').some((p) => p.includes('playlists') || p.includes('collections')),
+  ).toBe(false);
+  c.close();
+});
+
 test('the screens under the player hear its titles’ watch changes once each, as each ends', async () => {
   const fixture = new Fixture();
   const replica = await fixture.open();

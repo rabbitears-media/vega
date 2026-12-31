@@ -237,6 +237,44 @@ test('a title that ends shows Up next; its Autoplay switch is saved for the prof
   await act(settle);
 }, 30000);
 
+test('Up next in a playlist says the next title’s place in it', async () => {
+  outputs.length = 0;
+  const server = new FakeServer();
+  server.on(`GET /items/${uid(11)}`, () => ({body: item(11, {parsedTitle: 'Antenna'})}));
+  server.on('POST /playback/sessions', () => ({status: 201, body: stream(201)}));
+  server.on(`GET /profiles/${uid(1)}/up-next/${uid(11)}`, () => ({
+    body: {itemId: uid(12), kind: 'movie', title: 'Movie 12', index: 4},
+  }));
+  server.on(`GET /profiles/${uid(1)}/playlists/${uid(70)}`, () => ({
+    body: {name: 'MCU Chronological', itemCount: 27},
+  }));
+  server.on(`GET /media-files/${uid(500)}`, () => ({body: {tracks: []}}));
+  const model = {
+    api: server.api(),
+    base: BASE,
+    profile: {id: uid(1), autoplay: false},
+    subscribe: () => () => {},
+    fail: (_: string, e: unknown) => {
+      throw e;
+    },
+    tell: () => {},
+  } as unknown as AppModel;
+  const view = render(
+    <ModelContext.Provider value={model}>
+      <NavProvider>
+        <Push params={{id: uid(11), startMs: '0', playlist: uid(70), index: '3'}} />
+      </NavProvider>
+    </ModelContext.Provider>,
+  );
+  expect(await screen.findByText('Antenna', {}, {timeout: 10000})).toBeTruthy();
+  await act(settle);
+  act(() => outputs[0].emit('ended'));
+  expect(await screen.findByText('Up next: Movie 12')).toBeTruthy();
+  expect(screen.getByText('5 of 27 in MCU Chronological')).toBeTruthy();
+  view.unmount();
+  await act(settle);
+}, 30000);
+
 test('scrubbing shows the frame and chapter there; a held key scans; Down opens the chapters', async () => {
   outputs.length = 0;
   const server = new FakeServer();

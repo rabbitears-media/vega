@@ -7,6 +7,7 @@ import {ApiError, ok, serverUrl, type Api, type Schemas, type ServerUrl} from '@
 import {title as itemTitle, epTitle} from '@rabbit-ears/core/data';
 import {clock, join} from '@rabbit-ears/core/format';
 import {follow as followLive, type LiveEvent} from '@rabbit-ears/core/live';
+import {containerLine, type Container} from '@rabbit-ears/core/progress';
 import {
   AUTO,
   initialPick,
@@ -56,6 +57,8 @@ type Phase =
 /** What plays next once a title ends; the screen's card counts down to it. */
 interface UpNextCard {
   title: string;
+  /** `5 of 27 in MCU Chronological` while it plays in a playlist or collection. */
+  line?: string;
   start: ItemStart;
 }
 
@@ -571,9 +574,10 @@ export class PlayerController {
     if (this.together) return this.finish();
     await this.endSession();
     const next = this.o.params.alone ? undefined : await this.askNext();
+    const line = next && (await this.place(next.start));
     if (this.stopped) return;
     if (!next) return this.finish();
-    this.upNext = {title: next.title, start: next.start};
+    this.upNext = {title: next.title, line, start: next.start};
     this.phase = 'up-next';
     this.changed();
   }
@@ -680,6 +684,20 @@ export class PlayerController {
         collectionId: n.collectionId ?? cur.collectionId,
       },
     };
+  }
+
+  /** The title's place in the playlist or collection it plays in; none when that can't be read. */
+  private async place(s: ItemStart): Promise<string | undefined> {
+    const c: Container | undefined = s.playlistId
+      ? {kind: 'playlist', id: s.playlistId}
+      : s.collectionId
+      ? {kind: 'collection', id: s.collectionId}
+      : undefined;
+    if (!c) return undefined;
+    return containerLine({api: this.o.api, profile: this.o.profile}, c, s).catch((e) => {
+      this.o.report?.('player.place', e);
+      return undefined;
+    });
   }
 
   // Stations ---------------------------------------------------------------
