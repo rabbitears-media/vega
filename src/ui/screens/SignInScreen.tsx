@@ -126,6 +126,7 @@ function PasswordView({found, back}: {found: Found; back: () => void}) {
   const [busy, setBusy] = useState(false);
   const name = found.health.serverName || 'Rabbit Ears';
   const signIn = async () => {
+    if (busy || !email || !secret) return;
     setBusy(true);
     setError(undefined);
     try {

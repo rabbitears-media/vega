@@ -15,6 +15,7 @@ export function ServerScreen() {
   const [error, setError] = useState<string>();
   useReady('server');
   const check = async () => {
+    if (checking || !address.trim()) return;
     setChecking(true);
     setError(undefined);
     try {

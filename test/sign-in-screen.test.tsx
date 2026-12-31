@@ -6,7 +6,7 @@ import {Image} from 'react-native';
 import type {AppModel} from '../src/app/model';
 import type {Found} from '../src/app/server';
 import {ModelContext} from '../src/ui/model-context';
-import {UnencryptedScreen} from '../src/ui/screens/ServerScreen';
+import {ServerScreen, UnencryptedScreen} from '../src/ui/screens/ServerScreen';
 import {SignInScreen} from '../src/ui/screens/SignInScreen';
 import {pressBack, trapBack} from './support/back';
 import {BASE, FakeServer} from './support/fake-server';
@@ -80,4 +80,35 @@ test('the link and password pages of a plain-http server say it is not encrypted
   expect(screen.queryByText('Not encrypted')).toBeNull();
   fireEvent.press(screen.getByText('Sign in with a password instead'));
   expect(screen.queryByText('Not encrypted')).toBeNull();
+});
+
+test('the keyboard’s Done signs in once, and only with both fields, as the button does', () => {
+  const signInWithPassword = jest.fn(() => new Promise<void>(() => {}));
+  mount(<SignInScreen found={found} />, {signInWithPassword});
+  fireEvent.press(screen.getByText('Sign in with a password instead'));
+  const password = screen.getByLabelText('Password');
+  fireEvent.changeText(password, 'secret-secret');
+  fireEvent(password, 'submitEditing');
+  expect(signInWithPassword).not.toHaveBeenCalled();
+  fireEvent.changeText(screen.getByLabelText('Email'), 'a@example.com');
+  fireEvent(password, 'submitEditing');
+  fireEvent(password, 'submitEditing');
+  expect(signInWithPassword).toHaveBeenCalledTimes(1);
+});
+
+test('the keyboard’s Done checks an address once, and none while it is empty, as the button does', async () => {
+  const send = jest.fn(() => new Promise<Response>(() => {}));
+  mount(<ServerScreen />, {send});
+  const address = screen.getByTestId('server-address');
+  fireEvent(address, 'submitEditing');
+  await act(async () => {});
+  expect(screen.queryByText('That isn’t a server address.')).toBeNull();
+  fireEvent.changeText(address, 'media.example.com');
+  fireEvent(address, 'submitEditing');
+  await act(async () => {});
+  const asked = send.mock.calls.length;
+  expect(asked).toBeGreaterThan(0);
+  fireEvent(address, 'submitEditing');
+  await act(async () => {});
+  expect(send).toHaveBeenCalledTimes(asked);
 });
