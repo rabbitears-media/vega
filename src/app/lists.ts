@@ -4,6 +4,7 @@
 // queued actions that change the replica at once.
 import {API_BASE, type Schemas} from '@rabbit-ears/core';
 import {hms, join, minutes, plural, runtime as runtimeText} from '@rabbit-ears/core/format';
+import {season, startOfDay} from '@rabbit-ears/core/occasion-dates';
 import {count} from '@rabbit-ears/core/playlists';
 import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ID, uuid, type Db} from '../sync/db';
@@ -981,4 +982,72 @@ export async function readOccasionTitles(
       ...(position && runtime && {progress: Math.min(1, position / runtime)}),
     };
   });
+}
+
+/** An occasion in season holding a title, with its other titles, as a shelf of the title's page. */
+export interface OccasionShelf {
+  id: string;
+  name: string;
+  titles: OccasionTitle[];
+}
+
+const SHELF = 20;
+const DAY_MS = 86400000;
+
+/**
+ * Each occasion in season on today's date holding itemId, which the profile may browse,
+ * nearest its anchor first, then by name, with its first titles but itemId; one left with
+ * none is left out.
+ */
+export async function readOccasionShelves(
+  replica: Replica,
+  profileId: string,
+  itemId: string,
+  today = new Date(),
+): Promise<OccasionShelf[]> {
+  const rows = await replica.read((db) =>
+    db.all(
+      `${WITH_ME}, x AS (SELECT unhex(?, '-') AS id)
+       SELECT ${uuid('o.id')} AS id, o.name, o.holiday, o.month, o.day, o.days_before, o.days_after,
+         (SELECT json_group_array(h.day) FROM holiday_date h WHERE h.key = o.holiday) AS dates
+       FROM occasion o CROSS JOIN x
+       WHERE (x.id IN (SELECT oa.item_id FROM occasion_item oa WHERE oa.occasion_id = o.id)
+           OR x.id IN (SELECT ik.item_id FROM occasion_keyword ok
+             JOIN shown_keyword ik ON ik.keyword_id = ok.keyword_id WHERE ok.occasion_id = o.id))
+         AND x.id NOT IN (SELECT ox.item_id FROM occasion_exclusion ox WHERE ox.occasion_id = o.id)
+         AND ${seen('x.id')}
+       ORDER BY o.name, o.id`,
+      [profileId, itemId],
+    ),
+  );
+  const start = startOfDay(today).getTime();
+  const near = rows.flatMap((r) => {
+    // A holiday's anchors are its dates; another's, its month and day.
+    const {window, inSeason} = season(
+      {
+        ...(r.holiday !== null
+          ? {dates: JSON.parse(String(r.dates)) as string[]}
+          : {month: Number(r.month), day: Number(r.day)}),
+        daysBefore: Number(r.days_before),
+        daysAfter: Number(r.days_after),
+      },
+      today,
+    );
+    if (!inSeason || !window) return [];
+    return [
+      {
+        id: String(r.id),
+        name: String(r.name),
+        days: Math.round(Math.abs(window.anchor.getTime() - start) / DAY_MS),
+      },
+    ];
+  });
+  const shelves: OccasionShelf[] = [];
+  for (const o of near.sort((a, b) => a.days - b.days)) {
+    const titles = (await readOccasionTitles(replica, profileId, o.id, SHELF + 1, 0))
+      .filter((t) => t.id !== itemId)
+      .slice(0, SHELF);
+    if (titles.length) shelves.push({id: o.id, name: o.name, titles});
+  }
+  return shelves;
 }

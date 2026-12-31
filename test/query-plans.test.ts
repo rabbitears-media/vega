@@ -6,6 +6,7 @@ import {readTitles} from '../src/app/library';
 import {
   hasPlaylists,
   readEntries,
+  readOccasionShelves,
   readOccasionTitles,
   readPlaylists,
   readPlayOrder,
@@ -97,6 +98,7 @@ test('a read that asks whether the profile may see an item seeks that item alone
   await readEntries(replica, ADA, uid(0x1f5));
   await readPlayOrder(replica, ADA, uid(0x1f5));
   await readOccasionTitles(replica, ADA, '00000000-0000-7000-9000-000000000001', 10, 0);
+  await readOccasionShelves(replica, ADA, uid(1));
   await readStations(replica, ADA);
   const music = new MusicCatalog({api, replica, profileId: ADA, popularWaitMs: 0});
   await music.albums();

@@ -44,6 +44,7 @@ import {
   type Entry,
   type Subject,
 } from '../../../app/menu';
+import {readOccasionShelves} from '../../../app/lists';
 import {playRoute, stepOf, toggled, type PlayRequest} from '../../../app/watch';
 import {snapshot} from '../../../player/capabilities';
 import {vegaEnv} from '../../../player/w3c';
@@ -56,6 +57,7 @@ import type {Params} from '../../routes';
 import {colors} from '../../theme';
 import {TogetherActions, useTogetherDetails} from '../account/together';
 import {Tile as CollectionTile, WatchDot} from '../library/Tile';
+import {useLive} from '../lists/use-live';
 import {AddToPlaylist, type AddTarget} from './AddToPlaylist';
 import {
   Art,
@@ -302,6 +304,16 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
   const minutes = item.metadata?.runtimeMinutes;
   const adult = model.profile?.kind === 'adult';
   const step = stepOf(state);
+  // A movie's occasions in season, as on Apple TV.
+  const occasions = useLive(
+    model,
+    (replica, profileId) =>
+      item.kind === 'movie'
+        ? readOccasionShelves(replica, profileId, item.id)
+        : Promise.resolve(undefined),
+    ['library'],
+    item.id,
+  ).value;
 
   // No position resumes from watch state, after the player asks about another device.
   const play = (positionMs?: number) =>
@@ -501,6 +513,25 @@ function PlayableDetail({d, item}: {d: DetailModel; item: Item}) {
             />
           ))
         : null}
+      {(occasions ?? []).map((o) => (
+        <Shelf
+          key={o.id}
+          title={o.name}
+          data={o.titles}
+          idOf={(t) => t.id}
+          render={(t) => (
+            <CollectionTile
+              title={t.title}
+              line={t.line}
+              art={t.posterUrl}
+              step={t.step}
+              progress={t.progress}
+              onPlayKey={plays.title(t.id)}
+              onPress={() => go.open({id: t.id, kind: t.kind as Item['kind']})}
+            />
+          )}
+        />
+      ))}
       <Cast d={d} episode={episode} />
       <Shelf
         title="Collections"

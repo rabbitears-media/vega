@@ -1,6 +1,6 @@
 // Halloween (81) holds Comet, Antenna and Bunny; Kit, a kid with a G ceiling,
 // browses only Comet and Antenna.
-import {readOccasion, readOccasionTitles} from '../src/app/lists';
+import {readOccasion, readOccasionShelves, readOccasionTitles} from '../src/app/lists';
 import type {Replica} from '../src/sync/replica';
 import {household} from './lists-support';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
@@ -85,4 +85,49 @@ test('each title has the line other grids give it: a movie its runtime and year,
     ['Comet', '1h 40m · 2019'],
     ['Saga', '40m · 1 season'],
   ]);
+});
+
+describe('a movie’s page', () => {
+  // On Oct 28: Halloween, Oct 31 from a week before, holds Antenna, Bunny and Comet; Harvest,
+  // whose date this year is Oct 30, from three days before, Comet and Antenna; Lonely, today
+  // alone, Comet only; Christmas, out of season, Comet and Antenna.
+  const today = new Date(2026, 9, 28, 15);
+  beforeEach(() =>
+    poke(replica, async (db) => {
+      await db.run(`UPDATE occasion SET month = 10, day = 31 WHERE id = ${sqlId(81)}`);
+      await db.run(
+        'INSERT INTO occasion(id, name, holiday, month, day, days_before, days_after) VALUES ' +
+          `(${sqlId(84)}, 'Harvest', 'harvest', NULL, NULL, 3, 0), ` +
+          `(${sqlId(85)}, 'Lonely', NULL, 10, 28, 0, 0), ` +
+          `(${sqlId(86)}, 'Christmas', NULL, 12, 25, 7, 0)`,
+      );
+      await db.run("INSERT INTO holiday VALUES ('harvest', 'Harvest')");
+      await db.run(
+        "INSERT INTO holiday_date VALUES ('harvest', '2025-10-31'), ('harvest', '2026-10-30')",
+      );
+      for (const [o, n] of [
+        [84, 23],
+        [84, 21],
+        [85, 23],
+        [86, 23],
+        [86, 21],
+      ])
+        await db.run(`INSERT INTO occasion_item VALUES (${sqlId(o)}, ${sqlId(n)})`);
+    }),
+  );
+
+  test('shows each occasion in season holding it, nearest first, with its other titles', async () => {
+    const shelves = await readOccasionShelves(replica, uid(1), uid(23), today);
+    expect(shelves.map((s) => [s.id, s.name, s.titles.map((t) => t.title)])).toEqual([
+      [uid(84), 'Harvest', ['Antenna']],
+      [uid(81), 'Halloween', ['Antenna', 'Bunny']],
+    ]);
+  });
+
+  test('shows none for a title the profile may not browse, or out of season', async () => {
+    replica.profile = uid(2);
+    expect(await readOccasionShelves(replica, uid(2), uid(22), today)).toEqual([]);
+    replica.profile = uid(1);
+    expect(await readOccasionShelves(replica, uid(1), uid(23), new Date(2026, 6, 1))).toEqual([]);
+  });
 });

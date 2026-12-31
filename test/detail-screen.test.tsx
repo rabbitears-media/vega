@@ -413,6 +413,37 @@ test('a collection shuffles its movies when Shuffle is pressed, not as it draws'
   expect(pushed()[0].params.run.split(',').sort()).toEqual([uid(11), uid(12), uid(13)]);
 }, 30000);
 
+// As on Apple TV: Antenna (11) and Comet (13) are in Winter, in season today, and Bunny (12) in
+// Summer, out of season; Orbit (20), a show, is in Winter too.
+test('a movie’s page shelves each of its occasions in season with its other titles', async () => {
+  const today = new Date();
+  const occasions = async (db: Parameters<typeof world>[0]) => {
+    await world(db);
+    await db.run(
+      'INSERT INTO occasion(id, name, month, day, days_before, days_after) VALUES ' +
+        `(${sqlId(80)}, 'Winter', ?, ?, 0, 0), (${sqlId(81)}, 'Summer', ?, ?, 0, 0)`,
+      [today.getMonth() + 1, today.getDate(), ((today.getMonth() + 6) % 12) + 1, 1],
+    );
+    for (const [o, n] of [
+      [80, 11],
+      [80, 13],
+      [80, 20],
+      [81, 12],
+    ])
+      await db.run(`INSERT INTO occasion_item VALUES (${sqlId(o)}, ${sqlId(n)})`);
+  };
+  await open(11, new FakeServer(), false, Detail, occasions);
+  expect(await screen.findByText('Winter', {}, {timeout: 10000})).toBeTruthy();
+  expect(screen.queryByText('Summer')).toBeNull();
+  fireEvent.press(screen.getByLabelText('Comet'));
+  expect(pushed()).toEqual([{name: 'detail', params: {id: uid(13)}}]);
+  screen.unmount();
+  await open(12, new FakeServer(), false, Detail, occasions);
+  await screen.findByLabelText('Play', {}, {timeout: 10000});
+  await act(() => new Promise((r) => setTimeout(r, 300)));
+  expect(screen.queryByText('Summer')).toBeNull();
+}, 30000);
+
 test('a long season mounts its rows down to its Play episode’s, not every row, and redraws their marks', async () => {
   await open(24, new FakeServer(), false, Detail, async (db) => {
     await world(db);
