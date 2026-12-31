@@ -5,12 +5,14 @@ import {
   channelTarget,
   collectionPlay,
   collectionRowPlay,
+  playlistPlay,
   titlePlay,
   videoPlay,
 } from '../src/app/play-key';
 import {FakeServer} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
+import {household} from './lists-support';
 import {build as youtube} from './support/youtube-fixture';
 
 let fixture: Fixture;
@@ -82,6 +84,29 @@ test('a collection resumes its place, else plays its first movie from the start'
     positionMs: 0,
   });
   expect(await collectionPlay(r, uid(999))).toBeUndefined();
+});
+
+test('a video playlist plays from the server’s place, else the replica’s anchor, else its first title', async () => {
+  const replica = await fixture.v1(household);
+  replica.profile = uid(1);
+  const r = {api: server.api(), replica, profileId: uid(1)};
+  await poke(replica, (db) =>
+    db.run(
+      `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(
+        21,
+      )}, 0, 1, 1)`,
+    ),
+  );
+  // Finished since the anchor: the server is on the next row.
+  server.on(`GET /profiles/${uid(1)}/playlists/${uid(31)}/progress`, () => ({
+    body: {status: 'next', index: 1, count: 4, itemId: uid(22)},
+  }));
+  expect(await playlistPlay(r, uid(31))).toMatchObject({id: uid(22), index: 1});
+  server.on(`GET /profiles/${uid(1)}/playlists/${uid(31)}/progress`, () => ({
+    status: 500,
+    body: {code: 'internal', message: 'down'},
+  }));
+  expect(await playlistPlay(r, uid(31))).toMatchObject({id: uid(21), index: 0});
 });
 
 // As a playlist's rows: the collection plays on from the movie, which resumes where it has progress.

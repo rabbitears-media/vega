@@ -6,7 +6,7 @@ import {inProgress, playTarget} from '@rabbit-ears/core/data';
 import {continues} from '@rabbit-ears/core/progress';
 import type {Replica} from '../sync/replica';
 import {collectionPlace, itemsByIds, readCollection, readContents} from './detail';
-import {playFrom, readPlace, readPlayOrder, readPlaylist} from './lists';
+import {playFrom, playlistPlace, readPlayOrder, readPlaylist} from './lists';
 import {readWatchStates, type PlayRequest} from './watch';
 import type {YouTubeModel} from './youtube';
 
@@ -111,7 +111,8 @@ export async function playlistPlay(r: Reach, id: string): Promise<PlayRequest | 
   if (!playlist || playlist.kind === 'music') return undefined;
   const order = await readPlayOrder(r.replica, r.profileId, id);
   if (!order.length) return undefined;
-  const place = await readPlace(
+  const place = await playlistPlace(
+    r.api,
     r.replica,
     r.profileId,
     id,

@@ -5,6 +5,7 @@ import {
   entryRoute,
   hasPlaylists,
   playFrom,
+  playlistPlace,
   rankAfter,
   readEntries,
   readPlace,
@@ -263,6 +264,70 @@ test('Play resumes from the profile’s place and starts at the top without one'
     status: 'complete',
     index: 4,
     resumes: false,
+  });
+});
+
+describe('a playlist’s place asked of the server', () => {
+  const anchor = (item: number, seq: number) =>
+    poke(replica, (db) =>
+      db.run(
+        `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(item)}, ${sqlId(
+          21,
+        )}, ${seq}, 1, 1)`,
+      ),
+    );
+  const progress = `GET /profiles/${uid(1)}/playlists/${uid(31)}/progress`;
+  const place = async (server: FakeServer) => {
+    const items = (await readPlayOrder(replica, uid(1), uid(31))).map((r) => r.itemId);
+    return playlistPlace(server.api(), replica, uid(1), uid(31), items);
+  };
+
+  test('is the server’s, which moves past a row finished since the replica’s anchor', async () => {
+    await anchor(41, 0);
+    const server = new FakeServer().on(progress, () => ({
+      body: {status: 'next', index: 1, count: 4, itemId: uid(22)},
+    }));
+    expect(await place(server)).toEqual({
+      status: 'next',
+      index: 1,
+      count: 4,
+      itemId: uid(22),
+      resumes: true,
+    });
+    server.on(progress, () => ({body: {status: 'complete', index: 4, count: 4}}));
+    expect(await place(server)).toMatchObject({status: 'complete', index: 4, resumes: false});
+  });
+
+  test('is none when the server has none, whatever the replica holds', async () => {
+    await anchor(41, 0);
+    expect(await place(new FakeServer())).toBeUndefined();
+  });
+
+  test('is the replica’s anchor while the server cannot answer, or answers what is not known', async () => {
+    await anchor(41, 0);
+    for (const answer of [
+      {status: 500, body: {code: 'internal', message: 'down'}},
+      {body: {status: 'paused', index: 2, count: 4, itemId: uid(27)}},
+    ])
+      expect(await place(new FakeServer().on(progress, () => answer))).toMatchObject({
+        status: 'resuming',
+        index: 0,
+      });
+  });
+
+  test('is the replica’s anchor, unasked, while changes wait to be sent', async () => {
+    await anchor(41, 0);
+    const queue = new ActionQueue({
+      replica,
+      api: new FakeServer().api(),
+      debounce: () => new Promise(() => {}),
+    });
+    await new PlaylistWrites(queue, replica, uid(1)).moveTo(uid(31), 1, uid(22));
+    const server = new FakeServer().on(progress, () => ({
+      body: {status: 'next', index: 2, count: 4, itemId: uid(27)},
+    }));
+    expect(await place(server)).toMatchObject({index: 1});
+    expect(server.sent).toEqual([]);
   });
 });
 

@@ -2,18 +2,19 @@
 // through the profile's views, so what a kid, or an adult hiding kids'
 // content, may not browse never shows. A playlist's edits and its place are
 // queued actions that change the replica at once.
-import {API_BASE, type Schemas} from '@rabbit-ears/core';
+import {API_BASE, type Api, type Schemas} from '@rabbit-ears/core';
 import {hms, join, minutes, plural, runtime as runtimeText} from '@rabbit-ears/core/format';
 import {season, startOfDay} from '@rabbit-ears/core/occasion-dates';
 import {count} from '@rabbit-ears/core/playlists';
+import {getProgress} from '@rabbit-ears/core/progress';
 import {containerStep, titleStep, type WatchStep} from '@rabbit-ears/core/watched';
 import {ID, uuid, type Db} from '../sync/db';
-import type {ActionQueue} from '../sync/queue';
+import {CHANGES_QUEUED, type ActionQueue} from '../sync/queue';
 import type {Replica} from '../sync/replica';
 import {COLLECTION_ORDER, readEditions} from './detail';
 import {inView} from './in-view';
 import {titleLine, yearOf} from './library';
-import {ENTRY_KINDS, PLAYLIST_KINDS, known} from './known';
+import {CONTAINER_STATUSES, ENTRY_KINDS, PLAYLIST_KINDS, known} from './known';
 import {playOrder} from './play-order';
 import {stepRuntime} from './watch';
 import {videoDuration} from './youtube';
@@ -483,6 +484,43 @@ export async function readPlace(
     count: items.length,
     itemId: items[index],
     resumes: true,
+  };
+}
+
+/**
+ * The place the server derives, which moves past a row finished since the
+ * replica's anchor; none when it has none. The replica's anchor stands while
+ * the server cannot be reached or answers a status unknown here, and while
+ * changes wait to be sent, which its answer predates.
+ */
+export async function playlistPlace(
+  api: Api,
+  replica: Replica,
+  profileId: string,
+  playlistId: string,
+  items: string[],
+): Promise<Place | undefined> {
+  const stored = () => readPlace(replica, profileId, playlistId, items);
+  if (Number((await replica.read((db) => db.all(CHANGES_QUEUED)))[0].n) > 0) return stored();
+  let answer: Schemas['PlaylistProgress'] | undefined;
+  try {
+    answer = (await getProgress(
+      {api, profile: {id: profileId}},
+      {kind: 'playlist', id: playlistId},
+    )) as Schemas['PlaylistProgress'] | undefined;
+  } catch {
+    return stored();
+  }
+  if (!answer) return undefined;
+  const status = known(CONTAINER_STATUSES, answer.status);
+  if (!status) return stored();
+  const {index} = answer;
+  return {
+    status,
+    index,
+    count: answer.count,
+    ...(answer.itemId !== undefined && {itemId: answer.itemId}),
+    resumes: status !== 'complete' && index < answer.count,
   };
 }
 

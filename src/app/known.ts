@@ -17,6 +17,11 @@ export const ENTRY_KINDS: Schemas['PlaylistEntryKind'][] = [
   'channel',
   'collection',
 ];
+export const CONTAINER_STATUSES: Schemas['ContainerProgressStatus'][] = [
+  'resuming',
+  'next',
+  'complete',
+];
 export const WATCH_TOGETHER_KINDS: Schemas['WatchTogetherKind'][] = ['movie', 'episode', 'video'];
 export const WATCH_TOGETHER_STATUSES: Schemas['WatchTogetherStatus'][] = [
   'waiting',

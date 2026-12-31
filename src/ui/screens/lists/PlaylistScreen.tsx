@@ -9,9 +9,9 @@ import {
   PlaylistWrites,
   entryRoute,
   playFrom,
+  playlistPlace,
   readEntries,
   readFavorite,
-  readPlace,
   readPlayOrder,
   readPlaylist,
   summary,
@@ -53,7 +53,8 @@ export function PlaylistScreen({params}: {params: Params}) {
       const place =
         playlist.kind === 'music'
           ? undefined
-          : await readPlace(
+          : await playlistPlace(
+              model.api,
               replica,
               profileId,
               id,

@@ -118,6 +118,9 @@ test('a playlist resumes from its place, opens a row, and starts over', async ()
       )}, 0, 1, 1)`,
     ),
   );
+  server.on(`GET /profiles/${uid(1)}/playlists/${uid(31)}/progress`, () => ({
+    body: {status: 'resuming', index: 0, count: 4, itemId: uid(21)},
+  }));
   show(<Playlist params={{id: uid(31)}} />);
   expect(await screen.findByText('weekend', {}, {timeout: 10000})).toBeTruthy();
   expect(screen.getByText('4 movies · 4h 55m')).toBeTruthy();
@@ -142,6 +145,25 @@ test('a playlist resumes from its place, opens a row, and starts over', async ()
   expect(seq).toBe(0);
   const queued = await replica.read((db) => db.all('SELECT operation_id FROM queue.action'));
   expect(queued.map((r) => r.operation_id)).toEqual(['putPlaylistProgress']);
+}, 60000);
+
+test('a playlist plays from the server’s place, which is past a row finished since the replica’s anchor', async () => {
+  await poke(replica, (db) =>
+    db.run(
+      `INSERT INTO playlist_progress VALUES (${sqlId(1)}, ${sqlId(31)}, ${sqlId(41)}, ${sqlId(
+        21,
+      )}, 0, 1, 1)`,
+    ),
+  );
+  server.on(`GET /profiles/${uid(1)}/playlists/${uid(31)}/progress`, () => ({
+    body: {status: 'next', index: 1, count: 4, itemId: uid(22)},
+  }));
+  show(<Playlist params={{id: uid(31)}} />);
+  expect(await screen.findByText('2 of 4 · Bunny', {}, {timeout: 10000})).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Resume'));
+  expect(pushed()).toEqual([
+    {name: 'player', params: {id: uid(22), playlist: uid(31), index: '1', edition: uid(522)}},
+  ]);
 }, 60000);
 
 // Antenna is 45 minutes in, Bunny unwatched, and Saga (entry 43) has Pilot watched and Second not.
