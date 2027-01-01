@@ -11,8 +11,9 @@ import {
   videoLine,
   type Track,
 } from '../src/app/detail';
+import {SyncEngine} from '../src/sync/engine';
 import {ReplicaEmpty, type Replica} from '../src/sync/replica';
-import {BASE, FakeServer} from './support/fake-server';
+import {BASE, FakeServer, RANGES} from './support/fake-server';
 import {Fixture, poke, sqlId, uid} from './support/fixture';
 import {world} from './detail-world';
 
@@ -181,6 +182,78 @@ test('a person has their titles by name, and a collection its movies in release 
   expect(page?.collection).toMatchObject({name: 'Trilogy', movieCount: 3, unwatchedCount: 3});
   expect(page?.movies.map((i) => i.parsedTitle)).toEqual(['Antenna', 'Bunny', 'Comet']);
 });
+
+// The server retires `shown_credit`: a table, then a view, then gone. The table here is empty.
+test.each([
+  ['a table', []],
+  [
+    'a view',
+    [
+      'DROP TABLE shown_credit',
+      'CREATE VIEW shown_credit AS SELECT id AS credit_id FROM credit_shown',
+    ],
+  ],
+  ['absent', ['DROP TABLE shown_credit']],
+])(
+  'credits show as the synced metadata setting says where shown_credit is %s',
+  async (_, statements) => {
+    const adopted = await fixture.v1(async (db) => {
+      await world(db);
+      for (const s of statements) await db.run(s);
+    });
+    await adopted.close();
+    const replica = await fixture.open();
+    expect(await replica.dropOutdated()).toBe(false);
+    replica.profile = uid(1);
+    const m = new DetailModel({api: server.api(), replica, profileId: uid(1), itemId: uid(11)});
+    const engine = new SyncEngine({
+      replica,
+      api: server.api(),
+      base: BASE,
+      flush: async () => {},
+      signOut: async () => {},
+      snapshot: async () => {},
+    });
+    const setting = (source: string, mode: string) => ({
+      tables: [
+        {
+          name: 'server_info',
+          columns: ['id', 'name', 'metadata_source', 'metadata_mode'],
+          rows: [[1, 'Home', source, mode]],
+        },
+      ],
+    });
+    const shown = async () => {
+      await m.reload();
+      const person = await readPerson(replica, uid(1), uid(70));
+      return [
+        m.credits.cast.map((c) => c.name),
+        m.credits.crew.length,
+        person?.items.map((i) => i.parsedTitle) ?? [],
+      ];
+    };
+    const ALL = [['Pat Actor'], 2, ['Antenna']];
+    const NONE = [[], 0, []];
+    expect(await shown()).toEqual(ALL);
+    const heard: string[] = [];
+    replica.subscribe((group) => heard.push(group));
+    for (const [page, expected] of [
+      [setting('local', 'only'), NONE],
+      [setting('local', 'preferred'), ALL],
+      [{tombstones: [{table: 'server_info', keys: [[1]]}]}, NONE],
+      [setting('remote', 'preferred'), ALL],
+      [setting('remote', 'only'), ALL],
+    ]) {
+      server.queue('GET /sync/changes', {
+        body: {mode: 'diff', ranges: RANGES, version: 2, ...(page as object)},
+      });
+      await engine.catchUp();
+      // The group a title's page reads again on.
+      expect(heard.splice(0)).toEqual(['library']);
+      expect([page, await shown()]).toEqual([page, expected]);
+    }
+  },
+);
 
 test('a collection’s place comes from the server and is none out of reach', async () => {
   server.on(`GET /profiles/${uid(1)}/collections/${uid(60)}/progress`, () => ({

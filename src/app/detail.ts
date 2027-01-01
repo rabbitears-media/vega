@@ -43,11 +43,11 @@ export interface Media {
 const ME = "unhex(?1, '-')";
 const opens = (item: string) => inView('profile_item_open', ME, item);
 const browses = (item: string) => inView('profile_item', ME, item);
-/** Whether the server shows remote metadata, which collections and TMDB's people need. */
+/** Whether the server shows remote metadata, which credits, collections and TMDB's people need. */
 const USE_REMOTE = `(SELECT NOT (COALESCE(s.metadata_source, 'local') = 'local'
   AND COALESCE(s.metadata_mode, 'only') = 'only') FROM (SELECT 1) LEFT JOIN server_info s ON s.id = 1)`;
 /** The credits the server's metadata settings show. */
-const CREDITS = 'credit c JOIN shown_credit sc ON sc.credit_id = c.id';
+const CREDITS = `(SELECT * FROM credit WHERE ${USE_REMOTE}) c`;
 
 const art = (column: string) =>
   `(SELECT ${column} FROM profile_art WHERE account_id = ${ME} AND item_id = i.id)`;

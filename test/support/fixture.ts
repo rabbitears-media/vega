@@ -33,14 +33,15 @@ async function script(db: Db, sql: string) {
 /**
  * Stores what each item shows under the server's metadata settings, as the
  * server does on each write: what the shipped views it deprecated still
- * answer from the rows written. A release without the tables has none to store.
+ * answer from the rows written. A release without the tables has none to store,
+ * and `shown_credit`, which nothing reads, stays as it is.
  */
 async function storeShown(db: Db) {
   const [held] = await db.all(
     "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = 'shown_metadata'",
   );
   if (!Number(held.n)) return;
-  for (const t of ['shown_metadata', 'shown_genre', 'shown_credit', 'shown_keyword'])
+  for (const t of ['shown_metadata', 'shown_genre', 'shown_keyword'])
     await db.run(`DELETE FROM ${t}`);
   await db.run(
     'INSERT INTO shown_metadata SELECT item_id, provider, provider_id, status, title, overview, ' +
@@ -48,7 +49,6 @@ async function storeShown(db: Db) {
       'poster_from, backdrop_from FROM item_shown',
   );
   await db.run('INSERT INTO shown_genre SELECT item_id, genre_id FROM item_genre_shown');
-  await db.run('INSERT INTO shown_credit SELECT id FROM credit_shown');
   await db.run('INSERT INTO shown_keyword SELECT item_id, keyword_id FROM item_keyword_shown');
 }
 

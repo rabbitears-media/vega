@@ -70,7 +70,7 @@ export interface ModelOptions {
   deviceModel: string;
 }
 
-const KEYS = {base: 'server', token: 'token', me: 'me', zone: 'zone'};
+const KEYS = {base: 'server', token: 'token', me: 'me', zone: 'zone', version: 'server-version'};
 
 export class AppModel {
   phase: Phase = {kind: 'starting'};
@@ -123,6 +123,14 @@ export class AppModel {
    */
   get serverZone(): string | undefined {
     return this.o.storage.get(KEYS.zone);
+  }
+
+  /**
+   * The server's version as it last reported it, for Troubleshooting to show.
+   * What the server can do is read only from a Health it answers this launch.
+   */
+  get serverVersion(): string | undefined {
+    return this.o.storage.get(KEYS.version);
   }
 
   /** What this device keeps across launches, for the settings that are its own. */
@@ -218,7 +226,7 @@ export class AppModel {
   async signedIn(found: Found, result: Schemas['SignInResult']) {
     this.o.storage.set(KEYS.base, found.base);
     this.o.storage.set(KEYS.token, result.token);
-    this.o.storage.set(KEYS.zone, found.health.timeZone);
+    this.keepHealth(found.health);
     this.connect(found.base, result.token);
     this.keepLeast('sign-in.me', result.me);
     await this.openSession();
@@ -462,12 +470,21 @@ export class AppModel {
         await this.who(true);
       }
     }
-    try {
-      const health = await ok(this.api.GET('/health'));
-      this.o.storage.set(KEYS.zone, health.timeZone);
-    } catch {
-      // Kept as it was.
-    }
+    // Out of reach, what is kept stays as it was.
+    await this.readHealth().catch(() => {});
+  }
+
+  /** The server's Health, kept for later launches unless the device signed out before the answer. */
+  async readHealth(): Promise<Schemas['Health']> {
+    const api = this.api;
+    const health = await ok(api.GET('/health'));
+    if (this.client === api) this.keepHealth(health);
+    return health;
+  }
+
+  private keepHealth(health: Schemas['Health']) {
+    this.o.storage.set(KEYS.zone, health.timeZone);
+    this.o.storage.set(KEYS.version, health.version);
   }
 
   /** Reads /me again, so the active profile shows what a save changed, as the web client's does. */

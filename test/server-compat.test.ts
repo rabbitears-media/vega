@@ -244,6 +244,7 @@ describe('a server older than this build', () => {
   /** An engine whose snapshot is the server's snapshot of f's release. */
   const engine = (f: Fixture, replica: Replica, server: FakeServer) =>
     new SyncEngine({
+      base: BASE,
       replica,
       api: server.api(),
       flush: async () => {},

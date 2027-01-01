@@ -4,6 +4,7 @@
 import {ok, type Api, type Schemas} from '@rabbit-ears/core';
 import {day, type Entry} from '@rabbit-ears/core/changelog';
 import {ID, id} from '../sync/db';
+import {lastSyncKey} from '../sync/engine';
 import {CHANGES_QUEUED} from '../sync/queue';
 import {ReplicaEmpty} from '../sync/replica';
 import type {SyncSession} from '../sync/session';
@@ -376,6 +377,9 @@ export interface TroubleshootingDetails {
 
 export interface TroubleshootingHost extends PrefsHost {
   base?: string;
+  /** The version the server at base last gave, shown while it is out of reach. */
+  serverVersion?: string;
+  readHealth(): Promise<Schemas['Health']>;
   recent: Schemas['ClientError'][];
   osVersion: string;
 }
@@ -385,7 +389,7 @@ export async function troubleshooting(host: TroubleshootingHost): Promise<Troubl
   const session = host.session;
   let health: Schemas['Health'] | undefined;
   try {
-    health = await ok(host.api.GET('/health'));
+    health = await host.readHealth();
   } catch {
     // Offline: the rows say what this device holds.
   }
@@ -405,16 +409,17 @@ export async function troubleshooting(host: TroubleshootingHost): Promise<Troubl
   const me = host.me;
   const engine = session?.engine;
   const ranges = engine?.ranges;
+  const state = engine?.unsupported ? 'Needs update' : health ? 'Synced' : 'Offline';
   const span = (low: number, high: number) => (low === high ? `${low}` : `${low}–${high}`);
   const rows: [string, string | undefined][] = [
     ['Server', host.base],
-    ['Server version', health?.version ?? 'Unknown'],
+    ['Server version', health?.version ?? host.serverVersion ?? 'Unknown'],
     ['Built for API', API_VERSION],
     [
       'Sync schema',
       ranges ? `This app 1 · server ${span(ranges.schemaMin, ranges.schemaMax)}` : 'This app 1',
     ],
-    ['Last sync', lastSync(engine, health !== undefined)],
+    ['Last sync', `${await lastSync(host)} · ${state}`],
     ['Library replica', `Version ${version ?? 'none'}`],
     ['Device', me?.device && `${me.device.name} · ${me.device.id}`],
     ['Household', me?.household?.name],
@@ -429,10 +434,11 @@ export async function troubleshooting(host: TroubleshootingHost): Promise<Troubl
   };
 }
 
-function lastSync(engine: SyncSession['engine'] | undefined, online: boolean): string {
-  const state = engine?.unsupported ? 'Needs update' : online ? 'Synced' : 'Offline';
-  const at = engine?.lastSyncMs ? new Date(engine.lastSyncMs).toLocaleString() : 'Never';
-  return `${at} · ${state}`;
+/** When this device last caught up with the server; Unknown for a replica whose time was not kept. */
+async function lastSync({base, session}: TroubleshootingHost): Promise<string> {
+  const at = base && (await session?.replica.kept(lastSyncKey(base)));
+  if (at) return new Date(Number(at)).toLocaleString();
+  return session && !session.replica.isEmpty ? 'Unknown' : 'Never';
 }
 
 /** The page as plain text, as Send to server log sends it, cut to the 4000 characters the server keeps. */

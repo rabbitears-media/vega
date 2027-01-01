@@ -74,6 +74,7 @@ export class SyncSession {
     engine = new SyncEngine({
       replica,
       api: o.api,
+      base: o.base,
       flush: async () => {
         // No replica yet to send against: the snapshot comes first.
         if (replica.isEmpty) return;

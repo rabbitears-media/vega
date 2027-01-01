@@ -5,7 +5,7 @@
 import {ID, uuid as u, type Db} from '../src/sync/db';
 import {SyncEngine} from '../src/sync/engine';
 import type {Replica} from '../src/sync/replica';
-import {FakeServer, RANGES} from './support/fake-server';
+import {BASE, FakeServer, RANGES} from './support/fake-server';
 import {Fixture, account, poke, sqlId, uid} from './support/fixture';
 
 let fixture: Fixture;
@@ -313,6 +313,7 @@ test('sync applies people rows and tombstones behind the views', async () => {
     },
   });
   await new SyncEngine({
+    base: BASE,
     replica,
     api: server.api(),
     flush: async () => {},

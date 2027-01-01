@@ -1,6 +1,6 @@
 // Troubleshooting's details and report, the clears' wording, the changelog
 // and moving the device between households.
-import type {Schemas} from '@rabbit-ears/core';
+import {ok, type Schemas} from '@rabbit-ears/core';
 import {
   CLEARS,
   changelog,
@@ -12,6 +12,7 @@ import {
   troubleshooting,
 } from '../src/app/account';
 import type {Profile} from '../src/app/model';
+import {lastSyncKey} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import type {SyncSession} from '../src/sync/session';
 import {API_VERSION} from '../src/sync/version';
@@ -35,6 +36,7 @@ const me = {
 } as unknown as Schemas['Me'];
 
 const health = {status: 'ok', version: '0.51.0', setupRequired: false, passwordReset: false};
+const readHealth = () => ok(server.api().GET('/health'));
 
 test('Troubleshooting names this device, its server and what waits unsent, and no one else', async () => {
   const replica = await fixture.v1(async (db) => account(db, 1, 'Avery'));
@@ -60,7 +62,6 @@ test('Troubleshooting names this device, its server and what waits unsent, and n
     queue,
     engine: {
       ranges: {apiMin: '0.40.0', apiMax: '0.99.0', schemaMin: 1, schemaMax: 2},
-      lastSyncMs: 0,
     },
   } as unknown as SyncSession;
   const details = await troubleshooting({
@@ -71,6 +72,7 @@ test('Troubleshooting names this device, its server and what waits unsent, and n
     profile: {id: uid(1), name: 'Avery'} as Profile,
     recent: [{at: '2026-12-14T10:00:00Z', context: 'home.load', message: 'Boom', level: 'error'}],
     osVersion: 'kepler 1',
+    readHealth,
   });
   expect(details.online).toBe(true);
   expect(details.pending).toBe(1);
@@ -90,11 +92,38 @@ test('Troubleshooting names this device, its server and what waits unsent, and n
 });
 
 test('with the server out of reach the page is offline and says so', async () => {
-  const details = await troubleshooting({api: server.api(), me, recent: [], osVersion: ''});
+  const details = await troubleshooting({
+    api: server.api(),
+    me,
+    recent: [],
+    osVersion: '',
+    readHealth,
+  });
   expect(details.online).toBe(false);
   expect(details.pending).toBe(0);
   expect(details.rows.find((r) => r.label === 'Server version')?.value).toBe('Unknown');
   expect(details.rows.find((r) => r.label === 'Last sync')?.value).toBe('Never · Offline');
+});
+
+test('a replica whose last sync this device did not keep, or kept for another server, reads Unknown, not Never', async () => {
+  const replica = await fixture.v1();
+  const lastSync = async () => {
+    const details = await troubleshooting({
+      api: server.api(),
+      session: {replica} as unknown as SyncSession,
+      base: BASE,
+      recent: [],
+      osVersion: '',
+      readHealth,
+    });
+    return details.rows.find((r) => r.label === 'Last sync')?.value;
+  };
+  expect(await lastSync()).toBe('Unknown · Offline');
+  await replica.keep(lastSyncKey('https://other.test'), '1');
+  expect(await lastSync()).toBe('Unknown · Offline');
+  const at = Date.UTC(2026, 11, 30, 12);
+  await replica.keep(lastSyncKey(BASE), String(at));
+  expect(await lastSync()).toBe(`${new Date(at).toLocaleString()} · Offline`);
 });
 
 test('Send to server log sends the page as one troubleshooting entry, cut to what the server keeps', async () => {
@@ -241,6 +270,7 @@ test('a Me whose device could not be read leaves the Device row out', async () =
     me: lacking,
     recent: [],
     osVersion: '',
+    readHealth,
   });
   expect(details.rows.map((r) => r.label)).not.toContain('Device');
 });

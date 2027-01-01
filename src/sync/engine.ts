@@ -22,9 +22,14 @@ const FIRST_WAIT = 1_000;
  */
 const DOORBELL_LIMIT = 35_000;
 
+/** The replica's kept value of when a pass with the server at base last caught up, in Unix milliseconds. */
+export const lastSyncKey = (base: string) => `last-sync:${base}`;
+
 interface EngineOptions {
   replica: Replica;
   api: Api;
+  /** The server's origin. */
+  base: string;
   /** Downloads the snapshot in schema into the replica's folder as the file name. */
   snapshot(schema: number, name: string): Promise<void>;
   /** Sends the action queue; throws when it leaves a change unsent the server would replay. */
@@ -49,7 +54,6 @@ export class SyncEngine {
    */
   unsupported = false;
   ranges: Schemas['SyncRanges'] | undefined;
-  lastSyncMs: number | undefined;
 
   private pass: Promise<void> | undefined;
   private stopped = false;
@@ -75,11 +79,12 @@ export class SyncEngine {
     return this.pass;
   }
 
-  /** Replaces the replica with a new snapshot; the queue is kept. */
+  /** Replaces the replica with a new snapshot and forgets the last sync; the queue is kept. */
   async reset() {
     if (!this.o.replica.isEmpty)
       await this.o.replica.write(async (db) => {
         await db.run('DELETE FROM sync_state');
+        await db.run('DELETE FROM queue.meta WHERE key = ?', [lastSyncKey(this.o.base)]);
         return [undefined, new Changes()];
       });
     await this.catchUp();
@@ -143,7 +148,8 @@ export class SyncEngine {
     while (!this.unsupported && !this.stopped) {
       await this.o.flush();
       if (await this.pull()) {
-        this.lastSyncMs = (this.o.now ?? Date.now)();
+        if (!this.unsupported)
+          await this.o.replica.keep(lastSyncKey(this.o.base), String((this.o.now ?? Date.now)()));
         return;
       }
     }

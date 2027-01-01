@@ -16,11 +16,12 @@ import {FakeServer} from './support/fake-server';
 import {Fixture, account, sqlId, uid} from './support/fixture';
 import {musicReplica} from './music-support';
 
-/** The views the server's docs/deprecations.md names, which a later sync schema drops. */
+/** The views the server's docs/deprecations.md names, and `shown_credit`, which it retires: a later sync schema drops each. */
 const DEPRECATED = [
   'item_shown',
   'item_genre_shown',
   'credit_shown',
+  'shown_credit',
   'item_keyword_shown',
   'metadata_setting',
   'item_file',

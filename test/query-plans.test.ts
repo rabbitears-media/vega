@@ -177,6 +177,13 @@ test('a title page and a person’s titles seek them by id or credit, not among 
   expect(steps((s) => /^(SCAN i\b|SEARCH i USING (COVERING )?INDEX item_kind_)/.test(s))).toEqual(
     [],
   );
+  const credits = steps((s) => /^(SCAN|SEARCH) credit\b/.test(s)).map((s) => s.split(' in ')[0]);
+  expect(new Set(credits)).toEqual(
+    new Set([
+      'SEARCH credit USING INDEX credit_item_id_kind_position (item_id=?)',
+      'SEARCH credit USING INDEX credit_person (person_id=?)',
+    ]),
+  );
 });
 
 test('Music’s genres are read from the music libraries’ titles, not every title’s genres', async () => {

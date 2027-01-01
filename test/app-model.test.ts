@@ -3,7 +3,7 @@
 // device remembers it.
 import {ok} from '@rabbit-ears/core';
 import {Reporter} from '@rabbit-ears/core/report';
-import {ProfileMemory} from '../src/app/account';
+import {ProfileMemory, troubleshooting} from '../src/app/account';
 import {AppModel, type Storage} from '../src/app/model';
 import {findServer} from '../src/app/server';
 import {SyncEngine} from '../src/sync/engine';
@@ -523,6 +523,84 @@ test('the server’s time zone is kept from sign-in, follows each launch, and go
 
   await unnamed.signOut();
   expect(kept.has('zone')).toBe(false);
+});
+
+const DOWN = {status: 503, body: {code: 'unavailable', message: ''}};
+const offline = () => {
+  for (const path of ['/health', '/me', '/sync/changes']) server.on(`GET ${path}`, () => DOWN);
+};
+
+/** What Troubleshooting says of m's server and sync, as its screen asks. */
+async function says(m: AppModel) {
+  const {rows} = await troubleshooting({
+    api: m.api,
+    session: m.session,
+    me: m.me,
+    base: m.base,
+    serverVersion: m.serverVersion,
+    readHealth: () => m.readHealth(),
+    recent: [],
+    osVersion: '',
+  });
+  return ['Server version', 'Last sync'].map((l) => rows.find((r) => r.label === l)?.value);
+}
+
+test('offline, Troubleshooting says the version and last sync known earlier, until their server or replica goes', async () => {
+  const at = Date.UTC(2026, 11, 30, 12);
+  const synced = `${new Date(at).toLocaleString()} · Offline`;
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  await m.session!.engine.catchUp().catch(() => {});
+  await m.session!.replica.adopt(fixture.served());
+  server.on('GET /sync/changes', () => ({
+    body: {mode: 'diff', ranges: RANGES, version: 900, tables: [], tombstones: []},
+  }));
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(at);
+  await m.session!.engine.catchUp();
+  clock.mockRestore();
+  // The server was updated since the sign-in; the page is the first to read it.
+  server.on('GET /health', () => ({body: {version: '0.52.0'}}));
+  expect((await says(m))[0]).toBe('0.52.0');
+  await m.session!.end(false);
+
+  offline();
+  const launch = model();
+  await launch.start();
+  expect(await says(launch)).toEqual(['0.52.0', synced]);
+
+  await launch.clearLocalData();
+  expect(await says(launch)).toEqual(['0.52.0', 'Never · Offline']);
+
+  await launch.signOut();
+  expect(launch.serverVersion).toBeUndefined();
+  const other = {base: 'http://other.test', encrypted: true, health: {version: '0.60.0'}};
+  await launch.signedIn(other as never, {token: 't', me: me() as never});
+  expect(await says(launch)).toEqual(['0.60.0', 'Never · Offline']);
+});
+
+test('a launch keeps the version its server answers, and not one answered after signing out', async () => {
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never});
+  expect(m.serverVersion).toBe('0.51.0');
+  server.on('GET /health', () => ({body: {version: '0.52.0'}}));
+  const launch = model();
+  await launch.start();
+  expect(launch.serverVersion).toBe('0.52.0');
+
+  let answer!: () => void;
+  server.on(
+    'GET /health',
+    () =>
+      new Promise((r) => {
+        answer = () => r({body: {version: '0.53.0', timeZone: 'America/New_York'}});
+      }),
+  );
+  const reading = launch.readHealth();
+  while (!answer) await new Promise((r) => setImmediate(r));
+  await launch.signOut();
+  answer();
+  await reading;
+  expect([...kept.keys()]).toEqual([]);
 });
 
 const OFF_SERVER = [

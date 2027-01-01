@@ -16,6 +16,7 @@ const STAND_INS: Record<string, {from: string; select: string}> = {
       'content_rating, poster_path, backdrop_path, external_id, poster_from, backdrop_from',
   },
   shown_genre: {from: 'item_genre_shown', select: 'item_id, genre_id'},
+  // Read by nothing, but a launch drops a replica that lacks what shipped.ts names.
   shown_credit: {from: 'credit_shown', select: 'id AS credit_id'},
   shown_keyword: {from: 'item_keyword_shown', select: 'item_id, keyword_id'},
 };

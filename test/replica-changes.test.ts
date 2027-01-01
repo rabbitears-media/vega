@@ -1,8 +1,9 @@
 import fs from 'node:fs';
+import {ID} from '../src/sync/db';
 import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import {Changes, type Group, type Replica, type Scope} from '../src/sync/replica';
-import {FakeServer, RANGES} from './support/fake-server';
+import {BASE, FakeServer, RANGES} from './support/fake-server';
 import {Fixture, poke, uid} from './support/fixture';
 
 const me = uid(0x67);
@@ -39,6 +40,7 @@ async function opened(): Promise<{replica: Replica; heard: Heard}> {
 
 function engine(replica: Replica, flush = async () => {}) {
   return new SyncEngine({
+    base: BASE,
     replica,
     api: server.api(),
     flush,
@@ -203,7 +205,7 @@ test('adopting a snapshot and changing the profile report everything', async () 
   expect(heard.every(([, s]) => s === 'all')).toBe(true);
 });
 
-test('what the metadata settings show reports to the library group', async () => {
+test('what the metadata settings show reports to the library group, but for shown_credit, which nothing reads', async () => {
   const {replica, heard} = await opened();
   const shown = (name: string, columns: string[], ...rows: unknown[][]) => ({name, columns, rows});
   server.queue(
@@ -229,12 +231,13 @@ test('what the metadata settings show reports to the library group', async () =>
         rows: {
           shown_metadata: [[item]],
           shown_genre: [[item, uid(90)]],
-          shown_credit: [[uid(91)]],
           shown_keyword: [[item, 92]],
         },
       },
     ],
   ]);
+  const taken = `SELECT 1 AS x FROM shown_credit WHERE credit_id = ${ID}`;
+  expect(await replica.read((db) => db.all(taken, [uid(91)]))).toEqual([{x: 1}]);
 });
 
 test('a held id’s watch changes wait for its release, which tells them once', async () => {

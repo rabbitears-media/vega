@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {API_BASE, createApi} from '@rabbit-ears/core';
 import {ID, uuid} from '../src/sync/db';
-import {SyncEngine} from '../src/sync/engine';
+import {SyncEngine, lastSyncKey} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import type {Replica} from '../src/sync/replica';
 import {SyncSession} from '../src/sync/session';
@@ -19,6 +19,7 @@ afterEach(() => fixture.remove());
 
 function engine(replica: Replica, flush = async () => {}, signOut = async () => {}) {
   return new SyncEngine({
+    base: BASE,
     replica,
     api: server.api(),
     flush,
@@ -155,6 +156,34 @@ test('mode unsupported stops syncing and writes nothing', async () => {
   expect(replica.isEmpty).toBe(true);
   await e.follow();
   expect(server.paths()).toEqual(['/sync/changes']);
+});
+
+test('the last sync kept is when a pass last caught up; one that failed or met an unsupported server is none, and a reset forgets it', async () => {
+  const replica = await fixture.open();
+  await replica.adopt(fixture.served());
+  const pass = (at: number) =>
+    new SyncEngine({
+      replica,
+      api: server.api(),
+      base: BASE,
+      flush: async () => {},
+      signOut: async () => {},
+      snapshot: async () => {},
+      now: () => at,
+    });
+  const kept = () => replica.kept(lastSyncKey(BASE));
+  server.queue('GET /sync/changes', diff(600));
+  await pass(1).catchUp();
+  expect(await kept()).toBe('1');
+  server.queue('GET /sync/changes', {status: 503, body: {code: 'unavailable', message: ''}});
+  await expect(pass(2).catchUp()).rejects.toThrow();
+  expect(await kept()).toBe('1');
+  server.queue('GET /sync/changes', {body: {mode: 'unsupported', ranges: RANGES}});
+  await pass(3).catchUp();
+  expect(await kept()).toBe('1');
+  server.queue('GET /sync/changes', {status: 503, body: {code: 'unavailable', message: ''}});
+  await expect(pass(4).reset()).rejects.toThrow();
+  expect(await kept()).toBeUndefined();
 });
 
 test('a server that replays no batch claiming REPLAY_VERSION stops syncing', async () => {
@@ -388,6 +417,7 @@ test('a doorbell unanswered for 35 s is let go as not rung, leaving no timer', a
     );
     const asked: Request[] = [];
     const e = new SyncEngine({
+      base: BASE,
       replica,
       api: createApi({
         baseUrl: BASE + API_BASE,
@@ -440,6 +470,7 @@ test('follow waits on no doorbell in the background, and catches up once back', 
     polls.length === 1 ? new Promise(() => {}) : {body: {changed: true, ranges: RANGES}},
   );
   const e = new SyncEngine({
+    base: BASE,
     replica,
     api: createApi({
       baseUrl: BASE + API_BASE,

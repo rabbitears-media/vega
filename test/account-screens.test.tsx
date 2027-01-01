@@ -23,7 +23,7 @@ import {pressBack, trapBack} from './support/back';
 import {BASE, FakeServer} from './support/fake-server';
 import {Fixture, account as insertAccount, poke, uid} from './support/fixture';
 import {imageSource} from '../src/app/model';
-import {serverUrl} from '@rabbit-ears/core';
+import {ok, serverUrl} from '@rabbit-ears/core';
 
 let fixture: Fixture;
 let server: FakeServer;
@@ -70,6 +70,7 @@ async function appModel(active: Profile = avery, extra: object = {}) {
     image: (p?: string) => imageSource(BASE, 'token', p),
     url: (p?: string) => serverUrl(BASE, p),
     subscribe: () => () => {},
+    readHealth: () => ok(server.api().GET('/health')),
     refreshProfile: async () => {
       calls.push('refresh');
       // The server answers /me with the picture Gravatar now stands in with.

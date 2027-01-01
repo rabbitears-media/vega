@@ -37,6 +37,8 @@ export function Troubleshooting() {
         profile: model.profile,
         me: model.me,
         base: model.base,
+        serverVersion: model.serverVersion,
+        readHealth: () => model.readHealth(),
         recent: model.reporter.recent,
         osVersion: osVersion(),
       }).then(setDetails),

@@ -84,7 +84,6 @@ const GROUPS: Record<Group, string[]> = {
     'genre',
     'person',
     'credit',
-    'shown_credit',
     'item_keyword',
     'shown_keyword',
     'edition',
