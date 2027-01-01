@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-31",
+    "changes": [
+      "Offline, Troubleshooting still shows your server’s version and the last sync.",
+      "The PIN pad shows a line below its keys only when a PIN is refused."
+    ]
+  },
+  {
     "date": "2026-12-28",
     "changes": [
       "When this app and your server can’t work together, the app says which to update.",
