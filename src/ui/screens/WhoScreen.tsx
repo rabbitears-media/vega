@@ -72,9 +72,7 @@ export function WhoScreen() {
           <Face id={pinFor.id} name={pinFor.name} color={pinFor.color} size={120} />
           <Text style={styles.pinTitle}>{`Enter ${possessive(pinFor.name)} PIN`}</Text>
           <PinPad onDone={(pin) => choose(pinFor, pin)} locked={error === LOCKED} />
-          <Text style={[styles.hint, error ? {color: colors.accent} : null]}>
-            {error ?? 'Forgot it? An adult in your household can reset it.'}
-          </Text>
+          <Text style={styles.pinError}>{error}</Text>
           <Button title="Back" preferred={error === LOCKED} onPress={closePad} />
         </View>
       </View>
@@ -223,5 +221,6 @@ const styles = sheet({
   },
   keyFocused: {backgroundColor: colors.focus, transform: [{scale: 1.08}]},
   keyText: {color: colors.text, fontSize: 40, fontWeight: '600'},
-  hint: {color: colors.secondary, fontSize: 26},
+  // As tall empty as with a line, so an error moves nothing.
+  pinError: {color: colors.accent, fontSize: 26, lineHeight: 34, minHeight: 34},
 });
