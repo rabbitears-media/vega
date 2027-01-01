@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import {ID} from '../src/sync/db';
 import {SyncEngine} from '../src/sync/engine';
 import {ActionQueue} from '../src/sync/queue';
 import {Changes, type Group, type Replica, type Scope} from '../src/sync/replica';
@@ -205,7 +204,7 @@ test('adopting a snapshot and changing the profile report everything', async () 
   expect(heard.every(([, s]) => s === 'all')).toBe(true);
 });
 
-test('what the metadata settings show reports to the library group, but for shown_credit, which nothing reads', async () => {
+test('what the metadata settings show reports to the library group', async () => {
   const {replica, heard} = await opened();
   const shown = (name: string, columns: string[], ...rows: unknown[][]) => ({name, columns, rows});
   server.queue(
@@ -218,7 +217,6 @@ test('what the metadata settings show reports to the library group, but for show
           [item, '', 'unmatched', 'Antenna'],
         ),
         shown('shown_genre', ['item_id', 'genre_id'], [item, uid(90)]),
-        shown('shown_credit', ['credit_id'], [uid(91)]),
         shown('shown_keyword', ['item_id', 'keyword_id'], [item, 92]),
       ],
     }),
@@ -236,8 +234,6 @@ test('what the metadata settings show reports to the library group, but for show
       },
     ],
   ]);
-  const taken = `SELECT 1 AS x FROM shown_credit WHERE credit_id = ${ID}`;
-  expect(await replica.read((db) => db.all(taken, [uid(91)]))).toEqual([{x: 1}]);
 });
 
 test('a held id’s watch changes wait for its release, which tells them once', async () => {

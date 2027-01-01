@@ -183,17 +183,11 @@ test('a person has their titles by name, and a collection its movies in release 
   expect(page?.movies.map((i) => i.parsedTitle)).toEqual(['Antenna', 'Bunny', 'Comet']);
 });
 
-// The server retires `shown_credit`: a table, then a view, then gone. The table here is empty.
+// The server retires `shown_credit`: a table, then a view, then gone. The fixture holds the view.
 test.each([
-  ['a table', []],
-  [
-    'a view',
-    [
-      'DROP TABLE shown_credit',
-      'CREATE VIEW shown_credit AS SELECT id AS credit_id FROM credit_shown',
-    ],
-  ],
-  ['absent', ['DROP TABLE shown_credit']],
+  ['a table', ['DROP VIEW shown_credit', 'CREATE TABLE shown_credit (credit_id BLOB PRIMARY KEY)']],
+  ['a view', []],
+  ['absent', ['DROP VIEW shown_credit']],
 ])(
   'credits show as the synced metadata setting says where shown_credit is %s',
   async (_, statements) => {
