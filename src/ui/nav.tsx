@@ -11,11 +11,13 @@ export interface Route {
 interface Nav {
   push(route: Route): void;
   pop(): void;
+  /** Takes every pushed screen named one of names off the stack, wherever it lies. */
+  drop(names: string[]): void;
 }
 
 // The actions never change, so only the shell's Stack, which reads the stack, draws again on a
 // push or pop.
-const NavContext = createContext<Nav>({push: () => {}, pop: () => {}});
+const NavContext = createContext<Nav>({push: () => {}, pop: () => {}, drop: () => {}});
 const StackContext = createContext<Route[]>([]);
 
 export const useNav = () => useContext(NavContext);
@@ -26,6 +28,13 @@ export function NavProvider(p: {children: React.ReactNode; onRootBack?: () => bo
   const [stack, setStack] = useState<Route[]>([]);
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const drop = useCallback(
+    (names: string[]) =>
+      setStack((s) =>
+        s.some((r) => names.includes(r.name)) ? s.filter((r) => !names.includes(r.name)) : s,
+      ),
+    [],
+  );
   const back = useStable(() => {
     if (stack.length) {
       pop();
@@ -38,7 +47,7 @@ export function NavProvider(p: {children: React.ReactNode; onRootBack?: () => bo
     const sub = BackHandler.addEventListener('hardwareBackPress', back);
     return () => sub.remove();
   }, [back]);
-  const nav = useMemo(() => ({push, pop}), [push, pop]);
+  const nav = useMemo(() => ({push, pop, drop}), [push, pop, drop]);
   return (
     <NavContext.Provider value={nav}>
       <StackContext.Provider value={stack}>{p.children}</StackContext.Provider>

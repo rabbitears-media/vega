@@ -4,12 +4,12 @@ import React, {memo, useCallback, useEffect, useMemo, useReducer} from 'react';
 import {FlatList, Image, ScrollView, Text, View} from 'react-native';
 import type {AppModel} from '../../../app/model';
 import {SECTIONS, SearchModel, type Hit, type Section} from '../../../app/search';
-import {Field, Focusable, FocusRow} from '../../focus';
-import {Icon} from '../../icon';
+import {Focusable, FocusRow} from '../../focus';
 import {useSessionModel, useStaticModel} from '../../model-context';
 import {useNav} from '../../nav';
 import {useMusicPlayKey, usePlayKey} from '../../play-key';
 import {colors, gutter, sheet} from '../../theme';
+import {SearchBox} from './SearchBox';
 import {Tile} from './Tile';
 import {useReady} from '../../ready';
 
@@ -51,24 +51,15 @@ export function SearchScreen() {
   if (!search) return null;
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <View style={styles.search}>
-        <View style={styles.glass} pointerEvents="none">
-          <Icon name="search" size={48} color={colors.secondary} />
-        </View>
-        <Field
-          testID="search-field"
-          style={styles.field}
-          value={search.query}
-          aria-label="Search"
-          accessibilityHint="Movies, shows, music, videos and people"
-          placeholder="Movies, shows, music, videos and people"
-          onChangeText={(t) => {
-            search.type(t);
-          }}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-      </View>
+      <SearchBox
+        testID="search-field"
+        value={search.query}
+        label="Search"
+        placeholder="Movies, shows, music, videos and people"
+        onChangeText={(t) => {
+          search.type(t);
+        }}
+      />
       {search.error ? <Text style={styles.note}>{search.error}</Text> : null}
       {q && search.searching && !search.answered ? (
         <Text style={styles.note}>Searching…</Text>
@@ -181,22 +172,6 @@ function Song(p: {hit: Hit; play: () => void}) {
 const styles = sheet({
   page: {flex: 1},
   content: {paddingTop: 16, paddingBottom: 160, gap: 32},
-  search: {alignSelf: 'center', width: 1000, minHeight: 112, justifyContent: 'center'},
-  glass: {position: 'absolute', left: 32, top: 32, zIndex: 1},
-  // Vega's text input draws its text at the top and grows with it, so a fixed height, padding and
-  // line height center it in the pill.
-  field: {
-    height: 112,
-    paddingVertical: 30,
-    lineHeight: 40,
-    fontSize: 30,
-    color: colors.text,
-    borderRadius: 48,
-    borderWidth: 3,
-    borderColor: 'rgba(255,255,255,0.38)',
-    paddingLeft: 112,
-    paddingRight: 32,
-  },
   note: {color: colors.dim, fontSize: 30, marginHorizontal: gutter},
   heading: {color: colors.text, fontSize: 30, fontWeight: '600', marginLeft: gutter},
   strip: {paddingHorizontal: gutter, paddingVertical: 28},

@@ -8,6 +8,7 @@ import * as library from './screens/library';
 import * as lists from './screens/lists';
 import * as music from './screens/music';
 import * as player from './screens/player';
+import * as requests from './screens/requests';
 import * as youtube from './screens/youtube';
 
 export type Params = Record<string, string>;
@@ -45,6 +46,8 @@ export const ROUTES: Record<string, Screen> = {
   playlist: lists.Playlist,
   station: lists.Station,
   occasion: lists.Occasion,
+  requests: requests.Requests,
+  'request-title': requests.Title,
   preferences: account.Preferences,
   credits: account.Credits,
   troubleshooting: account.Troubleshooting,

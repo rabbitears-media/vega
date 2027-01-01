@@ -23,6 +23,8 @@ export interface TileProps {
   onPlayKey?: () => void;
   /** The tile's width in 1920 units, for a grid that fills its row; else the shape's own. */
   width?: number;
+  /** A status over the art's lower corner, in its color. */
+  badge?: {text: string; color: string};
   onPress: () => void;
 }
 
@@ -49,7 +51,7 @@ export function Tile(p: TileProps) {
     <Focusable
       preferred={p.preferred}
       onPlayKey={p.onPlayKey}
-      label={p.title}
+      label={p.badge ? `${p.title}, ${p.badge.text}` : p.title}
       hint="Opens it"
       focusedStyle={styles.lift}
       style={[styles.tile, shape === 'wide' && styles.tileWide, p.width ? sized(p.width) : null]}
@@ -61,6 +63,12 @@ export function Tile(p: TileProps) {
               <Image source={source} style={styles.image} aria-label={p.title} resizeMode="cover" />
             ) : null}
             <WatchDot step={p.step} />
+            {p.badge ? (
+              <View style={styles.badge}>
+                <View style={[styles.badgeDot, {backgroundColor: p.badge.color}]} />
+                <Text style={[styles.badgeText, {color: p.badge.color}]}>{p.badge.text}</Text>
+              </View>
+            ) : null}
             {p.progress ? (
               <View style={styles.track}>
                 <View style={[styles.progress, {width: `${p.progress * 100}%`}]} />
@@ -116,6 +124,20 @@ const styles = sheet({
   caption: {color: colors.text, fontSize: 26, fontWeight: '500', lineHeight: 34, marginTop: 12},
   centered: {textAlign: 'center'},
   line: {color: colors.dim, fontSize: 24, lineHeight: 32},
+  badge: {
+    position: 'absolute',
+    left: 12,
+    bottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    backgroundColor: 'rgba(28,28,30,0.88)',
+  },
+  badgeDot: {width: 12, height: 12, borderRadius: 6},
+  badgeText: {fontSize: 22, fontWeight: '600', lineHeight: 30},
   dot: {
     position: 'absolute',
     top: 16,

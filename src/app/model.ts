@@ -13,6 +13,7 @@ import {
 } from '@rabbit-ears/core';
 import type {Reporter} from '@rabbit-ears/core/report';
 import {ProfileMemory, moveDevice} from './account';
+import {followKinds} from './features';
 import {PLATFORM} from './link';
 import {
   checked,
@@ -78,12 +79,16 @@ export class AppModel {
   me: Schemas['Me'] | undefined;
   profile: Profile | undefined;
   session: SyncSession | undefined;
+  /** The server's Health as last answered this launch, which alone says what the server can do. */
+  health: Schemas['Health'] | undefined;
   /** The last line the person should read, until shown. */
   notice: string | undefined;
   private token: string | undefined;
   private client: Api | undefined;
   private listeners = new Set<() => void>();
   private background = false;
+  /** Ends the follow of household events, which keep Me current while browsing. */
+  private stopHousehold: (() => void) | undefined;
   /** The last lock sent, settled once answered. */
   private locking: Promise<void> | undefined;
   /** Proves answers by the server's id in the kept Me, which sign-in and each read of /me keep. */
@@ -296,6 +301,27 @@ export class AppModel {
       this.session.engine.wake();
     }
     this.go({kind: 'browsing'});
+    this.followHousehold();
+  }
+
+  /**
+   * While browsing, reads Me again on each household event, which carries the requests setting
+   * among others. It waits for a Health this launch, whose features it follows by.
+   */
+  private followHousehold() {
+    const health = this.health;
+    if (this.stopHousehold || this.phase.kind !== 'browsing' || !health || !this.client) return;
+    this.stopHousehold = followKinds(
+      this.api,
+      ['household'],
+      {
+        onEvents: (events) => {
+          if (!events.length || events.some((e) => e.kind === 'household'))
+            this.refreshProfile().catch(() => {});
+        },
+      },
+      health,
+    );
   }
 
   /** Back to Who's watching, the device locked there; it shows once the queue has gone. */
@@ -333,6 +359,7 @@ export class AppModel {
     this.client = undefined;
     this.token = undefined;
     this.me = undefined;
+    this.health = undefined;
     this.profile = undefined;
     this.go({kind: 'server'});
   }
@@ -483,8 +510,10 @@ export class AppModel {
   }
 
   private keepHealth(health: Schemas['Health']) {
+    this.health = health;
     this.o.storage.set(KEYS.zone, health.timeZone);
     this.o.storage.set(KEYS.version, health.version);
+    this.followHousehold();
   }
 
   /** Reads /me again, so the active profile shows what a save changed, as the web client's does. */
@@ -512,6 +541,10 @@ export class AppModel {
   }
 
   private go(phase: Phase) {
+    if (phase.kind !== 'browsing') {
+      this.stopHousehold?.();
+      this.stopHousehold = undefined;
+    }
     this.phase = phase;
     this.changed();
   }

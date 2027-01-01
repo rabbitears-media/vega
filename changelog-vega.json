@@ -1,5 +1,12 @@
 [
   {
+    "date": "2027-01-01",
+    "changes": [
+      "Request movies and shows your library lacks, from Requests in the profile menu.",
+      "My requests lists what you asked for, and Withdraw takes a request back."
+    ]
+  },
+  {
     "date": "2026-12-31",
     "changes": [
       "Offline, Troubleshooting still shows your server’s version and the last sync.",

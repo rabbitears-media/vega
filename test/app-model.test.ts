@@ -390,6 +390,57 @@ test('refreshing the profile reads /me again and points the active profile at it
   expect(changes).toBe(1);
 });
 
+/** A server whose events tell of a household change once `tell` is called, then keep quiet. */
+function householdEvents() {
+  const asked: URL[] = [];
+  let tell = () => {};
+  let told = false;
+  server.on('GET /events', (url) => {
+    asked.push(url);
+    if (told) return new Promise(() => {});
+    return new Promise((resolve) => {
+      tell = () => {
+        told = true;
+        resolve({body: {cursor: '1', resync: false, events: [{kind: 'household'}]}});
+      };
+    });
+  });
+  return {asked, tell: () => tell()};
+}
+
+const eventually = async (check: () => boolean) => {
+  for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10));
+  expect(check()).toBe(true);
+};
+
+test('a household event while browsing reads Me again, so a turned-off requests setting shows', async () => {
+  server.on('GET /me', () => ({body: me({requests: true})}));
+  const {asked, tell} = householdEvents();
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me({requests: true}) as never, households: []});
+  await m.choose(m.profiles[0], undefined, true);
+  expect(m.me?.requests).toBe(true);
+  await eventually(() => asked.length > 0);
+  server.on('GET /me', () => ({body: me({requests: false})}));
+  tell();
+  await eventually(() => m.me?.requests === false);
+  expect(asked[0].searchParams.getAll('kinds')).toContain('household');
+});
+
+test('household events are followed only while browsing, and a Health this launch is read once for it', async () => {
+  const {asked} = householdEvents();
+  const m = model();
+  await m.signedIn(found, {token: 't', me: me() as never, households: []});
+  expect(asked).toEqual([]);
+  await m.choose(m.profiles[0], undefined, true);
+  await eventually(() => asked.length > 0);
+  expect(server.paths().filter((p) => p === '/health')).toEqual([]);
+  await m.signOut();
+  const after = asked.length;
+  await new Promise((r) => setTimeout(r, 50));
+  expect(asked.length).toBe(after);
+});
+
 test('a PIN profile continues without its PIN only while skipped and the device stayed unlocked on it', async () => {
   const memory = averys();
   storage.set('server', BASE);

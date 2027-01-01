@@ -28,6 +28,15 @@ export const WATCH_TOGETHER_STATUSES: Schemas['WatchTogetherStatus'][] = [
   'joined',
   'ended',
 ];
+export const REQUEST_STATUSES: Schemas['MediaRequestStatus'][] = [
+  'pending',
+  'approved',
+  'processing',
+  'failed',
+  'declined',
+  'available',
+];
+export const TITLE_KINDS: Schemas['TitleKind'][] = ['movie', 'show'];
 
 /** value when values holds it; else undefined. */
 export const known = <T>(values: readonly T[], value: unknown): T | undefined =>

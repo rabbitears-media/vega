@@ -115,6 +115,7 @@ export function Item(p: {
   label: string;
   hint: string;
   preferred?: boolean;
+  disabled?: boolean;
   onPress: () => void;
   children: (focused: boolean) => ReactNode;
 }) {
@@ -123,6 +124,7 @@ export function Item(p: {
       preferred={p.preferred}
       label={p.label}
       hint={p.hint}
+      disabled={p.disabled}
       onPress={p.onPress}
       style={styles.item}
       focusedStyle={styles.itemLit}>

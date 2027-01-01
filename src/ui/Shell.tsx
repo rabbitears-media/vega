@@ -13,6 +13,8 @@ import React, {
 } from 'react';
 import {Text, View} from 'react-native';
 import {stationSeam} from '../app/lists-stations';
+import {REQUEST_ROUTES, entryOf} from '../app/requests';
+import {NEEDS_CONNECTION} from '../app/account';
 import {MusicPlayer} from '../app/music-player';
 import {audioOutput} from '../player/audio';
 import {snapshot} from '../player/capabilities';
@@ -141,6 +143,7 @@ export function Stack() {
   const music = useMusicPlayer();
   return (
     <View style={styles.page}>
+      <RequestsGate />
       {/* The video player hears its own keys. */}
       <RemoteKeys rest={top?.name === 'player' ? undefined : (key) => musicKey(music, key)} />
       {top?.name === 'player' ? null : (
@@ -196,6 +199,16 @@ export function Stack() {
       })}
     </View>
   );
+}
+
+/** Takes Requests' screens off the stack once Me says requests are off. */
+function RequestsGate() {
+  const on = useModel().me?.requests === true;
+  const nav = useNav();
+  useEffect(() => {
+    if (!on) nav.drop(REQUEST_ROUTES);
+  }, [on, nav]);
+  return null;
 }
 
 /**
@@ -340,9 +353,28 @@ function ProfileMenu() {
   const [open, setOpen] = useState(false);
   // Back closing the menu sends focus back to the avatar, as from the library's menus.
   const [closed, setClosed] = useState(false);
-  const entries = [
+  // Whether the server answers as the menu opens; Requests waits on it.
+  const [online, setOnline] = useState(model.health !== undefined);
+  useEffect(() => {
+    if (!open || !model.me?.requests) return;
+    model.readHealth().then(
+      () => setOnline(true),
+      () => setOnline(false),
+    );
+  }, [open, model]);
+  const requests = entryOf(model.me, model.health, online);
+  const entries: {title: string; danger?: boolean; disabled?: boolean; run: () => void}[] = [
     {title: 'Switch profile', run: () => model.switchProfile()},
     {title: 'Settings', run: () => nav.push({name: 'preferences'})},
+    ...(requests === 'hidden'
+      ? []
+      : [
+          {
+            title: 'Requests',
+            disabled: requests === 'offline',
+            run: () => nav.push({name: 'requests'}),
+          },
+        ]),
     {title: 'Sign out', danger: true, run: () => model.signOut()},
   ];
   return (
@@ -372,16 +404,24 @@ function ProfileMenu() {
               key={e.title}
               preferred={i === 0}
               label={e.title}
-              hint={e.title}
+              hint={e.disabled ? `${e.title}, ${NEEDS_CONNECTION}` : e.title}
+              disabled={e.disabled}
               onPress={() => {
                 setOpen(false);
                 e.run();
               }}>
-              {(focused) => (
-                <ItemText color={ink(focused, e.danger ? colors.error : colors.text)}>
-                  {e.title}
-                </ItemText>
-              )}
+              {(focused) =>
+                e.disabled ? (
+                  <View style={styles.entry}>
+                    <ItemText color={ink(focused, colors.dim)}>{e.title}</ItemText>
+                    <ItemText color={ink(focused, colors.dim)}>{NEEDS_CONNECTION}</ItemText>
+                  </View>
+                ) : (
+                  <ItemText color={ink(focused, e.danger ? colors.error : colors.text)}>
+                    {e.title}
+                  </ItemText>
+                )
+              }
             </Item>
           ))}
         </Panel>
@@ -417,6 +457,7 @@ const styles = sheet({
   spacer: {flex: 1},
   start: {alignItems: 'flex-start'},
   end: {alignItems: 'flex-end'},
+  entry: {flex: 1},
   avatar: {width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center'},
   avatarFocused: {transform: [{scale: 1.14}]},
   initial: {color: colors.text, fontSize: 28, fontWeight: '700'},
